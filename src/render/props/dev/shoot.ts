@@ -12,7 +12,7 @@ const browser = await chromium.launch({ channel: 'chrome', headless: true, args:
 try {
   await Promise.all((opt('looks')[0] ?? 'bureau,tidal,ink').split(',').map(async (look) => {
     const page = await browser.newPage({ viewport: { width: 1280, height: 720 } }); page.on('pageerror', (e) => console.log(look, e.message)); page.on('console', (m) => { if (m.type() === 'error' || /props:|THREE/.test(m.text())) console.log(look, m.text().slice(0, 400)); });
-    await page.goto(`${url}src/render/props/dev/gallery.html?look=${look}&on=${on}${hand ? '&hand' : ''}`); await page.waitForFunction(() => (window as any).ready, undefined, { timeout: 40000 });
+    await page.goto(`${url}src/render/props/dev/gallery.html?look=${look}&on=${on}${hand ? '&hand' : ''}${opt('full')[0] ? '&full' : ''}`); await page.waitForFunction(() => (window as any).ready, undefined, { timeout: 40000 });
     await page.addStyleTag({ content: '#p{display:none}' }); await page.waitForTimeout(500);
     for (const c of cams) { const [name, nums] = c.split(':'); await page.evaluate((n) => (window as any).shot(...n), nums.split(',').map(Number)); if (down) await page.evaluate((d) => { (window as any).world.player.down.set(...d); }, down); if (fire) await page.evaluate((f) => { const w = window as any, p = w.world.player.pos; w.props.onEvents([{ t: 'shoot', rift: f, from: p, to: p, ok: true }]); }, fire); await page.waitForTimeout(fire ? 60 : hand ? 1300 : 250); await page.screenshot({ path: `${out}/${look}-${name}.png` }); }
     console.log(look, JSON.stringify(await page.evaluate(() => (window as any).G.info)));

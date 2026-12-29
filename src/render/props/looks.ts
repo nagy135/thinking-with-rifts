@@ -37,7 +37,7 @@ const TIDAL: Record<string, M> = {
 };
 const BLK = '#17161a', GOLD = '#c8923f', MARBLE: M = ['#ddccad', .3, 0, 0, 0, PAT.marble], CERAMIC: M = ['#e2d8c4', .3, 0];
 const MERIDIAN: Record<string, M> = {
-  enamel: [BLK, .26, .1], enamel2: MARBLE, graphite: ['#0c0c0f', .3, .3], graphite2: ['#7c5727', .36, 1], rubber: ['#0d0d10', .8, 0],
+  enamel: [BLK, .26, .1], enamel2: CERAMIC, graphite: ['#0c0c0f', .3, .3], graphite2: ['#7c5727', .36, 1], rubber: ['#0d0d10', .8, 0],
   brass: [GOLD, .24, 1], brassdark: ['#8a6029', .36, 1], steel: ['#9b9da2', .26, 1, 0, 0, PAT.brushed],
   lamp: ['#ffcf8c', .4, 0, 0, .9], lampcool: ['#ffd9a0', .4, 0, 0, .8], screen: ['#ffb45a', .3, 0, 0, .25], glass: ['#ffe9c8', .06, 0], glassmint: ['#ffdfae', .06, 0, .12],
   wood: ['#4a2716', .24, 0, 0, 0, PAT.grainX], wooddark: ['#24140f', .26, 0, 0, 0, PAT.grainX], fabric: ['#6a1a24', .8, 0, 0, 0, PAT.leather], fabric2: ['#1c2b4c', .8, 0, 0, 0, PAT.leather], suit: ['#1d1c22', .5, 0], suit2: [GOLD, .3, 1],

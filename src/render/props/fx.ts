@@ -98,10 +98,10 @@ void main() { float s = vQ.z, x = vQ.x, tip = vL.z; if (s > tip) discard; vec3 m
   float w = max(warp, weft); vec3 c = mint * (.09 + w * .19 + wave * .16 * (.4 + w)) + vec3(.35, .5, .45) * w * w * (.14 + .22 * wave) + mint * fr * .2 + vec3(.3, 1., .72) * (edge * 1. + rail * .35 + head * 2.5);
   emit(c, .34 + .26 * w + .35 * edge); }`;
 
-const FUNNEL_V = `attribute float aR; attribute vec3 iA, iD; attribute vec4 iL; attribute float iF; varying vec3 vQ; varying float vR, vF; varying vec3 vNo, vVi; varying vec4 vL;
+const FUNNEL_V = `attribute float aR; attribute vec3 iA, iD; attribute vec4 iL; attribute float iF; varying vec3 vQ; varying float vR, vF; varying vec3 vNo, vVi; varying vec4 vL; varying vec3 vAx;
 void main() { vec3 up = abs(iD.y) > .9 ? vec3(1., 0., 0.) : vec3(0., 1., 0.); vec3 x = normalize(cross(up, iD)), y = cross(iD, x); 
   float a = atan(position.y, position.x); vec3 o = x * cos(a) + y * sin(a); vec3 p = iA + o * aR + iD * (position.z + .5) * iL.x;
-  vQ = vec3(cos(a), (position.z + .5) * iL.x + iL.y, sin(a)); vR = aR; vF = iF; vNo = o; vVi = cameraPosition - p; vL = iL; ${PROJ} }`;
+  vQ = vec3(cos(a), (position.z + .5) * iL.x + iL.y, sin(a)); vR = aR; vF = iF; vNo = o; vVi = cameraPosition - p; vL = iL; vAx = iD; ${PROJ} }`;
 const FUNNEL_F = `varying vec3 vQ; varying float vR, vF; varying vec3 vNo, vVi; varying vec4 vL;
 void main() { float s = vQ.y; if (s > vL.z) discard; float a = atan(vQ.z, vQ.x) / 6.2831853; float dir = vF; vec3 fwd = vec3(.045, .29, 1.), rev = vec3(1., .27, .035); vec3 base = mix(rev, fwd, step(0., dir));
   float ph = s * .55 - uClock * 2.2 * dir; float inner = step(vR, .7);
@@ -114,6 +114,16 @@ void main() { float s = vQ.y; if (s > vL.z) discard; float a = atan(vQ.z, vQ.x) 
   float near = smoothstep(.2, 3.5, length(vVi)); th *= near; // calm while riding inside
   vec3 c = base * (.035 + rim * .13 + soft * .05 + th * (.2 + 1.1 * pulse)) + vec3(.7, .85, 1.) * th * pulse * pulse * .35;
   emit(c * fade * mix(1., .45, inner), (.05 + .16 * rim + .18 * th) * fade * mix(1., .35, inner)); }`;
+
+// Station: arrowheads of light run along the column with the flow. Their tips always lie on the side that faces the eye, so the direction can be read across a hall.
+const FUNNEL_M = `varying vec3 vQ; varying float vR, vF; varying vec3 vNo, vVi; varying vec4 vL; varying vec3 vAx;
+void main() { float s = vQ.y; if (s > vL.z) discard; float a = atan(vQ.z, vQ.x) / 6.2831853, dir = vF, inner = step(vR, .7); vec3 base = mix(vec3(1., .40, .06), vec3(.10, .42, 1.), step(0., dir));
+  float side = abs(dot(normalize(vNo), normalize(cross(vAx, vVi)))), front = smoothstep(.0, .12, dot(normalize(vNo), normalize(vVi))), q = (s * dir - uClock * 2.2 + side * 1.1) / 3.2, cell = fract(q), aa = clamp(fwidth(q), .0, .3);
+  float head = front * smoothstep(.84 - aa, .87, cell) * smoothstep(1., .975 - aa * .5, cell), tail = front * pow(cell, 3.) * .30;
+  float nv = abs(dot(normalize(vNo), normalize(vVi))), rim = pow(1. - nv, 2.5), fade = smoothstep(0., .6, s) * smoothstep(0., .5, vL.z - s + .5), near = smoothstep(.4, 3.5, length(vVi));
+  float streak = pow(abs(fract(a * 24.) - .5) * 2., 24.) * smoothstep(.3, 1., n21(vec2(floor(a * 24.) * 7.3, s * .5 * dir - uClock * 1.6)));
+  float v = (head * .62 + tail * .4) * near * (1. - inner) + streak * inner * .35 * near;
+  emit((base * (.03 + rim * .16 + v) + vec3(.8, .85, .9) * head * near * (1. - inner) * .10) * fade, (.03 + .15 * rim + .22 * v) * fade); }`;
 
 const FIELD_V = `attribute vec3 iP, iU, iV; attribute vec4 iK; varying vec2 vQ; varying vec2 vH; varying vec4 vK;
 void main() { vec3 p = iP + iU * position.x * 2. + iV * position.y * 2.; vH = vec2(length(iU), length(iV)); vQ = position.xy * 2. * vH; vK = iK; ${PROJ} }`;
@@ -151,6 +161,17 @@ void main() { vec3 ab = abs(iDown); float len = dot(iSize, ab); float sp = .5 + 
 const MOTE_F = `varying vec2 vQ; varying float vA;
 void main() { float x = abs(vQ.x), y = vQ.y; float str = smoothstep(.14, 0., x) * smoothstep(-1., .5, y) * step(y, .62) * .5; float b = (y - .6) / .4; float wd = b > 0. ? (b < .3 ? smoothstep(0., .3, b) : 1. - (b - .3) / .7) * .9 : 0.; float bob = smoothstep(wd, wd - .25, x) * step(.01, wd);
   emit(vec3(1., .78, .42) * (str + bob * 1.6) * vA, (bob * .4 + str * .1) * vA); }`;
+
+// Station: the same curtain as a calm field one looks through. Bright lines on floor and ceiling and slim ones up the sides bound it; a faint sheet, a slow soft wave and a few thin plumb lines fall in it.
+const SKIN_M = `varying vec2 vQ; varying vec2 vH; varying vec4 vK;
+void main() { vec2 q = vQ, e = vH - abs(q); float t = uClock, near = smoothstep(.15, 1.6, length(cameraPosition - vWpos)), al = 0.; vec3 gold = vec3(1., .66, .26), c = vec3(0.);
+  vec2 px = fwidth(q), w = max(vec2(.014, .030), px * .8); float side = smoothstep(w.x + px.x, w.x, e.x), cap = smoothstep(w.y + px.y, w.y, e.y);
+  if (vK.x > .5) { float n = max(1., floor(vH.x * 2. / vK.z)), u = (q.x / vH.x * .5 + .5) * n, id = floor(u), h = h11(id * 1.7 + vH.x), o = (h11(id * 5.3 + 2.) - .5) * .5, len = 5. + 3. * h, f = fract((q.y + vH.y - t * (.55 + .3 * h)) / len + h * 7.), x = abs(fract(u) - .5 - o) * vK.z, ax = fwidth(u) * vK.z;
+    float st = smoothstep(.004 + ax, .004 - ax * .3, x) * smoothstep(.55, .97, f) * smoothstep(1., .985, f) * clamp(.008 / max(ax, .001), .2, 1.), wave = pow(.5 + .5 * sin((q.y - t * .55) * 1.1), 8.);
+    float foot = exp(-e.y * 2.2); c += gold * (.024 + .026 * wave + .24 * foot + .10 * exp(-e.x * 5.) + st * .42); al += .035 + .05 * foot + st * .15; }
+  else c += gold * .02;
+  c = c * near + (gold * 1.5 + vec3(.4, .36, .26)) * max(cap, side * (vK.x > .5 ? .38 : 1.)); al = max(al * near, max(cap, side * .5) * .8); emit(c * vK.y, clamp(al, 0., 1.) * vK.y); }`;
+const MOTE_VM = MOTE_V.replace('.5 + .7 * iS.w', '.28 + .3 * iS.w').replace('position.x * .07', 'position.x * .034'), MOTE_FM = MOTE_F.replace('(str + bob * 1.6)', '(str * .35 + bob * .7)').replace('bob * .4 + str * .1', 'bob * .2');
 
 const SHADOW_V = `attribute vec4 iP; attribute vec4 iN; varying vec2 vQ; varying float vA;
 void main() { vec3 n = iN.xyz; vec3 a = abs(n.y) > .9 ? vec3(1., 0., 0.) : vec3(0., 1., 0.); vec3 u = normalize(cross(a, n)), v = cross(n, u); vec3 p = iP.xyz + n * .012 + (u * position.x + v * position.y) * 2. * iP.w; vQ = position.xy * 2.; vA = iN.w; ${PROJ} }`;
@@ -208,10 +229,10 @@ export class Fx {
   private glows = new Inst(quad(), { iP: 4, iC: 4 }, mat(GLOW_V, GLOW_F), 21);
   private sparks = new Inst(quad(), { iP: 3, iN: 3, iC: 4, iS: 1 }, mat(SPARK_V, SPARK_F), 22);
   private bridges = new Inst(new BoxGeometry(1, 1, 1), { iA: 3, iD: 3, iW: 3, iL: 4 }, mat(BRIDGE_V, BRIDGE_F, DoubleSide), 12);
-  private funnels = new Inst(tubes(), { iA: 3, iD: 3, iL: 4, iF: 1 }, mat(FUNNEL_V, FUNNEL_F), 14);
+  private funnels = new Inst(tubes(), { iA: 3, iD: 3, iL: 4, iF: 1 }, mat(FUNNEL_V, currentLook() === 'meridian' ? FUNNEL_M : FUNNEL_F), 14);
   private fields = new Inst(quad(), { iP: 3, iU: 3, iV: 3, iK: 4 }, mat(FIELD_V, FIELD_F), 16);
-  private skins = new Inst(quad(), { iP: 3, iU: 3, iV: 3, iK: 4 }, mat(FIELD_V, SKIN_F), 15);
-  private motes = new Inst(quad(), { iMin: 3, iSize: 3, iDown: 3, iS: 4 }, mat(MOTE_V, MOTE_F), 18);
+  private skins = new Inst(quad(), { iP: 3, iU: 3, iV: 3, iK: 4 }, mat(FIELD_V, currentLook() === 'meridian' ? SKIN_M : SKIN_F), 15);
+  private motes = new Inst(quad(), { iMin: 3, iSize: 3, iDown: 3, iS: 4 }, currentLook() === 'meridian' ? mat(MOTE_VM, MOTE_FM) : mat(MOTE_V, MOTE_F), 18);
   private shadows = new Inst(quad(), { iP: 4, iN: 4 }, mat(SHADOW_V, SHADOW_F, FrontSide), 1);
   private all = [this.lasers, this.glows, this.sparks, this.bridges, this.funnels, this.fields, this.skins, this.shadows];
   private pools: Mesh[] = [];
@@ -232,8 +253,9 @@ export class Fx {
   funnel(s: BeamSeg, len: number, offset: number, tip: number, flow: number) { const L = this.funnels, i = L.next(); L.v3('iA', i, s.from); L.v3('iD', i, s.dir); L.f('iL', i, 0, len); L.f('iL', i, 1, offset); L.f('iL', i, 2, tip); L.f('iL', i, 3, 0); L.f('iF', i, 0, flow); }
   field(p: Vector3, u: Vector3, v: Vector3, rifts: boolean, cubes: boolean, solid: boolean, t: number) { const L = this.fields, i = L.next(); L.v3('iP', i, p); L.v3('iU', i, u); L.v3('iV', i, v); L.f('iK', i, 0, +rifts); L.f('iK', i, 1, +cubes); L.f('iK', i, 2, +solid); L.f('iK', i, 3, t); }
   /** one face of a gravity curtain; `along`: v is the field's down */
-  skin(p: Vector3, u: Vector3, v: Vector3, along: boolean, k: number) { const L = this.skins, i = L.next(); L.v3('iP', i, p); L.v3('iU', i, u); L.v3('iV', i, v); L.f('iK', i, 0, +along); L.f('iK', i, 1, k); L.f('iK', i, 2, currentLook() === 'ink' ? .8 : .42); L.f('iK', i, 3, 0); }
+  skin(p: Vector3, u: Vector3, v: Vector3, along: boolean, k: number) { const L = this.skins, i = L.next(); L.v3('iP', i, p); L.v3('iU', i, u); L.v3('iV', i, v); L.f('iK', i, 0, +along); L.f('iK', i, 1, k); L.f('iK', i, 2, currentLook() === 'ink' ? .8 : currentLook() === 'meridian' ? 1.3 : .42); L.f('iK', i, 3, 0); }
   plumb(min: Vector3, size: Vector3, down: Vector3, count: number, seed: number) { const L = this.motes; const h = (x: number) => { const s = Math.sin(x * 127.1 + seed * 311.7) * 43758.5453; return s - Math.floor(s); };
+    if (currentLook() === 'meridian') count = Math.ceil(count / 3);
     for (let q = 0; q < count; q++) { const i = L.next(); L.v3('iMin', i, min); L.v3('iSize', i, size); L.v3('iDown', i, down); L.f('iS', i, 0, h(q)); L.f('iS', i, 1, h(q + .33)); L.f('iS', i, 2, h(q + .57)); L.f('iS', i, 3, h(q + .81)); } }
   shadow(p: Vector3, n: Vector3, size: number, k: number) { const L = this.shadows, i = L.next(); L.v3('iP', i, p); L.f('iP', i, 3, size); L.v3('iN', i, n); L.f('iN', i, 3, k); }
 

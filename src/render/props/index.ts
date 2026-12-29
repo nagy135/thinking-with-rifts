@@ -9,7 +9,7 @@ import { Avatar, Viewmodel } from './actors';
 import { type Part, PartSet } from './batch';
 import { COL, Fx } from './fx';
 import { clock, peek } from './material';
-import { currentLook, define, has, loadKit, part, setLook } from './kit';
+import { currentLook, define, variant, has, loadKit, part, setLook } from './kit';
 import { doorLeaf, moverTrim, GLYPHS, glyph } from './built';
 import { PROP_MODELS, resolveModel } from './models';
 import { buildSigns } from './signs';
@@ -27,7 +27,7 @@ const tr = (x: number, y: number, z: number) => L.makeTranslation(x, y, z);
 const damp = (a: number, b: number, k: number, dt: number) => b + (a - b) * Math.exp(-k * dt);
 const ease = (t: number) => t * t * (3 - 2 * t);
 /** idle amber (vermilion in ink) -> active mint */
-const sigC = COL.amber.clone(), IDLE = COL.amber.clone();
+const sigC = COL.amber.clone(), IDLE = COL.amber.clone(), EMBER = COL.amber.clone().set('#ffa01c'), CREAM = COL.amber.clone().set('#ffe2b4');
 const signal = (t: number): Color => sigC.copy(IDLE).lerp(COL.mint, t);
 const vec = (a: readonly number[]) => new Vector3(a[0], a[1], a[2]);
 
@@ -165,9 +165,9 @@ class Props implements PropsWorld {
     this.on(() => { base.glow(e.on ? COL.mint : IDLE, e.on ? 3 : 1.2); this.follow(e, (i, len, off, tip, total) => this.fx.bridge(e.beams[i], len, off, tip, total)); });
   }
   protected funnel(e: EntityState) {
-    const base = this.add('funnel.base', e), rotor = this.add('funnel.rotor', e), m = this.mount(e); let a = 0, s = 0, flow = 1;
+    const base = this.add('funnel.base', e), rotor = this.add('funnel.rotor', e), inner = has(variant('funnel.inner')) ? this.add('funnel.inner', e) : null, m = this.mount(e); let a = 0, s = 0, flow = 1;
     this.on((dt) => { const dir = e.value < 0 ? -1 : 1; flow = damp(flow, dir, 5, dt); s = damp(s, e.on ? 3.2 * dir : 0, 3, dt); a += s * dt; const c = e.on ? (dir > 0 ? COL.flow : COL.back) : IDLE;
-      base.glow(c, e.on ? 3 : 1.2); rotor.set(M.copy(m).multiply(L.makeRotationZ(a))).glow(c, e.on ? 2.4 : .5); this.follow(e, (i, len, off, tip) => this.fx.funnel(e.beams[i], len, off, tip, dir)); });
+      base.glow(c, e.on ? 3 : 1.2); rotor.set(M.copy(m).multiply(L.makeRotationZ(a))).glow(c, e.on ? 2.4 : .5); inner?.set(M.copy(m).multiply(L.makeRotationZ(-a * .7)).multiply(tr(0, 0, .03 * Math.sin(this.time * .9)))).glow(c, e.on ? 2.6 : .5); this.follow(e, (i, len, off, tip) => this.fx.funnel(e.beams[i], len, off, tip, dir)); });
   }
   protected pad(e: EntityState<DefOf<'pad'>>) {
     // the tongue points at the target
@@ -257,6 +257,11 @@ class Props implements PropsWorld {
     if (has(`prop.${n}.spin`)) { const p = mk(`prop.${n}.spin`), c = at2(`prop.${n}.spin`), sp = n === 'fan' ? 2.4 : .25; this.on((_, t) => { p.set(M.copy(m).multiply(tr(c.x, c.y, c.z)).multiply(L.makeRotationZ(t * sp)).multiply(L.makeTranslation(-c.x, -c.y, -c.z))); }); }
     if (has(`prop.${n}.sway`)) { const p = mk(`prop.${n}.sway`), ph = e.pos.x * 1.7 + e.pos.z, k = n === 'plumbbob' ? .07 : .025; this.on((_, t) => { p.set(M.copy(m).multiply(L.makeRotationX(Math.sin(t * .8 + ph) * k)).multiply(M2.makeRotationZ(Math.sin(t * .63 + ph * 2) * k))); }); }
     for (const i of [0, 1]) if (has(`prop.${n}.slide${i}`)) { const p = mk(`prop.${n}.slide${i}`); this.on((_, t) => { p.set(M.copy(m).multiply(tr(0, Math.sin(t * .9 + i * Math.PI) * .45, 0))); }); }
+    // life of the station, slow and small: .pulse breathes, .blink is a status light, .plumb a line that swings from the top of its display
+    const own = (k: string) => has(variant(`prop.${n}.${k}`)), ph = (e.pos.x * 1.3 + e.pos.y * .7 + e.pos.z * 2.1) % 6.28;
+    for (const [i, k] of ['pulse', 'pulse0', 'pulse1', 'pulse2'].entries()) if (own(k)) { const p = mk(`prop.${n}.${k}`); this.on((_, t) => { p.glow(EMBER, 2.2 + .75 * Math.sin(t * .55 + ph - i * 1.4)); }); }
+    for (const i of [0, 1, 2]) if (own(`blink${i}`)) { const p = mk(`prop.${n}.blink${i}`), T = 3.5 + i * 1.7 + ph * .3, c = i === 1 ? CREAM : EMBER; this.on((_, t) => { const f = (t / T + ph + i * .37) % 1; p.glow(c, .35 + 2 * Math.min(1, Math.max(0, Math.min(f, .62 - f) * 9))); }); }
+    if (own('plumb')) { const k = variant(`prop.${n}.plumb`), p = mk(k), b = at2(k) && part(k).boundingBox!, x = (b.min.x + b.max.x) / 2, y = b.max.y; this.on((_, t) => { p.set(M.copy(m).multiply(tr(x, y, 0)).multiply(L.makeRotationZ(Math.sin(t * .7 + ph) * .16 * (.6 + .4 * Math.sin(t * .11 + ph)))).multiply(M2.makeTranslation(-x, -y, 0))); }); }
     if (has(`prop.${n}.hour`)) { const h = mk(`prop.${n}.hour`), mi = mk(`prop.${n}.minute`); this.on((_, t) => { h.set(M.copy(m).multiply(L.makeRotationZ(-(1.1 + t / 600)))); mi.set(M.copy(m).multiply(L.makeRotationZ(-Math.floor(t) * .105))); }); }
   }
 

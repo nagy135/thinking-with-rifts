@@ -1,7 +1,26 @@
-import { BatchedMesh, DataTexture, FloatType, Matrix3, Matrix4, NearestFilter, Object3D, RGBAFormat, SphericalHarmonics3, Vector3, type IUniform, type Texture, type MeshStandardMaterial, type Plane } from 'three';
+import { BatchedMesh, DataTexture, FloatType, Matrix3, Matrix4, NearestFilter, Object3D, RGBAFormat, Sphere, SphericalHarmonics3, Vector2, Vector3, type IUniform, type Texture, type MeshStandardMaterial, type Plane } from 'three';
 import type { StaticWorld } from '../contracts';
-import { has, part, variant } from './kit';
+import { has, type Lod, part, variant } from './kit';
 import { STRIDE, T_CLIP, T_GLOW, T_PARAM, T_RIM, T_TINT, propMaterial } from './material';
+
+/** Largest visible error of a lighter version, in pixels. */
+export const DETAIL = { px: .8 }; // 0 draws everything in full
+const size = new Vector2(), eye = new Vector3();
+type Drawn = { _multiDrawStarts: Int32Array; _multiDrawCounts: Int32Array; _multiDrawCount: number; _indirectTexture: { image: { data: Uint32Array } }; _instanceInfo: { geometryIndex: number }[]; _geometryInfo: { start: number }[] };
+/** Every view (also each view through a rift) picks for every piece the lightest version whose error stays below a pixel there. */
+function lighten(mesh: BatchedMesh, lods: (Lod[] | undefined)[]) {
+  const cull = mesh.onBeforeRender, b = mesh as unknown as Drawn, bounds = lods.map((_, i) => mesh.getBoundingSphereAt(i, new Sphere())!), m = new Matrix4();
+  mesh.onBeforeRender = function (gl, scene, camera, geometry, material, group) {
+    cull.call(mesh, gl, scene, camera, geometry, material, group);
+    const px = gl.getDrawingBufferSize(size).y * .75, bytes = geometry.index!.array.BYTES_PER_ELEMENT, ids = b._indirectTexture.image.data; eye.setFromMatrixPosition(camera.matrixWorld);
+    for (let i = 0; i < b._multiDrawCount; i++) {
+      const g = b._instanceInfo[ids[i]].geometryIndex, l = lods[g]; if (!l) continue;
+      const e = mesh.getMatrixAt(ids[i], m).elements, k = Math.sqrt(Math.max(e[0] * e[0] + e[1] * e[1] + e[2] * e[2], e[4] * e[4] + e[5] * e[5] + e[6] * e[6], e[8] * e[8] + e[9] * e[9] + e[10] * e[10])), s = bounds[g];
+      const limit = DETAIL.px * Math.max(.05, v.copy(s.center).applyMatrix4(m).distanceTo(eye) - s.radius * k) / (px * k || 1); let n = 0; while (n + 1 < l.length && l[n + 1][2] < limit) n++;
+      b._multiDrawStarts[i] = (b._geometryInfo[g].start + l[n][0]) * bytes; b._multiDrawCounts[i] = l[n][1];
+    }
+  };
+}
 
 const HIDDEN = new Matrix4().makeScale(0, 0, 0);
 const sh = new SphericalHarmonics3(), v = new Vector3();
@@ -37,9 +56,11 @@ class Batch {
     const mesh = this.mesh = new BatchedMesh(n, nv, ni, this.material);
     mesh.sortObjects = this.glass; mesh.frustumCulled = false; mesh.perObjectFrustumCulled = !this.viewSpace; mesh.renderOrder = order; mesh.layers.set(layer);
     const ids = new Map(geos.map((g) => [g, mesh.addGeometry(key(g))]));
+    const lods = geos.map((g) => key(g).userData.lod as Lod[] | undefined); lods.forEach((l, i) => { if (l) (mesh as unknown as { _geometryInfo: { count: number }[] })._geometryInfo[i].count = l[0][1]; }); // draw the full version only, the lighter ones follow it in the index
     const m = new Matrix4();
     this.names.forEach((s, i) => { mesh.addInstance(ids.get(s)!); mesh.setMatrixAt(i, m.fromArray(this.mats, i * 16)); mesh.setVisibleAt(i, !!this.vis[i]); });
-    parent.add(mesh);
+    if (!this.viewSpace) lighten(mesh, lods);
+    mesh.userData.names = geos; parent.add(mesh);
   }
   dirty() { if (this.tex.value) this.tex.value.needsUpdate = true; }
   dispose() { this.mesh?.dispose(); this.mesh?.removeFromParent(); this.material?.dispose(); this.tex.value?.dispose(); }

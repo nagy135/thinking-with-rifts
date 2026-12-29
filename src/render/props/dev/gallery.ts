@@ -10,7 +10,8 @@ import type { StaticWorld } from '../../contracts';
 import { TOOLS } from '../actors';
 import { PROP_MODELS, SIGN_ICONS, createProps, preloadProps } from '../index';
 
-const Q = new URLSearchParams(location.search), size: Vec3 = [64, 14, 44];
+import { DETAIL } from '../batch';
+const Q = new URLSearchParams(location.search), size: Vec3 = [64, 14, 44]; if (Q.has('full')) DETAIL.px = 0;
 const lv = new LevelBuilder({ id: 'gallery', size }); lv.carve([2, 2, 2], [62, 12, 42], { floor: 'ceramic', walls: 'ceramic', ceil: 'graphite' });
 lv.carve([44, 1, 4], [54, 2, 10]); lv.fill([48, 1, 6], [50, 2, 8], 'graphite'); lv.paint('+z', [30, 2, 2], [62, 12, 3], 'graphite');
 const y = 2; const d: EntityDef[] = [

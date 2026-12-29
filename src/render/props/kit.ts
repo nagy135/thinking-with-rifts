@@ -1,6 +1,6 @@
 // Part library: every solid piece of every prop as one geometry with baked material attributes.
 import {
-  BufferAttribute, BufferGeometry, Color, CylinderGeometry, LatheGeometry, Matrix4, Mesh, Euler, type Object3D, Quaternion, SphereGeometry, TorusGeometry, Vector2, Vector3,
+  BoxGeometry, BufferAttribute, BufferGeometry, Color, CylinderGeometry, LatheGeometry, Matrix4, Mesh, Euler, type Object3D, Quaternion, SphereGeometry, TorusGeometry, Vector2, Vector3,
 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
@@ -37,8 +37,18 @@ function stamp(g: BufferGeometry, mat: string, ao?: BufferAttribute): BufferGeom
 }
 function join(gs: BufferGeometry[]): BufferGeometry {
   const runs: Run[] = []; let at = 0; for (const g of gs) { for (const r of g.userData.runs as Run[]) runs.push({ ...r, from: r.from + at }); at += g.attributes.position.count; }
-  const out = gs.length > 1 ? mergeGeometries(gs)! : gs[0]; const col = out.attributes.aCol.array as Uint8Array, ao = new Uint8Array(col.length / 4); for (let i = 0; i < ao.length; i++) ao[i] = col[i * 4 + 3];
-  out.userData = { runs, ao }; return out;
+  const lods = levels(gs), out = gs.length > 1 ? mergeGeometries(gs)! : gs[0]; if (lods) out.setIndex(new BufferAttribute(lods.index, 1)); const col = out.attributes.aCol.array as Uint8Array, ao = new Uint8Array(col.length / 4); for (let i = 0; i < ao.length; i++) ao[i] = col[i * 4 + 3];
+  out.userData = { runs, ao, lod: lods?.lod }; return out;
+}
+/** Lighter versions of a part share its vertices: index ranges [first, count, error in metres], fullest first (written by scripts/blender/pack.mjs, picked per view in batch.ts). */
+export type Lod = [number, number, number];
+function levels(gs: BufferGeometry[]): { index: Uint32Array; lod: Lod[] } | null {
+  const all = gs.map((g) => g.userData.lod as Lod[] | undefined), n = Math.max(...all.map((l) => l?.length ?? 1)); if (n < 2) return null;
+  const list: number[] = [], lod: Lod[] = [];
+  for (let l = 0; l < n; l++) { let v0 = 0, err = 0; const from = list.length;
+    gs.forEach((g, i) => { const ix = g.index!.array, [a, c, e] = all[i]?.[l] ?? [0, ix.length, 0]; for (let k = a; k < a + c; k++) list.push(ix[k] + v0); v0 += g.attributes.position.count; err = Math.max(err, e); });
+    const c = list.length - from; if (l && c > lod[l - 1][1] * .85) { list.length = from; lod.push([lod[l - 1][0], lod[l - 1][1], err]); } else lod.push([from, c, err]); }
+  return { index: Uint32Array.from(list), lod };
 }
 
 type V = [number, number, number];
@@ -54,6 +64,8 @@ export class Shape {
     r = Math.min(r, w * .45, h * .45, d * .45);
     let g: BufferGeometry = new RoundedBoxGeometry(w, h, d, 2, r); g.deleteAttribute('uv'); g = mergeVertices(g, 1e-5); return this.put(g, mat, at, rot);
   }
+  /** plain box, 12 triangles: for ribs and thin lines */
+  slat(w: number, h: number, d: number, mat: string, at?: V) { const g = new BoxGeometry(w, h, d); g.deleteAttribute('uv'); return this.put(g, mat, at); }
   /** along +z */
   cyl(r0: number, r1: number, len: number, mat: string, at?: V, rot?: V, seg = 32) { const g = new CylinderGeometry(r1, r0, len, seg); g.rotateX(Math.PI / 2); return this.put(g, mat, at, rot); }
   ring(r: number, tube: number, mat: string, at?: V, rot?: V, seg = 48) { return this.put(new TorusGeometry(r, tube, 10, seg), mat, at, rot); }
@@ -91,7 +103,7 @@ function ingest(scene: Object3D) {
     const m = o as Mesh; if (!m.isMesh) return;
     let top = o; while (top.parent && top.parent !== scene) top = top.parent;
     const name = (top.userData.part as string) ?? top.name, mat = (m.material as { name: string }).name.split('.')[0], c = m.geometry.attributes.color as BufferAttribute | undefined;
-    const g = stamp(m.geometry, mat, c);
+    const g = stamp(m.geometry, mat, c); g.userData.lod = m.geometry.userData.lod;
     const key = mat.startsWith('glass') ? `${name}#glass` : name; (found.get(key) ?? found.set(key, []).get(key)!).push(g);
   });
   for (const [k, v] of found) { const g = join(v); paint(g, k); lib.set(k, g); }

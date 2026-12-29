@@ -23,9 +23,9 @@ function bulkhead(w: number, h: number, d: number): BufferGeometry {
   const f = [[.10, .30], [.33, .36], [.39, .90]].map(([a, b]) => [y0 + h * a, y0 + h * b]);
   for (const z of [1, -1]) {
     s.box(pw, f[0][1] - f[0][0], d * .26, 'enamel', [px, (f[0][0] + f[0][1]) / 2, z * d * .31], undefined, .025).box(pw, f[2][1] - f[2][0], d * .26, 'enamel', [px, (f[2][0] + f[2][1]) / 2, z * d * .31], undefined, .025);
-    s.box(pw, .03, d * .12, 'signal', [px, (f[1][0] + f[1][1]) / 2, z * d * .27], undefined, .006).box(.035, h * .8, d * .12, 'signal', [.075, 0, z * d * .22], undefined, .008);
-    const n = Math.max(3, Math.round(pw / .16)); for (let i = 0; i < n; i++) s.box(.045, (f[2][1] - f[2][0]) * .82, d * .08, 'graphite', [px - pw / 2 + pw * (i + .5) / n, (f[2][0] + f[2][1]) / 2, z * d * .45], undefined, .008);
-    for (const y of [y0 + h * .05, -y0 - h * .05]) s.box(w - .06, .03, d * .1, 'brass', [w / 2 + .02, y, z * d * .27], undefined, .006);
+    s.slat(pw, .03, d * .12, 'signal', [px, (f[1][0] + f[1][1]) / 2, z * d * .27]).slat(.035, h * .8, d * .12, 'signal', [.075, 0, z * d * .22]);
+    const n = Math.max(3, Math.round(pw / .16)); for (let i = 0; i < n; i++) s.slat(.045, (f[2][1] - f[2][0]) * .82, d * .08, 'graphite', [px - pw / 2 + pw * (i + .5) / n, (f[2][0] + f[2][1]) / 2, z * d * .45]);
+    for (const y of [y0 + h * .05, -y0 - h * .05]) s.slat(w - .06, .03, d * .1, 'brass', [w / 2 + .02, y, z * d * .27]);
   }
   return s.done();
 }
