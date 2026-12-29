@@ -178,6 +178,8 @@ export const LINES: Record<string, ScriptLine> = {
   l21_intro: plumb('There is a street out there, on its side. Or I am. We can settle it later.', 'There is a street out there, on its side. Or [I](/ˈI/) am. We can settle it later.'),
   l21_mid: plumb('The cube rang the bell, and it has decided to live there. I wish it well.'),
   l21_mid2: plumb('The staff did walk on that street, you know. On Fridays. I pretended not to see.'),
+  /** landed on the wrong side of the garden wall */
+  l21_short: plumb('Right street. Wrong half.'),
   l21_stuck1: plumb('That curtain does not stop a fall. It has opinions about where the fall should go.'),
   l21_stuck2: plumb('You have found the right corner. You are only taking it with too little hurry.'),
   l21_outro: plumb('One long fall, with a corner in it. I have drawn it out, and it is beautiful. I am very annoyed.'),
