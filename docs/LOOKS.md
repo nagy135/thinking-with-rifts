@@ -1,6 +1,6 @@
 # Looks
 
-The rules of the game stay the same everywhere; what the world is made of changes with the act. `theme.look` picks one. By default the game is dressed in a fourth, `meridian` (below); the setting "Architecture" brings the acts' own looks back. Reference pictures (concepts, not to be copied object by object) are named per look.
+The rules of the game stay the same everywhere; what the world is made of changes with the act. `theme.look` picks one. By default the game is dressed in a fourth, `meridian` (below); the setting "Architecture" brings the acts' own looks back.
 
 | Look | Chambers | Idea |
 |---|---|---|
@@ -20,9 +20,9 @@ The rules of the game stay the same everywhere; what the world is made of change
 
 The Institute is a gigantic space station: rings, spokes and a shell round a star, too large to see the end of. Its rooms are grand art deco halls, a little art deco, mostly future: dark ribbed metal and stone, polished black floors with thin inlaid brass lines, slim brass frames, warm tubular lamps, pale marble where rifts stick, and windows from floor to ceiling onto planets, rings, galaxies. Calm, dark, rich, never a horror ship, no houses and no skyscrapers outside.
 
-**The player's own words (this decides):** some sort of space station, brass and gold are fine, but it should look like a *futuristic* space station, more sci-fi than the reference picture (`.shots/station/reference.png`, a bit too retro). Windows, many but not ridiculously many: not everything is glass. Each chamber shows one interesting thing of the universe outside: a sun with a Dyson sphere, galaxies, planets. The tool should be more interesting and more futuristic than the one in the picture.
+Windows, many but not everywhere. Each chamber shows one sight of the universe outside, and each act has its own light: warm white, gold, green-white, ice white to violet.
 
-So: the light, the materials and the mood of the reference picture (dark satin metal, brass lines, warm vertical lights, low golden light through a window, marble for rifts), but the forms of the future: large clean chamfered panels, seams of light, floating stairs, slim frames, hexagonal and long curved shapes, holographic marks, machines in the depth. Little ornament: no fans, no flutes everywhere, no columns with capitals.
+The light, the materials and the mood of old grandeur (dark satin metal, brass lines, warm vertical lights, low golden light through a window, marble for rifts), but the forms of the future: large clean chamfered panels, seams of light, floating stairs, slim frames, hexagonal and long curved shapes, holographic marks, machines in the depth. Little ornament: no fans, no flutes everywhere, no columns with capitals.
 
 - It replaces the look of every act (`src/level/style.ts`, `styled()`), so level files are shared with the three looks above and must work in both styles: no colour or material words in hints and lines.
 - `theme.outside` says what the windows look out on, a different one for every chamber (`OUTSIDE`), and sets the light (`LIGHT`).

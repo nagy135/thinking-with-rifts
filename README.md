@@ -4,7 +4,12 @@ A first-person puzzle game for the browser. You carry the Bodkin, a tool that op
 
 It starts with weights, buttons and long falls. Later a rift also carries your personal *down* with it, and the wall you came out of is the floor you stand on.
 
-21 chambers in four acts, on board a space station too large to see the end of. A voice looks after gravity. There is an ending.
+21 chambers in four acts, on board a space station too large to see the end of. Each has its own sight outside: a sun in a cage of mirrors, a pulsar, two galaxies in collision, a black hole. A voice looks after gravity. There is an ending.
+
+| | |
+|---|---|
+| ![A bridge of light towards a pulsar](docs/pictures/pulsar.jpg) | ![The last chamber: every side is a floor](docs/pictures/six-floors.jpg) |
+| ![A street on the wall](docs/pictures/street.jpg) | ![The station](docs/pictures/station.jpg) |
 
 ## Play
 
