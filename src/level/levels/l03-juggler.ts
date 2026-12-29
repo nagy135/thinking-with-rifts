@@ -1,5 +1,5 @@
 import type { LevelBuilder } from '../builder';
-import type { LevelDef, Mat } from '../types';
+import type { LevelDef, Mat, Vec3 } from '../types';
 import { ACT1 } from '../themes';
 
 // The cube flies from pad to pad along z = 27, 44 m each way, 10 m high. The hoops mark its path.
@@ -11,14 +11,27 @@ function hoop(b: LevelBuilder, x: number, y: number, z: number, r: number, n: nu
   for (let i = 0; i < n; i++) { const a = (i + 0.5) / n * 360 - 90, south = a <= 90, t = a * Math.PI / 180; b.panel([x, f(y + r * Math.sin(t)), f(z + r * Math.cos(t))], south ? 0 : 180, south ? a : 180 - a, deep, seg, mat, thick); }
 }
 
+/** a tilted white plate in a red frame, the same on both sides of the hall: this is what throws. s = +1 throws along +x */
+function thrower(b: LevelBuilder, [x, y, z]: Vec3, s: 1 | -1) {
+  const yaw = s * 90, c = Math.SQRT1_2, f = (v: number) => Math.round(v * 1000) / 1000;
+  b.panel([x, y, z], yaw, 45, 2, 3, 'ceramic', 2.2);
+  const at = (up: number, side: number): Vec3 => [f(x + s * c * (0.1 - up)), f(y + c * (0.1 + up)), f(z + side)]; // 0.1 proud of the plate
+  for (const k of [-1, 1]) b.panel(at(0, k * 1.2), yaw, 45, 0.4, 3.8, 'brass', 0.9).panel(at(k * 1.7, 0), yaw, 45, 2, 0.4, 'brass', 0.9);
+}
+
 const def: LevelDef = {
   id: 'l03', index: 3, title: 'The Juggler', tagline: 'It has been in the air for eleven years. We are all very proud.',
   theme: ACT1, size: [70, 39, 48], spawn: { pos: [7.5, 12, 19], yaw: 262 }, par: { time: 60, rifts: 4 },
   hints: [
     'The cube already has all the speed it needs. It only lacks direction.',
     'You do not have to stop it. The tablet is white, and white takes a rift. Give the cube somewhere else to come out.',
-    'One rift on the raised tablet, the other on the tilted plate at the end of your own deck: the cube lands in the tray. Then put that second rift on the plate across the hall, raise the tablet again, and take the cube\'s place on the pad.',
+    'One rift on the raised tablet, the other on the tilted plate in the red frame on your own deck. The next time the cube meets the tablet, it lands in the tray.',
   ],
+  hintsLater: { when: 'tray', hints: [
+    'The lift is open, and it does not face you. The cube left a place free in the act.',
+    'The pad throws you exactly where it threw the cube: into the tablet. The cube\'s plate would only bring you to the cube. There is a second plate in a red frame, across the hall, and it faces the lift.',
+    'Put one rift on the red framed plate across the hall. Raise the tablet, put the other rift on it, and step onto the pad before it sinks.',
+  ] },
   build(b) {
     // the hall, a tall entrance bay behind the deck, and the visitors' gallery
     b.carve([11, 3, 3], [65, 33, 33], { floor: 'concrete', walls: 'ceramic', ceil: 'graphite' });
@@ -49,12 +62,15 @@ const def: LevelDef = {
     b.fill([59, 3, 25], [63, 12, 29], { top: 'brass', sides: 'ceramic' });
     for (const [z0, z1] of [[25.2, 26.2], [27.8, 28.8]]) b.box([15.4, 12, z0], [18.4, 12.9, z1], 'brass');
     // plate for the cube, plate on the far pillar
-    b.fill([11, 12, 6], [13, 13, 10], 'brass').panel([14, 14, 8], 90, 45, 2, 3, 'ceramic', 2.2);
-    b.fill([58, 3, 14], [64, 13, 20], { top: 'brass', sides: 'graphite' }).panel([59, 14, 17], 270, 45, 2, 3, 'ceramic', 2.2);
+    b.fill([11, 12, 6], [13, 13, 10], 'brass'); thrower(b, [14, 14, 8], 1);
+    b.fill([58, 3, 14], [64, 13, 20], { top: 'graphite', sides: 'graphite' }).fill([62, 13, 13], [64, 20, 21], 'graphite'); thrower(b, [59, 14, 17], -1); // a dark board behind it, or it drowns in the daylight
+    for (const z of [13, 20.75]) b.box([61.9, 13, z], [62, 20, z + 0.25], 'brass'); b.box([61.9, 19.75, 13.25], [62, 20, 20.75], 'brass');
     // tray
-    b.fill([35, 3, 6], [39, 12, 10], 'graphite').fill([39, 3, 6], [41, 11, 10], 'graphite').fill([41, 3, 6], [42, 17, 10], 'brass');
-    b.box([35, 12, 6], [41, 13.2, 6.7], 'brass').box([35, 12, 9.3], [41, 13.2, 10], 'brass').box([39, 11, 6], [41, 12, 6.7], 'brass').box([39, 11, 9.3], [41, 12, 10], 'brass');
-    b.glass([35, 13.2, 9.6], [41, 17, 9.9]).glass([35, 13.2, 6.1], [41, 17, 6.4]);
+    b.fill([35, 3, 6], [39, 12, 10], 'graphite').fill([39, 3, 6], [41, 11, 10], 'graphite').fill([41, 3, 6], [42, 12, 10], 'brass').glass([41.4, 12, 6], [41.7, 17, 10]); // the end is glass: whoever lands here looks at the plate across the hall
+    b.box([37.4, 12, 6], [41, 13.2, 6.7], 'brass').box([35, 12, 6], [37.4, 12.9, 6.7], 'brass').box([35, 12, 9.3], [41, 13.2, 10], 'brass').box([39, 11, 6], [41, 12, 6.7], 'brass').box([39, 11, 9.3], [41, 12, 10], 'brass');
+    b.glass([35, 13.2, 9.6], [41, 17, 9.9]).glass([37.4, 13.2, 6.1], [41, 17, 6.4]);
+    // the way out of the tray: over the low rail, onto a pad of its own
+    b.fill([35, 3, 3], [39, 12, 6], { top: 'graphite', sides: 'graphite' }).box([37.4, 12, 3], [37.6, 13.2, 6], 'brass').box([35, 12, 3], [37.4, 16, 3.2], 'hull');
 
     // the lantern
     b.fill([28, 10, 13], [39, 12, 21], 'brass');
@@ -69,8 +85,11 @@ const def: LevelDef = {
     // the tablet's frame
     b.box([38, 3, 26], [40, 13.3, 28], 'graphite');
     for (const z of [25.6, 28.05]) b.box([38.7, 3, z], [39.3, 33, z + 0.35], 'brass');
-    // hoops on rods
-    for (const x of [25, 32, 46, 53]) { const y = arc(x); hoop(b, x, y, PATH, 2.55, 36, 0.5, 0.16, 'brass'); b.box([x - 0.06, y + 2.5, PATH - 0.06], [x + 0.06, 33, PATH + 0.06], 'brass'); }
+    // hoops on rods. The one before the tablet is wide, so that no shot from the deck meets its rim
+    for (const [x, r] of [[32, 4.2], [46, 2.55], [53, 2.55]]) { const y = arc(x); hoop(b, x, y, PATH, r, 36, 0.5, 0.16, 'brass'); b.box([x - 0.06, y + r - 0.05, PATH - 0.06], [x + 0.06, 33, PATH + 0.06], 'brass'); }
+    // two pedestals that cannot be taken for one another: the lift on a red square at the edge, the new cube in a dark booth at the other end
+    b.box([18.2, 12, 29.2], [20.8, 12.05, 32.9], 'brass');
+    b.box([17.6, 12, 3], [20.4, 12.08, 5.6], 'hull').box([17.4, 12, 3], [17.6, 15.4, 5], 'hull').box([20.4, 12, 3], [20.6, 15.4, 5], 'hull').box([17.4, 15.4, 3], [20.6, 15.6, 5], 'hull');
     // trims
     b.box([20.8, 11.7, 3], [21.05, 12.03, 33], 'brass').box([10.9, 12, 10.7], [11.2, 26.3, 11], 'brass').box([10.9, 12, 27], [11.2, 26.3, 27.3], 'brass').box([10.9, 26, 11], [11.2, 26.3, 27], 'brass');
 
@@ -83,9 +102,10 @@ const def: LevelDef = {
     b.add(
       { type: 'pad', id: 'padA', pos: [17, 12, 27], dir: '+y', target: [61, 12, 27], apex: 10 },
       { type: 'pad', id: 'padB', pos: [61, 12, 27], dir: '+y', target: [17, 12, 27], apex: 10 },
-      { type: 'dropper', id: 'tube', pos: [17, 33, 27], dir: '-y', kind: 'weighted', cube: 'c1', when: '!again' },
-      { type: 'pedestal', id: 'again', pos: [13, 12, 31.6], dir: '+y', hold: 1.5 },
-      { type: 'pedestal', id: 'raise', pos: [19, 12, 24], dir: '+y', hold: 14 },
+      { type: 'dropper', id: 'tube', pos: [17, 33, 27], dir: '-y', kind: 'weighted', cube: 'c1', when: '!again | tray' },
+      { type: 'pedestal', id: 'again', pos: [19, 12.08, 4.2], dir: '+y', hold: 1.5 },
+      { type: 'pedestal', id: 'raise', pos: [19.4, 12.05, 30.4], dir: '+y', hold: 14 },
+      { type: 'pad', id: 'padOut', pos: [36.2, 12, 4.4], dir: '+y', target: [17, 12, 13], apex: 5 },
       { type: 'mover', id: 'tablet', size: [2, 3, 2], from: [38, 13.35, 26], to: [38, 21.35, 26], speed: 5, mat: 'ceramic', when: 'raise' },
       { type: 'button', id: 'tray', pos: [40, 11, 8], dir: '+y', accepts: 'cube' },
       { type: 'door', id: 'lamp', box: { min: [38.3, 12, 14], max: [38.7, 21, 20] }, through: 'x', when: 'tray' },
@@ -95,11 +115,14 @@ const def: LevelDef = {
       { type: 'trigger', id: 'v_mid2', box: { min: [30, 12, 14], max: [38, 20, 20] }, say: 'l03_mid2' },
       { type: 'sign', id: 's_num', pos: [3, 19, 19], dir: '+x', icon: 'number', size: 6 },
       { type: 'sign', id: 's_pad', pos: [11, 14.2, 29.6], dir: '+x', icon: 'pad', size: 1.8 },
-      { type: 'sign', id: 's_cube', pos: [11, 14.2, 31.8], dir: '+x', icon: 'cube', size: 1.8 },
+      { type: 'sign', id: 's_cube', pos: [19, 14.2, 3], dir: '+z', icon: 'cube', text: 'new cube', size: 1.8 },
       { type: 'sign', id: 's_exit', pos: [28, 11, 17], dir: '-x', icon: 'exit', size: 1.5 },
       { type: 'sign', id: 's_tray', pos: [35, 10.4, 8], dir: '-x', icon: 'button', size: 2 },
       { type: 'sign', id: 's_up', pos: [38, 11, 27], dir: '-x', icon: 'arrow_up', size: 1.4 },
-      { type: 'sign', id: 's_fling', pos: [15.5, 17, 3], dir: '+z', icon: 'fling', size: 2.4 },
+      { type: 'sign', id: 's_raise', pos: [19.4, 14.4, 33], dir: '-z', icon: 'arrow_up', text: 'tablet', size: 1.8 },
+      { type: 'sign', id: 's_fling2', pos: [62, 17.6, 17], dir: '-x', icon: 'fling', size: 3.4 },
+      { type: 'sign', id: 's_out', pos: [36.2, 14.5, 3.2], dir: '+z', icon: 'pad', text: 'way out', size: 1.9 },
+      { type: 'sign', id: 's_fling', pos: [13.6, 17, 3], dir: '+z', icon: 'fling', size: 2.4 },
       { type: 'sign', id: 's_years', pos: [16.5, 16.5, 33], dir: '-z', icon: 'timer', text: '11 years', size: 2.6 },
       { type: 'prop', id: 'p_clock', model: 'clock', pos: [44, 18.6, 44], dir: '-z', scale: 2.2 },
       { type: 'prop', id: 'p_b1', model: 'bench', pos: [36, 13, 36.5], yaw: 180 }, { type: 'prop', id: 'p_b2', model: 'bench', pos: [41, 13, 36.5], yaw: 180 }, { type: 'prop', id: 'p_b3', model: 'bench', pos: [47, 13, 36.5], yaw: 180 },
@@ -110,12 +133,12 @@ const def: LevelDef = {
     );
   },
   *solution(b) {
-    const raise = function* () { yield* b.walk([19, 12, 22.6]); yield* b.use('raise'); yield* b.wait(1.7); yield* b.shoot('a', [38, 22.85, 27]); };
-    yield* b.walk([20, 12, 18]); yield* b.shoot('b', [14, 14, 8]); yield* b.walk([19, 12, 22.6]);
+    const raise = function* () { yield* b.walk([18.6, 12, 29.2]); yield* b.use('raise'); yield* b.wait(1.7); yield* b.shoot('a', [38, 22.85, 27]); };
+    yield* b.walk([20, 12, 18]); yield* b.shoot('b', [14, 14, 8]); yield* b.walk([19.8, 12, 23]); yield* b.walk([19.8, 12, 29]);
     yield* b.until(() => b.ent('c1').pos.x < 37.5 && b.ent('c1').vel.x < 0, 'the cube to pass on its way back'); yield* raise(); yield* b.until(() => b.on('tray'), 'the cube in the tray');
     yield* b.until(() => !b.on('raise'), 'the tablet to sink'); yield* b.wait(2);
-    yield* b.walk([20.3, 12, 23]); yield* b.walk([20, 12, 29.5]); yield* b.shoot('b', [59, 14, 17]); yield* b.walk([20.3, 12, 23]); yield* raise();
-    yield* b.walk([14, 12, 24]); yield* b.walk([14, 12, 27]); { const w = b.walk([17, 12, 27]); while (b.p.vel.y < 5) { if (w.next().done) break; yield; } b.stop(); }
+    yield* b.shoot('b', [59, 14, 17]); yield* raise();
+    yield* b.walk([14, 12, 29.6]); yield* b.walk([14, 12, 27]); { const w = b.walk([17, 12, 27]); while (b.p.vel.y < 5) { if (w.next().done) break; yield; } b.stop(); }
     yield* b.pass(); yield* b.face(90, -20); yield* b.land(); yield* b.exit();
   },
 };

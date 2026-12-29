@@ -14,7 +14,8 @@ function* leap(b: Bot, edge: Vec3, yaw: number) {
 const def: LevelDef = {
   id: 'l01', index: 1, title: 'Charge Table', tagline: 'Please select a height appropriate to your ambitions.',
   theme: ACT1, size: [80, 33, 44], spawn: { pos: [6, 10, 21.5], yaw: 270 }, par: { time: 120, rifts: 4 },
-  hints: ['The dotted lines on the wall are numbered. So are the balconies. The Institute does not number things for fun.', 'One rift on the white floor under the balconies, one on the tilted white plate. After that only the height changes.', 'Drop the cube from balcony 5. When the shutter opens, drop yourself from balcony 15, through the same two rifts.'],
+  hints: ['The dotted lines on the wall are numbered. So are the balconies. The Institute does not number things for fun.', 'One rift on the white floor under the balconies, one on the tilted white plate. After that only the height changes.', 'One rift on the white floor under the balconies, one on the tilted white plate. Fetch the cube from balcony 10, carry it down to balcony 5 and drop it into the floor rift.'],
+  hintsLater: { when: 'btn', hints: ['The shutter in the far wall is open. The cube stays where it is. Your turn.', 'The table on the wall has three curves. Follow each to its end, and see which one arrives at the opening instead of the tray.', 'Leave both rifts where they are. Take the pads up to balcony 15 and step off, down onto the rift in the white floor.'] },
   build(b) {
     // ---- reception: a white hall with a garden pit and one very large window
     b.carve([3, 10, 10], [22, 20, 33], { walls: 'ceramic', ceil: 'ceramic', floor: 'ceramic' });
@@ -31,13 +32,14 @@ const def: LevelDef = {
 
     // ---- the range
     b.carve([25, 3, 9], [74, 27, 33]);
-    b.fill([25, 3, 9], [46, 6, 14]).fill([25, 3, 14], [39, 6, 19]).fill([25, 3, 19], [31, 6, 33]);
-    b.stairs([45, 6, 9], 3, 5, '-x').stairs([29.8, 6, 30], 3, 4, '-x');
+    b.fill([25, 3, 9], [46, 6, 14]).fill([25, 3, 14], [39, 6, 19]).fill([31, 3, 19], [35, 6, 23]).fill([25, 3, 19], [31, 6, 33]);
+    b.stairs([45, 6, 9], 3, 5, '-x', 'brass').stairs([29.8, 6, 30], 3, 4, '-x', 'brass');
     const slab = { top: 'graphite', bottom: 'glow', sides: 'brass' } as const;
     b.fill([27, 10, 9], [39, 11, 14], slab).fill([27, 15, 9], [35, 16, 14], slab).fill([31, 20, 9], [34, 21, 14], slab);
-    b.paint('+y', [31, 6, 14], [35, 7, 18], 'ceramic');                                        // the breech
+    b.paint('+y', [31, 6, 14], [35, 7, 23], 'ceramic').box([31, 6, 22.7], [35, 7, 23], 'brass').glass([31, 7, 22.75], [35, 11.8, 22.95]).box([34.8, 6, 19], [35, 6.4, 22.7], 'brass').box([31, 6, 19], [31.2, 6.4, 22.7], 'brass'); // the breech, long enough for a running start from 15
     b.fill([27, 6, 24], [31, 7, 28], 'brass').panel([29, 8, 26], 90, 45, 3, 3, 'ceramic', 2.2); // the barrel
-    b.fill([54, 3, 9], [56, 27, 33]).carve([54, 9, 22], [56, 17, 30], { walls: 'brass', floor: 'brass', ceil: 'brass' });
+    b.fill([54, 3, 9], [56, 27, 33]).carve([54, 5, 22], [56, 17, 30], { walls: 'brass', floor: 'brass', ceil: 'brass' });
+    b.fill([51, 3, 22], [54, 5, 30], 'brass').box([55.4, 5, 22], [56, 5.5, 30], 'brass'); // a doorstep: a running start costs height, and must not end in the goo
     b.carve([54, 7, 10], [56, 18, 20], { walls: 'brass', floor: 'brass', ceil: 'glow' }).glass([54.8, 7, 10], [55.2, 18, 20]);
     b.fill([56, 3, 9], [74, 6, 33]);
     // catch tray with a well at its end
@@ -89,7 +91,7 @@ const def: LevelDef = {
       { type: 'pad', id: 'pd3', pos: [27.9, 16, 10.5], dir: '+y', target: [32.5, 21, 10.5], apex: 1.5 },
       { type: 'dropper', id: 'dr1', pos: [33, 20, 11], dir: '-y', kind: 'weighted', cube: 'c1' },
       { type: 'button', id: 'btn', pos: [44, 6, 26], dir: '+y', accepts: 'cube' },
-      { type: 'door', id: 'shut', box: { min: [54, 9, 22], max: [54.6, 17, 30] }, through: 'x', when: 'btn' },
+      { type: 'door', id: 'shut', box: { min: [54, 5, 22], max: [54.6, 17, 30] }, through: 'x', when: 'btn' },
       { type: 'hazard', id: 'acid', box: { min: [31, 2, 9], max: [54, 4, 33] }, kind: 'acid' },
       { type: 'exit', id: 'exit', pos: [71, 6, 14], dir: '-x' },
       { type: 'checkpoint', id: 'cp', box: { min: [25, 6, 9], max: [31, 12, 33] }, pos: [28, 6, 21], yaw: 300 },

@@ -12,7 +12,8 @@ function* leap(b: Bot, edge: Vec3, yaw: number) {
 const def: LevelDef = {
   id: 'l02', index: 2, title: 'Backstop', tagline: 'The barrier is for your protection. You will want it removed.',
   theme: ACT1, size: [68, 34, 40], spawn: { pos: [4, 18, 15.9], yaw: 257 }, par: { time: 110, rifts: 4 },
-  hints: ['You were going the right way. You just did not stop.', 'What in this room could stop you? It has been in your way since you arrived.', 'With the cube on its plate, step off the lip into a rift on the white patch below and fly to the shelf under the big window. Press the pedestal there and come home by rift. Now take the cube off its plate, so that the striped barrier stands again, and jump into the same throw out of the tilted slab. The barrier drops you at the lift.'],
+  hints: ['The barrier goes down when the plate is pressed. The lift stays shut. Look at what else the barrier was hiding.', 'The shelf at the far end has a pedestal and a large white panel in a red frame. White takes a rift, however far away it is.', 'Leave the cube on its plate. One rift on the red framed panel at the end of the lane, one on a white wall of your deck. Walk through and press the pedestal: it opens the lift.'],
+  hintsLater: { when: 'pw', hints: ['The lift is open. Its island is on the way of every throw from the tilted slab. You will notice that you do not stop there.', 'What in this room could stop you? It has been in your way since you arrived.', 'Go home by rift and take the cube off its plate, so that the striped barrier stands again. One rift on the tilted slab, one on the white patch below the lip of the deck. Step off the lip. The barrier drops you at the lift.'] },
   build(b) {
     // hall and lane; the lane beyond the slab is the brightest place in the chamber, and nobody sees it before the slab moves
     b.carve([3, 3, 9], [17, 30, 29]).carve([17, 3, 17], [63, 30, 29]);
@@ -23,10 +24,12 @@ const def: LevelDef = {
     b.paint('+z', [3, 18, 9], [17, 23, 10], 'ceramic').paint('+x', [3, 18, 9], [4, 22, 12], 'ceramic'); // the white corner of the deck
     b.fill([24, 3, 17], [29, 15, 29]).fill([30, 3, 17], [31, 12, 29]);                          // exit island and the far half of its dam
     b.fill([56, 3, 17], [63, 15, 29]);                                                          // shelf
-    b.paint('-x', [62, 20, 17], [63, 30, 29], 'void').paint('-x', [62, 15, 21], [63, 19, 25], 'ceramic');
+    b.paint('-x', [62, 20, 17], [63, 30, 29], 'void').paint('-x', [62, 15, 19], [63, 20, 27], 'ceramic');
     for (const z of [17, 20.9, 24.9, 28.8]) b.box([62.7, 20, z], [63, 30, z + 0.2], 'brass');
-    b.box([62.7, 25, 17], [63, 25.2, 29], 'brass').box([62.7, 19.9, 17], [63, 20.1, 29], 'brass');
-    for (const z of [20.75, 25]) b.box([62.85, 15, z], [63, 19.25, z + 0.25], 'brass'); b.box([62.85, 19, 20.75], [63, 19.25, 25.25], 'brass');
+    b.box([62.7, 25, 17], [63, 25.2, 29], 'brass');
+    for (const z of [18.5, 27]) b.box([62.7, 15, z], [63, 20.4, z + 0.5], 'brass'); b.box([62.7, 19.9, 19], [63, 20.4, 27], 'brass'); // the panel's red frame, to be read from 50 m
+    // the lift stands behind a shutter until the pedestal has been pressed
+    b.box([24.3, 15, 25.6], [24.7, 18.4, 26], 'brass').box([27.3, 15, 25.6], [27.7, 18.4, 26], 'brass').box([24.3, 18.4, 25.6], [27.7, 18.8, 26], 'brass').box([24.3, 15, 26], [24.5, 18.8, 29], 'graphite').box([27.5, 15, 26], [27.7, 18.4, 29], 'brass');
 
     // the gate that carries the slab
     b.box([28.4, 15, 17], [29, 28.6, 17.5]).box([28.4, 15, 28.5], [29, 28.6, 29]).box([28.4, 27.1, 17], [30.6, 30, 29]);
@@ -69,7 +72,8 @@ const def: LevelDef = {
       { type: 'cube', id: 'c1', kind: 'weighted', pos: [15, 18.4, 12] },
       { type: 'button', id: 'b1', pos: [11, 18, 14], dir: '+y', accepts: 'cube' },
       { type: 'pedestal', id: 'pw', pos: [59, 15, 19], dir: '+y' },
-      { type: 'field', id: 'noCubes', box: { min: [61.8, 15, 17], max: [62.2, 20, 29] }, cubes: true },
+      { type: 'door', id: 'lock', box: { min: [24.7, 15, 25.7], max: [27.3, 18.4, 25.9] }, through: 'z', when: 'pw' },
+      { type: 'field', id: 'noCubes', box: { min: [56.2, 15.04, 17.1], max: [62.6, 15.3, 28.9] }, cubes: true }, // lies on the shelf like a mat: upright it veiled the white panel
       { type: 'pad', id: 'pdUp', pos: [15, 4, 26], dir: '+y', target: [14.5, 18, 13.5], apex: 3 },
       { type: 'hazard', id: 'acid', box: { min: [31, 2, 17], max: [56, 5, 29] }, kind: 'acid' },
       { type: 'exit', id: 'exit', pos: [26, 15, 27.4], dir: '-z', when: 'pw' },
@@ -80,8 +84,8 @@ const def: LevelDef = {
       { type: 'sign', id: 's_btn', pos: [11, 20.4, 9], dir: '+z', icon: 'button', text: 'barrier', size: 2 },
       { type: 'sign', id: 's_slab', pos: [28.4, 28.95, 23], dir: '-x', icon: 'danger', text: 'barrier', size: 1.9 },
       { type: 'sign', id: 's_fling', pos: [17, 20.6, 13], dir: '-x', icon: 'fling', size: 2 },
-      { type: 'sign', id: 's_nocube', pos: [63, 17.4, 19.4], dir: '-x', icon: 'nocube', size: 1.4 },
-      { type: 'sign', id: 's_exit', pos: [63, 17.4, 26.8], dir: '-x', icon: 'exit', size: 1.4 },
+      { type: 'sign', id: 's_nocube', pos: [63, 17.4, 17.8], dir: '-x', icon: 'nocube', size: 1.1 },
+      { type: 'sign', id: 's_exit', pos: [24.3, 17, 27.5], dir: '-x', icon: 'exit', text: 'key: far shelf', size: 2.4 },
       { type: 'sign', id: 's_pad', pos: [15, 8, 17], dir: '+z', icon: 'pad', size: 1.3 },
     );
     const props: [string, Vec3, number?, number?][] = [

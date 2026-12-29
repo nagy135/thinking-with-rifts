@@ -5,12 +5,17 @@ import { ACT1 } from '../themes';
 // ribbon windows that become tower windows, and a street with kerbs, benches and lamp posts that grows out of the east wall.
 const def: LevelDef = {
   id: 'l04', index: 4, title: 'The Opposite Wall', tagline: 'Please remain on the floor. There is only one.',
-  theme: ACT1, size: [70, 48, 50], riftGravity: true, spawn: { pos: [4, 2, 25], yaw: -90 }, par: { time: 45, rifts: 3 },
+  theme: ACT1, size: [70, 48, 50], riftGravity: true, spawn: { pos: [5.8, 2, 31.5], yaw: -58 }, par: { time: 45, rifts: 3 },
   hints: [
     'Notice where you land, not where you come out.',
     'Fall into a rift, and whatever faces the exit becomes your floor. The lift is above the ceiling, so you want to land up there.',
-    'Drop through the floor patch and out of the tall white strip on the wall behind the starting point. You land on the street. Drop into the white patch there, and come out of the floor patch.',
+    'One rift on a white floor patch, the other on the tall white strip in its red frame, on the wall next to where you started. Drop in. You land on the street with the lamp posts.',
   ],
+  hintsLater: { when: 'say_street', hints: [
+    'The street is a floor now. The lift is up a shaft in the ceiling, and nobody has asked the ceiling yet.',
+    'You land on whatever faces the exit. What faces the ceiling?',
+    'One rift on the white patch beside the street, the other on a white floor patch. Drop in, land on the ceiling, and walk to the bright shaft.',
+  ] },
   build(b) {
     b.carve([2, 2, 11], [62, 28, 39]);
     // goal: a bright shaft in the ceiling, and the lift room at its top
@@ -32,11 +37,11 @@ const def: LevelDef = {
     for (const s of [0, 1]) {
       const z0 = s ? 39 : 6, z1 = s ? 44 : 11, face = s ? '-z' : '+z', back = s ? 43 : 6, g0 = s ? 39 : 10.8;
       for (const [y0, y1] of [[5, 13], [16, 25]]) {
-        b.carve([5, y0, z0], [59, y1, z1], { walls: 'ceramic', floor: 'ceramic', ceil: 'glow' });
-        b.paint(face, [5, y0, back], [59, y1, back + 1], 'ceramic');
+        b.carve([5, y0, z0], [59, y1, z1], { walls: 'graphite', floor: 'graphite', ceil: 'glow' });
+        b.paint(face, [5, y0, back], [59, y1, back + 1], 'concrete');
         b.glass([5, y0, g0], [59, y1, g0 + 0.2]);
         for (let x = 5; x <= 59; x += 9) b.box([x - 0.15, y0, s ? 39 : 10.7], [x + 0.15, y1, s ? 39.3 : 11], 'brass');
-        for (let x = 9.5; x < 59; x += 9) b.box([x - 0.12, y0, z0 + (s ? 0.4 : 1)], [x + 0.12, y1, z1 - (s ? 1 : 0.4)], 'ceramic');
+        for (let x = 9.5; x < 59; x += 9) b.box([x - 0.12, y0, z0 + (s ? 0.4 : 1)], [x + 0.12, y1, z1 - (s ? 1 : 0.4)], 'graphite');
       }
       b.paint(face, [2, 13, s ? 38 : 11], [62, 14, s ? 39 : 12], 'brass').paint(face, [2, 15, s ? 38 : 11], [62, 16, s ? 39 : 12], 'brass');
     }
@@ -44,11 +49,21 @@ const def: LevelDef = {
     // the three patches that matter
     b.paint('+y', [43, 2, 23], [46, 3, 26], 'ceramic').paint('+y', [43, 2, 23], [44, 3, 24], 'brass');
     b.paint('+x', [2, 6, 13], [3, 25, 17], 'ceramic');
+    const kerb = (x0: number, z0: number, x1: number, z1: number, h: number) => {
+      b.box([x0 - 0.3, 2, z0 - 0.3], [x1 + 0.3, 2.16, z0], 'brass').box([x0 - 0.3, 2, z1], [x1 + 0.3, 2.16, z1 + 0.3], 'brass').box([x0 - 0.3, 2, z0], [x0, 2.16, z1], 'brass').box([x1, 2, z0], [x1 + 0.3, 2.16, z1], 'brass');
+      for (const x of [x0 - 0.3, x1]) for (const z of [z0 - 0.3, z1]) b.box([x, 2, z], [x + 0.3, 2 + h, z + 0.3], 'brass').box([x + 0.03, 2 + h, z + 0.03], [x + 0.27, 2.25 + h, z + 0.27], 'glow');
+    };
+    kerb(43, 23, 46, 26, 3.4); // posts, because a white patch 40 m away on the floor is a hairline
+    // the small stage by the start: a drop through its floor patch ends on the wall behind you, 8 m away, and the plumb line puts you back
+    // The grating keeps wall walkers off the strip; shots and looks pass
+    b.grate([2, 2, 18.6], [8, 28, 18.75]);
+    b.fill([12, 2, 21], [15, 11, 27], 'graphite').paint('-x', [11, 5, 22], [12, 9, 26], 'ceramic').paint('+y', [7, 2, 22], [10, 3, 26], 'ceramic'); kerb(7, 22, 10, 26, 0.5);
+    for (const z of [21.7, 26]) b.box([11.85, 4.7, z], [12, 9.3, z + 0.3], 'brass'); for (const y of [4.7, 9]) b.box([11.85, y, 22], [12, y + 0.3, 26], 'brass');
     b.paint('-x', [61, 19, 31], [62, 23, 35], 'ceramic');
 
     // floor: brass lines lead from the spawn to the patch; light along the walls
     b.paint('+y', [2, 2, 11], [62, 3, 12], 'glow').paint('+y', [2, 2, 38], [62, 3, 39], 'glow');
-    b.paint('+y', [10, 2, 24], [41, 3, 26], 'brass');
+    b.paint('+y', [16, 2, 24], [41, 3, 26], 'brass');
     b.paint('+y', [41, 2, 21], [48, 3, 22], 'brass').paint('+y', [41, 2, 27], [48, 3, 28], 'brass').paint('+y', [41, 2, 21], [42, 3, 28], 'brass').paint('+y', [47, 2, 21], [48, 3, 28], 'brass');
 
     // The street on the east wall. "Up" is -x here.
@@ -56,7 +71,7 @@ const def: LevelDef = {
     b.paint('-x', [61, 3, 11], [62, 27, 39], 'concrete');
     b.paint('-x', [61, 19, 31], [62, 23, 35], 'ceramic');
     b.paint('-x', [61, 2, 22], [62, 28, 23], 'brass').paint('-x', [61, 2, 27], [62, 28, 28], 'brass');
-    for (let y = 4; y < 27; y += 4) b.paint('-x', [61, y, 24], [62, y + 2, 26], 'glow'); // centre line
+    for (let y = 4; y < 27; y += 4) b.box([E - 0.04, y, 24.85], [E, y + 2, 25.15], 'glow'); // centre line
     b.box([E - 0.25, 2, 21.7], [E, 28, 22], 'brass').box([E - 0.25, 2, 28], [E, 28, 28.3], 'brass');
     const lamp = (y: number, z: number, s: number) => {
       b.box([E - 5.2, y - 0.1, z - 0.1], [E, y + 0.1, z + 0.1], 'graphite').box([E - 0.5, y - 0.3, z - 0.3], [E, y + 0.3, z + 0.3], 'brass');
@@ -64,6 +79,7 @@ const def: LevelDef = {
       b.box([E - 5.2, y - 0.25, z + s * 1.3 - 0.45], [E - 5, y + 0.25, z + s * 1.3 + 0.45], 'glow');
       b.light({ kind: 'spot', pos: [E - 4.9, y, z + s * 1.3], dir: [1, 0, 0], angle: 62, color: '#ffe9c4', intensity: 130 });
     };
+    for (const z of [30.65, 35]) b.box([E - 0.12, 18.65, z], [E, 23.35, z + 0.35], 'brass'); for (const y of [18.65, 23]) b.box([E - 0.12, y, 31], [E, y + 0.35, 35], 'brass');
     for (const y of [6, 14, 24]) { lamp(y, 21, 1); lamp(y, 29, -1); }
     const bench = (y: number, z: number, s: number) => {
       b.box([E - 0.5, y, z - 0.25], [E - 0.42, y + 2, z + 0.25], 'brass').box([E - 0.95, y, z + s * 0.25 - 0.04], [E - 0.5, y + 2, z + s * 0.25 + 0.04], 'brass');
@@ -75,7 +91,7 @@ const def: LevelDef = {
     b.fill([59, 2, 11], [62, 6, 18], 'graphite'); b.paint('-x', [58, 3, 12], [59, 5, 17], 'glow');
 
     // brass frame round the west strip and the west light wall
-    b.box([2, 5.8, 12.8], [2.12, 6, 17.2], 'brass').box([2, 25, 12.8], [2.12, 25.2, 17.2], 'brass').box([2, 5.8, 12.8], [2.12, 25.2, 13], 'brass').box([2, 5.8, 17], [2.12, 25.2, 17.2], 'brass');
+    b.box([2, 5.5, 12.5], [2.2, 6, 17.5], 'brass').box([2, 25, 12.5], [2.2, 25.5, 17.5], 'brass').box([2, 6, 12.5], [2.2, 25, 13], 'brass').box([2, 6, 17], [2.2, 25, 17.5], 'brass');
     for (const z of [21, 25, 29, 33]) b.paint('+x', [2, 8, z], [3, 24, z + 1], 'glow');
 
     b.light({ kind: 'spot', pos: [44.5, 41, 25], dir: [0, -1, 0], angle: 13, color: '#ffffff', intensity: 2600 });
@@ -84,15 +100,15 @@ const def: LevelDef = {
     b.light({ kind: 'spot', pos: [57, 40, 25], dir: [0, -1, 0], angle: 45, color: '#ffffff', intensity: 160 });
 
     b.add(
-      { type: 'plumb', id: 'plW', box: { min: [2, 2, 19], max: [5, 28, 39] }, down: '-y' },
+      { type: 'plumb', id: 'plW', box: { min: [2, 2, 27.5], max: [5, 28, 39] }, down: '-y' },
       { type: 'plumb', id: 'plX', box: { min: [51, 31, 21], max: [62, 42, 29] }, down: '-y' },
       { type: 'exit', id: 'exit', pos: [59.8, 31, 25], dir: '-x' },
       { type: 'trigger', id: 'say_street', box: { min: [58, 2, 11], max: [62, 28, 39] }, say: 'l04_mid' },
       { type: 'trigger', id: 'say_ceiling', box: { min: [41, 39, 21], max: [51, 42, 29] }, say: 'l04_mid2' },
-      { type: 'sign', id: 'num', pos: [2, 5, 25], dir: '+x', icon: 'number', size: 3 },
+      { type: 'sign', id: 'num', pos: [2, 5, 35.5], dir: '+x', icon: 'number', size: 3 },
       { type: 'sign', id: 's_exit', pos: [44.5, 2.02, 20], dir: '+y', icon: 'exit', size: 1.6 },
       { type: 'sign', id: 's_plumb', pos: [2, 6, 31], dir: '+x', icon: 'plumb', size: 1.6 },
-      { type: 'sign', id: 's_grav', pos: [2, 4, 15], dir: '+x', icon: 'gravity', size: 1.6 },
+      { type: 'sign', id: 's_grav', pos: [12, 3.5, 24], dir: '-x', icon: 'gravity', size: 1.8 },
       { type: 'prop', id: 'clock', model: 'clock', pos: [62, 10, 36.5], dir: '-x', scale: 2 },
       { type: 'prop', id: 'pl1', model: 'planter', pos: [14, 2, 14], yaw: 0 }, { type: 'prop', id: 'pl2', model: 'planter', pos: [14, 2, 36], yaw: 180 },
       { type: 'prop', id: 'bn1', model: 'bench', pos: [20, 2, 14], yaw: 0 }, { type: 'prop', id: 'bn2', model: 'bench', pos: [20, 2, 36], yaw: 180 },
