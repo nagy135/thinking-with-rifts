@@ -12,7 +12,12 @@ const def: LevelDef = {
     b.fill([4, 2, 18], [14, 6, 36], deck).fill([26, 2, 18], [34, 6, 36], deck).fill([48, 2, 18], [60, 6, 36], deck);
     // Both bridges lie on one line with the spawn and the lift. Low brass sills end them on the middle deck, so it still takes two.
     b.box([26.5, 6, 26], [26.8, 6.3, 28], 'brass').box([33.2, 6, 26], [33.5, 6.3, 28], 'brass').box([48.5, 6, 26.1], [48.9, 6.54, 27.9], 'brass');
-    b.stairs([7, 2, 13.2], 4, 4, '+z');
+    b.stairs([7, 2, 13.2], 4, 4, '+z').stairs([14, 2, 35.4], 2.4, 4, '-z'); // the second one starts where a fall from the first bridge ends
+    // engines in the deck fronts, behind glass: the basin is a machine room
+    for (const x of [26, 48]) for (const z of [19, 31]) {
+      b.carve([x, 2, z], [x + 4, 5, z + 4], { walls: 'graphite', floor: 'graphite', ceil: 'glow' }).glass([x, 2, z], [x + 0.12, 5, z + 4]);
+      b.box([x - 0.1, 5, z - 0.15], [x + 0.15, 5.15, z + 4.15], 'brass'); for (const e of [z - 0.15, z + 4]) b.box([x - 0.1, 2, e], [x + 0.15, 5, e + 0.15], 'brass');
+    }
     for (const x of [13, 26, 33, 48]) b.paint('+y', [x, 6, 18], [x + 1, 7, 36], 'brass');
     // light under the deck edges, so the basin reads as a floor and not as a hole
     // (a slim lamp between two brass rails: nothing that could pass for a white panel)
@@ -78,6 +83,9 @@ const def: LevelDef = {
       { type: 'sign', id: 's_back', pos: [48, 4.3, 27], dir: '-x', icon: 'bridge', size: 1.8 },
       { type: 'sign', id: 's_send', pos: [20.4, 10.5, 44], dir: '-z', icon: 'laser', size: 1 }, { type: 'sign', id: 's_high', pos: [20.4, 11.7, 44], dir: '-z', icon: 'receiver', size: 1 },
       { type: 'sign', id: 's_reply', pos: [44.4, 11.7, 44], dir: '-z', icon: 'laser', size: 1 }, { type: 'sign', id: 's_low', pos: [44.4, 10.5, 44], dir: '-z', icon: 'receiver', size: 1 },
+      // the way back for whoever falls from the second bridge. It only works while the first one stands, so it is no way round it.
+      { type: 'pad', id: 'back_up', pos: [37.5, 2, 32], dir: '+y', target: [31, 6, 32], apex: 2, when: 'low' },
+      ...[26, 48].flatMap((x) => [21, 33].map((z) => ({ type: 'prop' as const, id: `drive${x}_${z}`, model: 'ringdrive', pos: [x + 2, 2, z] as [number, number, number], yaw: 90, scale: 0.55 }))),
       { type: 'prop', id: 'loom', model: 'loom', pos: [30, 4, 50.5], yaw: 180 },
       ...[10, 14, 18, 22, 26, 30, 34, 38].map((z) => ({ type: 'prop' as const, id: `rail${z}`, model: 'railing', pos: [60.6, 11, z] as [number, number, number], yaw: 90 })),
       { type: 'prop', id: 'sp1', model: 'spool', pos: [63, 11, 10.5] }, { type: 'prop', id: 'sp2', model: 'spool', pos: [63, 11, 37.5] },

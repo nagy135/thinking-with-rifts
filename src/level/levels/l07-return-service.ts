@@ -8,11 +8,18 @@ const def: LevelDef = {
   build(b) {
     b.carve([4, 2, 4], [60, 26, 74]);
     b.fill([20, 2, 34], [32, 11, 46]).fill([26, 2, 56], [50, 11, 72]).fill([50, 2, 54], [60, 17, 74]);
-    b.stairs([9.2, 2, 42], 3, 9, '+x'); // well clear of the near lane
+    b.stairs([9.2, 2, 42], 3, 9, '+x').stairs([32, 2, 34], 3, 9, '+z'); // both well clear of the near lane; the second starts where a jump at the wind ends
+    // a rail towards the wind: nobody jumps that far
+    b.box([20, 11.92, 34.1], [32, 12.02, 34.2], 'brass').box([20, 11.45, 34.13], [32, 11.5, 34.17], 'brass'); for (const x of [20, 22.95, 25.95, 28.95, 31.9]) b.box([x, 11, 34.1], [x + 0.1, 11.92, 34.2], 'brass');
+    // two engines in the front of the far platform, left and right of the number
+    for (const x of [28, 42]) {
+      b.carve([x, 3, 56], [x + 7, 10, 62], { walls: 'graphite', floor: 'graphite', ceil: 'glow' }).glass([x, 3, 56], [x + 7, 10, 56.15]);
+      for (const y of [2.8, 10]) b.box([x - 0.2, y, 55.85], [x + 7.2, y + 0.2, 56.2], 'brass'); for (const e of [x - 0.2, x + 7]) b.box([e, 3, 55.85], [e + 0.2, 10, 56.2], 'brass');
+    }
     for (const [z0, z1] of [[34, 35], [45, 46]]) b.paint('+y', [20, 11, z0], [32, 12, z1], 'brass');
     b.paint('+y', [26, 11, 56], [50, 12, 57], 'brass').paint('+y', [26, 11, 57], [27, 12, 72], 'brass');
     // basin light
-    b.paint('-x', [19, 2, 35], [20, 3, 41], 'glow').paint('+x', [32, 2, 35], [33, 3, 45], 'glow').paint('+z', [21, 2, 46], [31, 3, 47], 'glow').paint('-z', [27, 2, 55], [49, 3, 56], 'glow').paint('-x', [25, 2, 57], [26, 3, 71], 'glow');
+    b.paint('-x', [19, 2, 35], [20, 3, 41], 'glow').paint('+z', [21, 2, 46], [31, 3, 47], 'glow').paint('-z', [27, 2, 55], [49, 3, 56], 'glow').paint('-x', [25, 2, 57], [26, 3, 71], 'glow');
 
     // Nothing white can be walked into: every white face is either high up or behind glass. Only the wind carries you through a rift.
     // The ceiling turns dark south of the near platform, or a rising wind there would lift you over the gap.
@@ -60,6 +67,8 @@ const def: LevelDef = {
     };
     mouth(60, 12, -1); mouth(4, 36, 1); mouth(4, 62, 1, 5, 11, 16);
 
+    // a plaque beside the pedestal says what it does: for a while, the other way
+    b.box([21.9, 11, 37.9], [24, 12.25, 38.05], 'graphite').box([21.9, 12.25, 37.88], [24, 12.31, 38.07], 'brass');
     // a lit line from the pedestal to the nozzle it turns round: over the deck edge, across the basin, up the wall
     // (vertical runs are trim: the lamps only carry it over the floors)
     b.box([24.44, 11, 34], [24.56, 11.03, 37.7], 'glow').box([24.38, 2, 33.95], [24.62, 11.03, 34], 'brass').box([24.44, 2, 12.06], [24.56, 2.03, 34], 'glow').box([4, 2, 11.94], [24.56, 2.03, 12.06], 'glow').box([4, 2, 11.85], [4.06, 11.3, 12.15], 'brass');
@@ -87,6 +96,9 @@ const def: LevelDef = {
       ...[57, 60, 63, 66, 69].map((z) => ({ type: 'prop' as const, id: `rail${z}`, model: 'railing', pos: [50.5, 17, z] as [number, number, number], yaw: 90 })),
       ...[20.5, 27.4, 44.4, 51.3].map((z, i) => ({ type: 'prop' as const, id: `bw${i}`, model: 'lightbar', pos: [2, 12.5, z] as [number, number, number], dir: '+x' as const, scale: 2 })),
       ...[22, 30, 38, 46].map((z) => ({ type: 'prop' as const, id: `be${z}`, model: 'lightbar', pos: [62, 12.5, z] as [number, number, number], dir: '-x' as const, scale: 2 })),
+      ...[28, 42].map((x) => ({ type: 'prop' as const, id: `drive${x}`, model: 'ringdrive', pos: [x + 3.5, 3, 59.2] as [number, number, number], scale: 1.2 })),
+      { type: 'sign', id: 's_t1', pos: [22.5, 11.65, 38.05], dir: '+z', icon: 'timer', size: 0.95 }, { type: 'sign', id: 's_t2', pos: [23.4, 11.9, 38.05], dir: '+z', icon: 'arrow_right', size: 0.7 }, { type: 'sign', id: 's_t3', pos: [23.4, 11.42, 38.05], dir: '+z', icon: 'arrow_left', size: 0.7 },
+      { type: 'sign', id: 's_n2', pos: [4, 13, 7.4], dir: '+x', icon: 'arrow_right', size: 1.5 }, { type: 'sign', id: 's_n3', pos: [4, 12, 7.4], dir: '+x', icon: 'arrow_left', size: 1.5 },
       { type: 'sign', id: 's_nozzle', pos: [4, 12.5, 9.4], dir: '+x', icon: 'timer', size: 1.8 },
       { type: 'sign', id: 's_pad', pos: [38.5, 11.02, 62.5], dir: '+y', icon: 'funnel', size: 3 },
       { type: 'sign', id: 's_by', pos: [49.9, 14.9, 57.9], dir: '-x', icon: 'funnel', size: 2.3 }, { type: 'sign', id: 's_to', pos: [49.9, 14.9, 60.2], dir: '-x', icon: 'arrow_right', size: 1.9 }, { type: 'sign', id: 's_lift', pos: [49.9, 14.9, 62.5], dir: '-x', icon: 'exit', size: 2.3 },

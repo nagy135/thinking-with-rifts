@@ -63,6 +63,10 @@ const def: LevelDef = {
     // the clock
     ring(b, 9.2, 32, 0.7, 0.9, 'brass'); ring(b, 8.45, 32, 0.12, 0.5, 'glow'); ring(b, 2.6, 20, 0.25, 0.35, 'brass'); hours(b, 6.2, 7.9);
     b.box([28.6, 25, 10.6], [31.4, 32, 13.4], 'brass').box([28.2, 27, 10.2], [31.8, 27.5, 13.8], 'graphite');
+    // dark blocks behind the two free plaques in the white gallery, or their signs would be drawn in dark ink
+    b.fill([31, 14, 46], [35, 15, 47], 'graphite').fill([25, 14, 43], [26, 15, 44], 'graphite');
+    // the rail of the running second, and the stroke through the socket over the gate
+    b.box([21.8, 6.1, 4], [38.2, 6.25, 4.4], 'brass').box([21.8, 7.05, 4], [38.2, 7.15, 4.4], 'brass').panel([44.7, 14.7, 39.57], 90, 45, 0.06, 1.25, 'glow', 0.09);
     // the two white faces that matter: fixed centres, so where exactly you hit them is not the puzzle
     b.box([29, 15.7, 4], [31, 18.2, 4.15], 'ceramic').box([71.85, 9.7, 31], [72, 12.2, 33], 'ceramic');
     for (const [y0, y1, z0, z1] of [[9.45, 9.65, 30.7, 33.3], [12.25, 12.45, 30.7, 33.3], [9.65, 12.25, 30.7, 30.95], [9.65, 12.25, 33.05, 33.3]]) b.box([71.7, y0, z0], [72, y1, z1], 'brass');
@@ -88,6 +92,10 @@ const def: LevelDef = {
       { type: 'pedestal', id: 'wash', pos: [14, 10, 30], dir: '+y', hold: 2 },
       { type: 'dropper', id: 'tube', pos: [30, 25, 12], dir: '-y', kind: 'weighted', cube: 'bob', when: '!wash' },
       { type: 'laser', id: 'tick', pos: [4, 16.5, 12], dir: '+x' }, { type: 'relay', id: 'supply', pos: [20, 16.5, 12] }, { type: 'receiver', id: 'eye', pos: [72, 16.5, 12], dir: '-x' },
+      // the second itself: a light that runs along a rail under the dial, and stands still for as long as the beam is cut
+      { type: 'mover', id: 'second', size: [2.2, 0.7, 0.25], from: [22, 6.3, 4.1], to: [35.8, 6.3, 4.1], speed: 13.8, mode: 'loop', pause: 0, mat: 'glow', when: '!(supply & !eye)' },
+      // the way back after a fall, on both sides of the second pier
+      { type: 'pad', id: 'up_w', pos: [21.5, 2, 36.5], dir: '+y', target: [15, 10, 36.5], apex: 2 }, { type: 'pad', id: 'up_e', pos: [57.5, 2, 36], dir: '+y', target: [51, 10, 36], apex: 2 },
       { type: 'button', id: 'anvil', pos: [30, 6, 12], dir: '+y', accepts: 'cube' },
       { type: 'trigger', id: 'admitted', box: { min: [44, 10, 38], max: [48, 14, 40] }, when: 'supply & !eye & !wash' },
       { type: 'door', id: 'escapement', box: { min: [44, 10, 40], max: [48, 14, 40.2] }, through: 'z', when: 'admitted | (supply & !eye & !wash)' },
@@ -97,8 +105,9 @@ const def: LevelDef = {
       { type: 'trigger', id: 'v_mid2', when: 'supply & !eye & !wash', say: 'l08_mid2' },
       { type: 'sign', id: 's_num', pos: [37, 15.2, 56], dir: '-z', icon: 'number', size: 6 },
       { type: 'sign', id: 's_call', pos: [15.6, 10.02, 29.7], dir: '+y', icon: 'cube', size: 1.1 },
-      { type: 'sign', id: 's_gate', pos: [45, 14.7, 39.6], dir: '-z', icon: 'receiver', size: 1.1 }, { type: 'sign', id: 's_gate2', pos: [47, 14.7, 39.6], dir: '-z', icon: 'timer', size: 1.1 },
-      { type: 'sign', id: 's_field', pos: [33, 14.7, 47.4], dir: '+z', icon: 'norift', size: 1.1 },
+      // over the gate: a cube in the beam, and the socket goes without
+      { type: 'sign', id: 's_gate', pos: [47.4, 14.7, 39.6], dir: '-z', icon: 'laser', size: 1.15 }, { type: 'sign', id: 's_gate2', pos: [46.1, 14.7, 39.6], dir: '-z', icon: 'cube', size: 1.15 }, { type: 'sign', id: 's_gate3', pos: [44.7, 14.7, 39.6], dir: '-z', icon: 'receiver', size: 1.15 },
+      { type: 'sign', id: 's_field', pos: [31.6, 14.7, 47.4], dir: '+z', icon: 'norift', size: 1.2 }, { type: 'sign', id: 's_field2', pos: [33.6, 14.7, 47.4], dir: '+z', icon: 'text', text: 'Closes rifts', size: 1.5 },
       { type: 'sign', id: 's_way', pos: [42.4, 12.2, 56], dir: '-z', icon: 'arrow_right', size: 2.4 },
       { type: 'sign', id: 's_anvil', pos: [30, 4, 15], dir: '+z', icon: 'button', size: 3.2 }, { type: 'sign', id: 's_anvil2', pos: [27, 4, 12], dir: '-x', icon: 'button', size: 3.2 },
       { type: 'sign', id: 's_lift', pos: [28.2, 14.6, 39.85], dir: '-z', icon: 'button', size: 1.8 }, { type: 'sign', id: 's_lift2', pos: [26.3, 14.6, 43.5], dir: '+x', icon: 'button', size: 1.8 },
