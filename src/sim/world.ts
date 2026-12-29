@@ -429,6 +429,8 @@ export class World implements WorldView {
     r.open = true; r.pos.copy(f.pos); r.normal.copy(f.normal); r.up.copy(f.up); r.right.crossVectors(r.up, r.normal); r.bornAt = this.time;
     // two rifts lying flat: turn this one by half if falling through would turn the player's head round
     const o = this.rifts[other(id)]; if (o.open && !this.def.riftGravity && Math.abs(r.normal.y) > 0.9 && Math.abs(o.normal.y) > 0.9) { A.set(-Math.sin(p.yaw), 0, -Math.cos(p.yaw)); mapDir(r, o, A, B); if (A.dot(B) < 0) { r.up.negate(); r.right.negate(); } }
+    // a floor rift and a tilted plate: turn the floor rift so that whoever falls in looking ahead also flies out looking ahead
+    if (o.open && !this.def.riftGravity) { const [f, q] = Math.abs(r.normal.y) > 0.9 ? [r, o] : [o, r], ny = q.normal.y; if (Math.abs(f.normal.y) > 0.9 && ny > 0.3 && ny < 0.9 && !this.def.fixedRifts?.[f.id]) { A.set(-Math.sin(p.yaw), 0, -Math.cos(p.yaw)); if (f === o) A.copy(f.up); mapDir(f, q, A, B); if (B.x * q.normal.x + B.z * q.normal.z < 0) { f.up.negate(); f.right.negate(); } } }
     this.host[id] = f.host; this.stats.rifts++;
     this.emit({ t: 'riftOpen', rift: id, pos: r.pos.clone(), normal: r.normal.clone() }); this.recarve();
   }

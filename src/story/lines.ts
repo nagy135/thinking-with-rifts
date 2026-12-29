@@ -27,7 +27,7 @@ export const LINES: Record<string, ScriptLine> = {
   /** the first cube lost to the acid */
   l01_lost: plumb('It went further than you wanted. It was only following the numbers.'),
   l01_stuck1: plumb('Bright surfaces accept a rift. Dark ones decline. Neither is being rude.'),
-  l01_stuck2: plumb('Three balconies, three heights. The Institute never built a staircase without a reason.'),
+  l01_stuck2: plumb('Two balconies, two heights. The Institute never built a staircase without a reason.'),
   l01_outro: plumb('Correct. You fell in one direction and landed in another, and the floor remained the floor. Everyone did their job.'),
 
   l02_intro: plumb('This room concerns falling. Falling is Down with enthusiasm. I am broadly in favour.'),
