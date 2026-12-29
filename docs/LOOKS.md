@@ -1,6 +1,6 @@
 # Looks
 
-The rules of the game stay the same everywhere; what the world is made of changes with the act. `theme.look` picks one of three. Reference pictures (concepts, not to be copied object by object) are named per look.
+The rules of the game stay the same everywhere; what the world is made of changes with the act. `theme.look` picks one. By default the game is dressed in a fourth, `meridian` (below); the setting "Architecture" brings the acts' own looks back. Reference pictures (concepts, not to be copied object by object) are named per look.
 
 | Look | Chambers | Idea |
 |---|---|---|
@@ -15,3 +15,13 @@ The rules of the game stay the same everywhere; what the world is made of change
 - Lamps look like lamps and skylights like skylights, never like a white panel.
 - Structure (`brass` in the level format) carries the accent: vermilion steel in `bureau`, aged brass in `tidal`, vermilion in `ink`.
 - Level geometry and simulation know nothing about looks.
+
+## `meridian`: the station (default style)
+
+The Institute is a gigantic space station: rings, spokes and a shell round a star, too large to see the end of. Its rooms are grand art deco halls: black fluted stone, polished black floors with thin inlaid brass lines, brass frames with stepped and fan-shaped ends, warm tubular lamps, pale marble where rifts stick, and windows from floor to ceiling onto planets, rings, galaxies. Calm, dark, rich, never a horror ship, no houses and no skyscrapers outside.
+
+- It replaces the look of every act (`src/level/style.ts`, `styled()`), so level files are shared with the three looks above and must work in both styles: no colour or material words in hints and lines.
+- `theme.outside` says what the windows look out on, one per chamber (`OUTSIDE`), and sets the light (`LIGHT`).
+- Materials: `ceramic`, `tile`, `plaster` = cream marble slabs with fine grey-gold veins and thin brass joints, always the brightest large surface; `graphite`, `hull` = black fluted or panelled stone and dark steel; `concrete` = dark honed stone, violet to blue black; `brass` = real satin brass with deco lines; `glow` = warm milky glass tubes and panels in brass holders; `void` = window with slim black and brass bars; floors that take no rifts are polished black with inlaid brass lines and soft reflections of lamps and windows.
+- Rooms must not sink into darkness: warm light pools from lamps, a cool or golden rim from outside, readable edges everywhere.
+- Tool: slim, black steel and brass, no armillary ball; see LOOKS B.

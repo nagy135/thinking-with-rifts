@@ -13,7 +13,7 @@ const browser = await chromium.launch({ channel: 'chrome', headless: true, args:
 try {
   const page = await browser.newPage({ viewport: { width: W, height: H } }); const errs: string[] = [];
   page.on('console', (m) => { if (m.type() === 'error' || (m.type() === 'warning' && !/GPU stall|GL Driver/.test(m.text()))) errs.push(m.text().slice(0, 300)); }); page.on('pageerror', (e) => errs.push('pageerror ' + e.message + (e.stack ?? '').slice(0, 400)));
-  await page.goto(`${url}?level=${level}&nolock`); await page.waitForFunction(() => { const g = (window as any).__twr; return g?.dbg?.()?.mode === 'play'; }, undefined, { timeout: 60000 }).catch(() => errs.push('level did not start'));
+  await page.goto(`${url}?level=${level}&nolock&style=${process.env.STYLE ?? 'station'}`); await page.waitForFunction(() => { const g = (window as any).__twr; return g?.dbg?.()?.mode === 'play'; }, undefined, { timeout: 60000 }).catch(() => errs.push('level did not start'));
   if (opt('hud')[0] === '0') await page.addStyleTag({ content: '#ui{display:none!important}' });
   const cams = opt('cam'), times = (opt('at')[0] ?? '').split(',').filter(Boolean).map(Number);
   if (cams.length) {

@@ -21,6 +21,10 @@ export const ALBEDO: Record<Look, Record<Mat, Vec3> & { /** floors of graphite a
     ceramic: [0.78, 0.70, 0.575], tile: [0.73, 0.665, 0.55], plaster: [0.675, 0.645, 0.58], graphite: [0.123, 0.055, 0.026], graphiteFloor: [0.030, 0.064, 0.119],
     concrete: [0.21, 0.20, 0.185], concreteFloor: [0.21, 0.20, 0.185], brass: [0.57, 0.092, 0.027], hull: [0.035, 0.034, 0.034], spring: [0.3, 0.2, 0.1], glow: [0.5, 0.45, 0.36], void: [0, 0, 0],
   },
+  meridian: {
+    ceramic: [0.78, 0.70, 0.575], tile: [0.73, 0.665, 0.55], plaster: [0.675, 0.645, 0.58], graphite: [0.123, 0.055, 0.026], graphiteFloor: [0.030, 0.064, 0.119],
+    concrete: [0.21, 0.20, 0.185], concreteFloor: [0.21, 0.20, 0.185], brass: [0.57, 0.092, 0.027], hull: [0.035, 0.034, 0.034], spring: [0.3, 0.2, 0.1], glow: [0.5, 0.45, 0.36], void: [0, 0, 0],
+  },
   tidal: {
     ceramic: [0.66, 0.65, 0.58], tile: [0.63, 0.64, 0.59], plaster: [0.64, 0.625, 0.55], graphite: [0.016, 0.073, 0.070], graphiteFloor: [0.048, 0.054, 0.058],
     concrete: [0.040, 0.072, 0.069], concreteFloor: [0.066, 0.070, 0.067], brass: [0.30, 0.197, 0.090], hull: [0.018, 0.023, 0.042], spring: [0.3, 0.2, 0.1], glow: [0.5, 0.5, 0.45], void: [0, 0, 0],

@@ -6,7 +6,7 @@ import type { SimEvent, WorldView } from '../../sim/state';
 import { type Part, PartSet, probe } from './batch';
 import { COL, type Fx } from './fx';
 import type { Straddle } from './index';
-import { currentLook } from './kit';
+import { hasPart, currentLook } from './kit';
 
 const v = new Vector3(), v2 = new Vector3(), q = new Quaternion(), e = new Euler(), one = new Vector3(1, 1, 1), X = new Vector3(), Y = new Vector3(), Z = new Vector3();
 const damp = (a: number, b: number, k: number, dt: number) => b + (a - b) * Math.exp(-k * dt);
@@ -54,13 +54,12 @@ export class Avatar {
   dispose() { this.set.dispose(); }
 }
 
-/** coral as the print pass needs it: a little bluer, so warm reflections on the glass never push it over to vermilion */
-const INKY = new Color('#ff3da0');
 type V3 = [number, number, number];
 /** frame whose +z looks along n */
 function facing(at: V3, n: V3) { const z = new Vector3(...n).normalize(), x = new Vector3(0, 1, 0).cross(z).normalize(), y = z.clone().cross(x); return new Matrix4().makeBasis(x, y, z).setPosition(...at); }
 /** Rest pose in camera space and where the moving pieces sit in tool space (see scripts/blender/tools.py). `side` turns the tool a little further so that its instruments can be read. */
 export const TOOLS: Record<Look, { pos: V3; rot: V3; scale: number; muzzle: V3; turn: Matrix4; move: Matrix4 }> = {
+  meridian: { pos: [.258, -.118, -.56], rot: [.07, .24, -.03], scale: 1.05, muzzle: [0, 0, -.312], turn: new Matrix4().makeTranslation(.026, -.001, .0965), move: new Matrix4().makeTranslation(.004, .0605, .066) },
   bureau: { pos: [.258, -.118, -.56], rot: [.07, .24, -.03], scale: 1.05, muzzle: [0, 0, -.312], turn: new Matrix4().makeTranslation(.026, -.001, .0965), move: new Matrix4().makeTranslation(.004, .0605, .066) },
   tidal: { pos: [.268, -.122, -.56], rot: [.07, .30, -.02], scale: 1.14, muzzle: [0, 0, -.255], turn: new Matrix4().makeTranslation(.025, -.013, .110), move: facing([-.020, .035, .064], [-.5, .46, .8]) },
   ink: { pos: [.265, -.128, -.55], rot: [.06, .46, -.02], scale: 1.12, muzzle: [0, .009, -.252], turn: new Matrix4().makeTranslation(0, .004, .116), move: facing([-.019, -.0245, .034], [-1, 0, 0]) },
@@ -68,7 +67,7 @@ export const TOOLS: Record<Look, { pos: V3; rot: V3; scale: number; muzzle: V3; 
 
 /** Camera-space hero model. Root holds one solid and one glass batch; root.userData.muzzle is the tip in camera space. */
 export class Viewmodel {
-  readonly root = new Object3D(); private rot: IUniform<Matrix3> = { value: new Matrix3() }; readonly set = new PartSet(this.rot); readonly look = currentLook(); private cfg = TOOLS[this.look];
+  readonly root = new Object3D(); private rot: IUniform<Matrix3> = { value: new Matrix3() }; readonly set = new PartSet(this.rot); readonly look: Look = currentLook() === 'meridian' && !hasPart('tool.meridian.body') ? 'bureau' : currentLook(); private cfg = TOOLS[this.look];
   private body = this.set.add(`tool.${this.look}.body`); private hand = this.set.add(`tool.${this.look}.hand`); private front = this.set.add(`tool.${this.look}.front`); private wheel = this.set.add(`tool.${this.look}.turn`); private dial = this.set.add(`tool.${this.look}.move`);
   private wells = { a: this.set.add(`tool.${this.look}.a`), b: this.set.add(`tool.${this.look}.b`) }; private spark = this.set.add('tool.flash');
   private flash = { a: 0, b: 0 }; private level = { a: 1, b: 1 }; private last: RiftId = 'a'; private kick = 0; private kickV = 0; private spin = 0; private spinTo = 0; private lastQ = new Quaternion(); private sway = new Vector3(); private bob = 0; private bobK = 0; private low = 0; private fail = 0; private fall = 0; private t = 0;
@@ -105,7 +104,7 @@ export class Viewmodel {
     this.body.set(this.base); this.hand.set(this.base); this.front.set(this.m.copy(this.base).multiply(this.r.makeTranslation(0, 0, this.kick * .55)));
     this.wheel.set(this.m.copy(this.base).multiply(c.turn).multiply(this.r.makeRotationZ(-this.spin)));
     this.m.copy(this.base).multiply(c.move); if (this.look === 'bureau') this.m.multiply(this.r.makeTranslation(this.read * .0215, -Math.abs(this.read) * .0006, 0)); else this.m.multiply(this.r.makeRotationZ(this.look === 'tidal' ? (135 - 270 * this.read) * Math.PI / 180 : this.read)); this.dial.set(this.m);
-    for (const id of ['a', 'b'] as const) { const col = id === 'a' ? COL.mint : this.look === 'ink' ? INKY : COL.coral, dead = id === 'b' && this.world.def.gun === 'a';
+    for (const id of ['a', 'b'] as const) { const col = id === 'a' ? COL.mint : COL.coral, dead = id === 'b' && this.world.def.gun === 'a';
       if (this.look === 'ink') this.m.copy(this.base).multiply(this.r.makeTranslation(0, .0374, id === 'a' ? -.0170 : .0190)).multiply(this.r.makeScale(1, .1 + .86 * this.level[id], 1)); else this.m.copy(this.base);
       this.wells[id].set(this.m).glow(col, dead ? .05 : (this.look === 'ink' ? 3.6 : 1.9 + .15 * Math.sin(this.t * 2.1 + +(id === 'b'))) * flick + this.flash[id] * 7); }
     const f = this.flash[this.last]; this.muzzle.set(...c.muzzle).applyMatrix4(this.base); this.spark.show(f > .04); if (f > .04) this.spark.set(this.m.makeRotationZ(this.t * 9).scale(this.scale.setScalar(.35 + f * 1.1)).setPosition(this.muzzle)).glow(this.last === 'a' ? COL.mint : COL.coral, 4 + f * 14);

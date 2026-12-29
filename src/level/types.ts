@@ -126,11 +126,14 @@ export interface LightDef {
 }
 
 /** what the world, the tool and the picture are made of. See docs/LOOKS.md */
-export type Look = 'bureau' | 'tidal' | 'ink';
+export type Look = 'bureau' | 'tidal' | 'ink' | 'meridian';
+/** what the windows of the station (look `meridian`) look out on */
+export type Outside = 'earth' | 'moon' | 'ring' | 'saturn' | 'dyson' | 'nebula' | 'aurora' | 'galaxy' | 'hole';
 
 export interface ThemeDef {
   act: 1 | 2 | 3 | 4;
   look: Look;
+  outside?: Outside;
   /** direct sun through skylights and windows: where it travels to, colour, strength. None = no sun */
   sun?: { dir: Vec3; color: string; intensity: number };
   fog: { color: string; density: number };

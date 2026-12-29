@@ -66,6 +66,7 @@ const lib = new Map<string, BufferGeometry>();
 /** Repaints the whole library; meshes built before keep their own copy of the old colours. */
 export function setLook(l: Look) { if (l === look) return; look = l; for (const [n, g] of lib) paint(g, n); }
 export const currentLook = () => look;
+export const hasPart = (n: string) => lib.has(n);
 /** a look may bring its own shape for a part: `name@look` */
 export const variant = (n: string) => lib.has(`${n}@${look}`) ? `${n}@${look}` : n;
 let loading: Promise<void> | null = null;

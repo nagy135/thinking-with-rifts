@@ -101,6 +101,12 @@ export function settings(s: Settings, changed: () => void, nav: Nav, back: () =>
   };
   const pct = (v: number) => v < 0.005 ? 'off' : `${Math.round(v * 100)}%`;
   const qs: [Quality, string][] = [['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['ultra', 'Ultra']];
+  const styles: [Settings['style'], string][] = [['station', 'Space station'], ['acts', 'One per act']];
+  const style = h('div', { class: 'row' }, h('span', { class: 'rl', id: 'sl' }, 'Architecture'), h('div', { class: 'ctl radios', role: 'radiogroup', 'aria-labelledby': 'sl' }, styles.map(([q, name]) => {
+    const i = h('input', { type: 'radio', name: 'style', value: q }); i.checked = s.style === q;
+    i.addEventListener('change', () => { s.style = q; sound('click'); changed(); });
+    return h('label', null, i, name);
+  })));
   const quality = h('div', { class: 'row' }, h('span', { class: 'rl', id: 'ql' }, 'Picture quality'), h('div', { class: 'ctl radios', role: 'radiogroup', 'aria-labelledby': 'ql' }, qs.map(([q, name]) => {
     const i = h('input', { type: 'radio', name: 'quality', value: q }); i.checked = s.quality === q;
     i.addEventListener('change', () => { s.quality = q; sound('click'); changed(); });
@@ -138,7 +144,7 @@ export function settings(s: Settings, changed: () => void, nav: Nav, back: () =>
     h('hr'),
     range('Field of view', 'fov', 50, 100, 1, v => `${v}°`),
     range('Camera motion', 'motion', 0, 1, 0.05, pct),
-    quality,
+    quality, style,
     h('hr'),
     range('Volume', 'master', 0, 1, 0.05, pct), range('Music', 'music', 0, 1, 0.05, pct),
     range('Effects', 'sfx', 0, 1, 0.05, pct), range('PLUMB', 'voice', 0, 1, 0.05, pct),

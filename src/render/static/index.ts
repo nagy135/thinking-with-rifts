@@ -7,6 +7,7 @@ import { ALBEDO, QUALITY, bakeHere, inputOf, srgb, type BakeResult } from './bak
 import { decodePlanes, readHeader } from './bake/format';
 import { MULLION } from './looks/openings';
 import { current, glassMaterial, grateMaterial, levelUniforms as U, surfaceMaterial } from './materials';
+import { bakeFile } from '../../level/style';
 import { createShafts } from './shafts';
 import { buildGroups, buildMesh, isOpening, type Obb, type StaticMesh } from './mesher';
 import { openingGeometry, openingMaterial } from './void';
@@ -15,8 +16,8 @@ export { patchPropMaterial, fogUniforms, FOG_PARS, SH_IRR } from './probe';
 
 const RIFT_COLOR = { a: srgb('#2ff3c0'), b: srgb('#ff3d81') };
 
-async function loadBake(id: string): Promise<{ r: BakeResult; quality: string } | null> {
-  const res = await fetch(`${import.meta.env.BASE_URL}lightmaps/${id}/bake.bin`).catch(() => null); if (!res?.ok) return null;
+async function loadBake({ id, theme }: LevelDef): Promise<{ r: BakeResult; quality: string } | null> {
+  const res = await fetch(`${import.meta.env.BASE_URL}lightmaps/${id}/${bakeFile(theme)}`).catch(() => null); if (!res?.ok) return null;
   const f = readHeader(new Uint8Array(await res.arrayBuffer())); if (!f) return null;
   const raw = await new Response(new Blob([f.body as BlobPart]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer();
   return { r: decodePlanes(f.header, new Uint8Array(raw)), quality: f.header.quality };
@@ -24,7 +25,7 @@ async function loadBake(id: string): Promise<{ r: BakeResult; quality: string } 
 
 /** baked data when it matches the level, otherwise a quick low-resolution bake in the browser */
 async function light(level: LevelBuilder, def: LevelDef): Promise<{ mesh: StaticMesh; r: BakeResult }> {
-  const mesh = buildMesh(level, def.theme), have = await loadBake(def.id).catch((e) => { console.warn(`[static] ${def.id}: unreadable bake`, e); return null; });
+  const mesh = buildMesh(level, def.theme), have = await loadBake(def).catch((e) => { console.warn(`[static] ${def.id}: unreadable bake`, e); return null; });
   if (have?.r.hash === mesh.hash) return { mesh, r: have.r };
   console.warn(`[static] ${def.id}: lightmap ${have ? 'is stale' : 'is missing'}, using a rough one. Run: npx tsx scripts/bake.ts ${def.id}`);
   let area = 0; for (const q of mesh.quads) area += q.w * q.h; const density = area > 9000 ? 1 : 2;

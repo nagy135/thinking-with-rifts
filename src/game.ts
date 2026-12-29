@@ -2,6 +2,8 @@
 import { Quaternion, Vector3 } from 'three';
 import { createAudio } from './audio';
 import { LEVELS } from './level/levels';
+import { styled, type Style } from './level/style';
+import type { LevelDef } from './level/types';
 import type { LevelBest, Progress, Settings } from './render/contracts';
 import { GameView } from './render/view';
 import { ENDING, LINES, pick } from './story';
@@ -41,7 +43,12 @@ export class Game {
     addEventListener('pointerdown', () => { if (this.mode === 'menu') this.greet(); }, { once: true });
     const l = params.get('level'); if (l) { const i = (LEVELS.find((x) => x.id === l) ?? LEVELS.find((x) => String(x.index) === l))?.index; if (i) await this.play(i); }
   }
-  private settings(s: Settings) { this.view.setQuality(s.quality); this.view.setFov(s.fov); this.view.setMotion(s.motion); this.audio.setVolumes({ master: s.master, music: s.music, sfx: s.sfx, voice: s.voice }); }
+  /** the level in the chosen style; ?style= overrides the setting */
+  private dress(def: LevelDef) { return styled(def, (params.get('style') ?? this.ui.settings.style) as Style); }
+  private style: Style | null = null;
+  private settings(s: Settings) {
+    if (this.style && this.style !== s.style && this.mode === 'menu') { this.token++; this.view.unload(); this.world?.dispose(); this.world = null; void this.vista(); } this.style = s.style;
+    this.view.setQuality(s.quality); this.view.setFov(s.fov); this.view.setMotion(s.motion); this.audio.setVolumes({ master: s.master, music: s.music, sfx: s.sfx, voice: s.voice }); }
 
   // ---------------------------------------------------------------- flow
   private menu() {
@@ -54,7 +61,7 @@ export class Game {
   /** a real chamber behind the title: the next one to play, seen from its first standpoint with a slow sway */
   private async vista() {
     const def = LEVELS.find((l) => l.index === Math.min(this.progress.unlocked, LEVELS.length)) ?? LEVELS[0]; if (!def) return; const token = this.token;
-    await new Promise((r) => setTimeout(r, 250)); if (token !== this.token) return; const w = new World(def);
+    await new Promise((r) => setTimeout(r, 250)); if (token !== this.token) return; const w = new World(this.dress(def));
     try { await this.view.load(w); } catch { w.dispose(); return; } if (token !== this.token) { w.dispose(); return; }
     this.world = w; const t0 = performance.now(), base = def.spawn.yaw * Math.PI / 180, eye = w.player.eye.clone(), Y = new Vector3(0, 1, 0), X = new Vector3(1, 0, 0), a = new Quaternion(), b = new Quaternion();
     w.camera = (p, q) => { const t = (performance.now() - t0) / 1000; p.copy(eye); p.y += 0.12 * Math.sin(t * 0.23); q.copy(a.setFromAxisAngle(Y, base + 0.3 + 0.1 * Math.sin(t * 0.11))).multiply(b.setFromAxisAngle(X, 0.03 + 0.025 * Math.sin(t * 0.17))); };
@@ -63,7 +70,7 @@ export class Game {
   async play(index: number) {
     const def = LEVELS.find((l) => l.index === index); if (!def) return; const token = ++this.token; this.index = index; this.demoing = false; this.driver = null; this.mode = 'loading'; this.hush(); void this.audio.unlock(); this.audio.menuMusic(false); this.audio.stopLevel(); this.lock();
     this.ui.showLoading(def, 0, 'opening the chamber'); await new Promise((r) => setTimeout(r, 30)); if (token !== this.token) return;
-    this.view.unload(); this.world?.dispose(); const w = this.world = new World(def); w.alpha = 1;
+    this.view.unload(); this.world?.dispose(); const w = this.world = new World(this.dress(def)); w.alpha = 1;
     await this.view.load(w, (f, what) => { if (token === this.token) this.ui.showLoading(def, f, what); }); if (token !== this.token) return;
     w.drain(); this.view.hideTool = false; this.mode = 'play'; this.acc = 0; this.stuckT = 0; this.stuckN = 0; this.quiet = 0; this.flingT = -60; this.gravT = -45; this.plumbT = -60; this.lost = false; this.fizz = 0; this.sysAt = 70 + Math.random() * 60; this.still(); this.pulse = { a: false, b: false, use: false, clear: false, jump: false }; this.keys.clear(); this.look = [0, 0];
     this.ui.startLevel(w); this.audio.startLevel(w); this.say(`${def.id}_sys`, 3); this.say(`${def.id}_intro`, 3);
@@ -83,7 +90,7 @@ export class Game {
   async ending() {
     const last = LEVELS[LEVELS.length - 1], token = ++this.token, live = () => token === this.token, wait = (s: number) => new Promise((r) => setTimeout(r, s * 1000)), line = async (n: number, gap = 0.6) => { if (live()) await this.speak(ENDING[n - 1]); if (live()) await wait(gap); };
     this.hush(); this.audio.stopLevel(); this.lock();
-    if (this.world?.def !== last) { this.mode = 'loading'; this.view.unload(); this.world?.dispose(); const w = this.world = new World(last); await this.view.load(w, (f, what) => { if (live()) this.ui.showLoading(last, f, what); }); if (!live()) return; }
+    if (this.world?.def.id !== last.id) { this.mode = 'loading'; this.view.unload(); this.world?.dispose(); const w = this.world = new World(this.dress(last)); await this.view.load(w, (f, what) => { if (live()) this.ui.showLoading(last, f, what); }); if (!live()) return; }
     const w = this.world!; w.camera = World.prototype.camera; w.closeRifts(); w.place(new Vector3(34, 4, 57), 0); w.drain(); this.audio.startLevel(w); this.view.hideTool = false; this.acc = 0; this.look = [0, 0]; this.pulse = { a: false, b: false, use: false, clear: false, jump: false }; this.mode = 'finale'; this.ui.finale(null);
     await wait(1.5); await line(1); await line(2, 0.9); await line(3, 1.2); if (!live()) return;
     this.audio.stopLevel(); w.letGo(); await wait(1); await line(4, 2); await line(5, 2); await line(6); await line(7); await line(8, 1.2);

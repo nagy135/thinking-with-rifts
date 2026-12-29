@@ -79,6 +79,8 @@ export interface UiCallbacks {
   onDemo(): void;
 }
 export interface Settings {
+  /** what the Institute looks like, see level/style.ts */
+  style: 'station' | 'acts';
   sensitivity: number; invertY: boolean; fov: number; motion: number; quality: Quality;
   master: number; music: number; sfx: number; voice: number; subtitles: boolean; hintsAuto: boolean;
   /** keyboard layout independent codes, remappable */

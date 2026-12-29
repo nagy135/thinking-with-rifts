@@ -43,10 +43,11 @@ const INK: Record<string, M> = {
   paper: ['#f4e7cb', .85, 0], book1: [VERM, .75, 0], book2: [BLACK, .75, 0], book3: [CREAM, .75, 0], book4: ['#3a2a24', .75, 0],
   ceramic: [CREAM, .75, 0], tile: [CREAM, .7, 0], plaster: ['#e6d4b0', .85, 0], concrete: ['#38342f', .85, 0], hull: [BLACK, .6, 0],
 };
-export const PALETTE: Record<Look, Record<string, M>> = { bureau: { ...FIXED, ...BUREAU }, tidal: { ...FIXED, ...TIDAL }, ink: { ...FIXED, ...INK } };
+export const PALETTE: Record<Look, Record<string, M>> = { meridian: { ...FIXED, ...BUREAU }, bureau: { ...FIXED, ...BUREAU }, tidal: { ...FIXED, ...TIDAL }, ink: { ...FIXED, ...INK } };
 
 /** exceptions for single parts: [name prefix, material, replacement] */
 export const EXCEPT: Record<Look, [string, string, M][]> = {
+  meridian: [],
   bureau: [
     ['cube.', 'graphite2', ['#cf4316', .3, 0]], ['lens.', 'graphite2', ['#cf4316', .3, 0]], ['lens.', 'enamel2', ['#2a2b2e', .4, .4]], ['sentry.', 'enamel', ['#cf4316', .28, 0]], ['button.', 'graphite2', ['#3a3532', .5, .2]], ['prop.plant', 'brass', ['#cf4316', .4, 0]],
   ],

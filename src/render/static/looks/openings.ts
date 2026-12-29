@@ -2,7 +2,7 @@
 import type { Look } from '../../../level/types';
 
 /** pane width and height in metres (bars sit on the world grid), half width of a bar */
-export const MULLION: Record<Look, [number, number, number]> = { bureau: [1, 2, 0.055], tidal: [1, 1, 0.04], ink: [4, 4, 0.05] };
+export const MULLION: Record<Look, [number, number, number]> = { bureau: [1, 2, 0.055], tidal: [1, 1, 0.04], ink: [4, 4, 0.05], meridian: [2, 4, 0.07] };
 /** mean share of light that gets past the bars, for bounces and props */
 export const MULLION_PASS = 0.84;
 

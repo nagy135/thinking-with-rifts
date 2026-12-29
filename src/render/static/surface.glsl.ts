@@ -31,4 +31,4 @@ vec2 chips(vec2 p, float f) {
 }
 ${BARS}`;
 
-export const SURFACES: Record<Look, Record<string, string>> = { bureau: BUREAU, tidal: TIDAL, ink: INK };
+export const SURFACES: Record<Look, Record<string, string>> = { bureau: BUREAU, tidal: TIDAL, ink: INK, meridian: BUREAU };
