@@ -42,13 +42,18 @@ const UP = /* glsl */`
     gl_FragColor = vec4(texture2D(tSrc, vUv).rgb + s / 16.0 * uMix, 1.0);
   }`;
 // Beams from the sun outside: the bright parts near it are smeared away from it, so window bars cut them into shafts. Quarter size.
+// Two passes along the same line: 16 long steps, then 8 short ones that fill the gaps. That is as smooth as 128 steps and needs no noise.
 const RAYS = /* glsl */`
   uniform sampler2D tSrc; uniform vec3 uSunAt; uniform float uAspect; varying vec2 vUv;
   void main() {
-    vec2 to = uSunAt.xy - vUv, at = vUv; vec3 sum = vec3(0.0); float w = 1.0, j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
-    vec2 d = to * 0.92 / 24.0; at += d * j;
-    for (int i = 0; i < 24; i++) { vec2 q = (at - uSunAt.xy) * vec2(uAspect, 1.0); sum += min(texture2D(tSrc, at).rgb, vec3(6.0)) * exp(-dot(q, q) * 45.0) * w; at += d; w *= 0.985; }
-    gl_FragColor = vec4(sum / 24.0 * uSunAt.z * exp(-length(to * vec2(uAspect, 1.0)) * 2.3), 1.0);
+    vec2 to = uSunAt.xy - vUv, at = vUv, d = to * 0.92 / 16.0; vec3 sum = vec3(0.0);
+    #ifdef FILL
+      d /= 8.0; for (int i = 0; i < 8; i++) { sum += texture2D(tSrc, at).rgb; at += d; }
+      gl_FragColor = vec4(sum / 8.0 * uSunAt.z * exp(-length(to * vec2(uAspect, 1.0)) * 2.3), 1.0);
+    #else
+      float w = 1.0; for (int i = 0; i < 16; i++) { vec2 q = (at - uSunAt.xy) * vec2(uAspect, 1.0); sum += min(texture2D(tSrc, at).rgb, vec3(6.0)) * exp(-dot(q, q) * 45.0) * w; at += d; w *= 0.978; }
+      gl_FragColor = vec4(sum / 16.0, 1.0);
+    #endif
   }`;
 const FINAL = /* glsl */`
   #include <tonemapping_pars_fragment>
@@ -161,7 +166,7 @@ export class Post {
   exposure = 1; bloomAmount = 1;
   private mips: WebGLRenderTarget[] = []; private ups: WebGLRenderTarget[] = [];
   private scene = new Scene(); private cam = new OrthographicCamera(-1, 1, 1, -1, 0, 1); private tri: Mesh;
-  private pre: ShaderMaterial; private down: ShaderMaterial; private up: ShaderMaterial; private final: ShaderMaterial; private print: ShaderMaterial; private edge: ShaderMaterial; private rays: ShaderMaterial; private beams: WebGLRenderTarget | null = null; private lines: WebGLRenderTarget | null = null;
+  private pre: ShaderMaterial; private down: ShaderMaterial; private up: ShaderMaterial; private final: ShaderMaterial; private print: ShaderMaterial; private edge: ShaderMaterial; private rays: ShaderMaterial; private fill: ShaderMaterial; private steps: WebGLRenderTarget | null = null; private beams: WebGLRenderTarget | null = null; private lines: WebGLRenderTarget | null = null;
   private look: Look = 'bureau'; private samples = 4; private W = 0; private H = 0; private vp = new Vector4();
 
   constructor(private gl: WebGLRenderer) {
@@ -176,7 +181,7 @@ export class Post {
       uAspect: f(1), uVignette: f(), uSharp: f(), uFadeColor: { value: this.fadeColor }, uShade: v3(), uLight: v3(), uHalo: v3(), uLift: v3(), tRays: t(), uRays: f(), uSat: f(1), uContrast: f(), uWarm: f(), tEdge: t(), uOut: v2(), toneMappingExposure: f(1),
     });
     this.print = mk(FINAL, this.final.uniforms); this.print.defines = { INK: '' }; this.print.uniforms = this.final.uniforms;
-    this.rays = mk(RAYS, { tSrc: t(), uSunAt: { value: this.sun }, uAspect: f(1) });
+    this.rays = mk(RAYS, { tSrc: t(), uSunAt: { value: this.sun }, uAspect: f(1) }); this.fill = mk(RAYS, { tSrc: t(), uSunAt: { value: this.sun }, uAspect: f(1) }); this.fill.defines.FILL = '';
     this.edge = mk(EDGE, { tSrc: t(), uLast: v2() });
     this.tri = new Mesh(g, this.pre); this.tri.frustumCulled = false; this.tri.matrixAutoUpdate = false; this.scene.add(this.tri); this.scene.matrixWorldAutoUpdate = false;
   }
@@ -241,8 +246,8 @@ export class Post {
     }
     const beams = look.rays && this.sun.z > 0.001 && mips.length > 1 ? look.rays : 0;
     if (beams) {
-      this.beams ??= new WebGLRenderTarget(mips[1].width, mips[1].height, { type: HalfFloatType, format: RGBAFormat, depthBuffer: false, minFilter: LinearFilter, magFilter: LinearFilter, generateMipmaps: false });
-      this.rays.uniforms.tSrc.value = mips[1].texture; this.rays.uniforms.uAspect.value = this.W / this.H; this.pass(this.rays, this.beams);
+      const quarter = () => new WebGLRenderTarget(mips[1].width, mips[1].height, { type: HalfFloatType, format: RGBAFormat, depthBuffer: false, minFilter: LinearFilter, magFilter: LinearFilter, generateMipmaps: false }); this.steps ??= quarter(); this.beams ??= quarter();
+      this.rays.uniforms.tSrc.value = mips[1].texture; this.rays.uniforms.uAspect.value = this.fill.uniforms.uAspect.value = this.W / this.H; this.pass(this.rays, this.steps); this.fill.uniforms.tSrc.value = this.steps.texture; this.pass(this.fill, this.beams);
     }
     const u = this.final.uniforms, fx = this.fx; u.tRays.value = this.beams?.texture ?? null; u.uRays.value = beams; if (look.lift) u.uLift.value.fromArray(look.lift); else u.uLift.value.set(0, 0, 0); u.tEdge.value = this.lines?.texture ?? null; u.uOut.value.set(this.W, this.H);
     u.tSrc.value = this.target.texture; u.tBloom.value = low.texture; u.uScale.value.set(sx, sy); u.uMax.value.set(sx - tx * 0.5, sy - ty * 0.5); u.uTexel.value.set(tx, ty);
@@ -252,6 +257,6 @@ export class Post {
     this.pass(ink ? this.print : this.final, out);
   }
 
-  private free() { this.target?.dispose(); for (const t of [...this.mips, ...this.ups]) t.dispose(); this.mips = []; this.ups = []; this.lines?.dispose(); this.lines = null; this.beams?.dispose(); this.beams = null; }
-  dispose() { this.free(); this.W = 0; this.tri.geometry.dispose(); for (const m of [this.pre, this.down, this.up, this.final, this.print, this.edge, this.rays]) m.dispose(); }
+  private free() { this.target?.dispose(); for (const t of [...this.mips, ...this.ups]) t.dispose(); this.mips = []; this.ups = []; this.lines?.dispose(); this.lines = null; this.steps?.dispose(); this.beams?.dispose(); this.steps = this.beams = null; }
+  dispose() { this.free(); this.W = 0; this.tri.geometry.dispose(); for (const m of [this.pre, this.down, this.up, this.final, this.print, this.edge, this.rays, this.fill]) m.dispose(); }
 }

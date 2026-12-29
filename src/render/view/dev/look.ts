@@ -1,5 +1,5 @@
 // Pictures of rifts from fixed places in the running game: npx tsx src/render/view/dev/look.ts <level> out=<dir> [size=1280x720] [bench] [ab] '<json [[name, {a?, b?, eye, at, wait?, shoot?, scale?, noshafts?}], ...]>'
-//   a, b = [x, y, z, normal, up] with axes written "+x"; missing = closed. eye, at = points. wait = seconds after placing the rifts; shoot = point to fire a tracer at; scale = render scale (default 1). STYLE=acts shows the looks of the acts
+//   a, b = [x, y, z, normal, up] with axes written "+x"; missing = closed. eye, at = points (at "sun" looks at the sun). wait = seconds after placing the rifts; shoot = point to fire a tracer at; scale = render scale (default 1). STYLE=acts shows the looks of the acts
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright';
 import { createServer } from 'vite';
@@ -16,7 +16,7 @@ try {
   for (const [name, o] of JSON.parse(rest[rest.length - 1])) {
     await page.evaluate((o) => {
       const g = (window as any).__twr, w = g.world;
-      w.closeRifts(); for (const id of ['a', 'b']) if (o[id]) { const [x, y, z, n, u] = o[id], r = w.rifts[id]; r.open = true; r.pos.set(x, y, z); for (const [v, s] of [[r.normal, n], [r.up, u]]) v.set(0, 0, 0).setComponent('xyz'.indexOf(s[1]), s[0] === '-' ? -1 : 1); r.right.crossVectors(r.up, r.normal); r.bornAt = w.time; }
+      if (o.at === 'sun') o.at = o.eye.map((v: number, i: number) => v - 20 * w.def.theme.sun.dir[i]); w.closeRifts(); for (const id of ['a', 'b']) if (o[id]) { const [x, y, z, n, u] = o[id], r = w.rifts[id]; r.open = true; r.pos.set(x, y, z); for (const [v, s] of [[r.normal, n], [r.up, u]]) v.set(0, 0, 0).setComponent('xyz'.indexOf(s[1]), s[0] === '-' ? -1 : 1); r.right.crossVectors(r.up, r.normal); r.bornAt = w.time; }
       g.view.fadeIn = 0; g.view.stage.scene.traverse((m: any) => { if (m.name === 'static-shafts') m.visible = !o.noshafts; }); g.view.scaler.enabled = false; g.view.scaler.scale = o.scale ?? 1; if (o.eye) w.camera = (p: any, q: any) => { p.set(...o.eye); const dx = o.at[0] - o.eye[0], dy = o.at[1] - o.eye[1], dz = o.at[2] - o.eye[2], L = Math.hypot(dx, dy, dz), yaw = Math.atan2(-dx, -dz), pit = Math.asin(dy / L), cy = Math.cos(yaw / 2), sy = Math.sin(yaw / 2), cp = Math.cos(pit / 2), sp = Math.sin(pit / 2); q.set(cy * sp, sy * cp, -sy * sp, cy * cp); };
     }, o);
     await page.waitForTimeout((o.wait ?? 1.2) * 1000);
