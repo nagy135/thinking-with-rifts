@@ -117,6 +117,10 @@ export const createUi = ((root: HTMLElement, cb: UiCallbacks): UiApi & UiExtras 
       const next = levels.find(l => l.index === w.def.index + 1) ?? null;
       show(S.results(w, hints.used, hints.demo, best, next, hasNext, { next: () => cb.onNext(), again: () => cb.onRestart(), quit: () => cb.onQuitToMenu() }), true);
     },
+    finale(prompt) {
+      hud.stop(); hints.close(true); go('ending'); show(null); root.dataset.screen = 'finale';
+      stage.replaceChildren(...(prompt ? [h('p', { class: 'choose' }, prompt)] : []));
+    },
     ending(p) {
       progress = p; hud.stop(); go('ending');
       const end = (enter = false) => show(S.ending(levels, p, () => cb.onQuitToMenu(), () => sub('chambers', () => end())), enter);

@@ -98,10 +98,12 @@ export interface UiApi {
   hint(): void;
   results(world: WorldView, best: LevelBest | null, hasNext: boolean): void;
   ending(progress: Progress): void;
+  /** the last scene: nothing on screen but subtitles and, if given, one line of instruction */
+  finale(prompt: string | null): void;
   toast(text: string): void;
   readonly visible: 'menu' | 'loading' | 'game' | 'pause' | 'results' | 'ending';
 }
 export interface LevelBest { time: number; rifts: number; hints: number; deaths: number }
 /** saved in localStorage 'twr.progress' */
-export interface Progress { unlocked: number; best: Record<string, LevelBest> }
+export interface Progress { unlocked: number; best: Record<string, LevelBest>; /** has seen the ending */ done?: boolean }
 export type CreateUi = (root: HTMLElement, cb: UiCallbacks) => UiApi;

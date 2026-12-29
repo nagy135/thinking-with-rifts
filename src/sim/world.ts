@@ -48,7 +48,7 @@ export class World implements WorldView {
   readonly rifts: Record<RiftId, RiftState> = { a: makeRift('a'), b: makeRift('b') };
   readonly entities = new Map<string, EntityState>();
   events: SimEvent[] = [];
-  complete = false;
+  complete = false; adrift: 0 | 1 | 2 = 0;
   stats = { time: 0, rifts: 0, deaths: 0 };
   gun: 'none' | 'a' | 'both';
   readonly phys: RAPIER.World;
@@ -444,7 +444,18 @@ export class World implements WorldView {
   private setGravity(down: Vector3) {
     const view = this.baseView(new Quaternion()); if (this.residT > 0) view.premultiply(this.resid);
     this.reframe(view, down); this.ground = null; this.player.onGround = false; this.launched = false;
-    this.gather(1); depenetrate(this.near, this.player.pos, this.half, (s) => this.skipPlayer(s), 1); this.emit({ t: 'gravity', down: down.clone() });
+    this.gather(1); depenetrate(this.near, this.player.pos, this.half, (s) => this.skipPlayer(s), 1); this.emit({ t: 'gravity', down: down.clone(), by: 'field' });
+  }
+  /** ending: Down is no longer held. Everything keeps the little motion it has */
+  letGo() {
+    const p = this.player; this.closeRifts(); if (p.holding) this.release(); this.adrift = 1; p.onGround = false; this.ground = null; p.vel.multiplyScalar(0.4).addScaledVector(p.down, -0.55);
+    let k = 1; const rnd = () => { k = (k * 16807) % 2147483647; return k / 2147483647 - 0.5; };
+    for (const e of this.ents) { if (e.type === 'cube' && e.alive) { e.body!.setLinvel(new Vector3(rnd(), rnd(), rnd()).multiplyScalar(0.5).addScaledVector(e.down, -0.5), true); e.body!.setAngvel({ x: rnd(), y: rnd(), z: rnd() }, true); } else if (e.type === 'bridge' || e.type === 'laser' || e.type === 'funnel') e.on = false; }
+  }
+  /** ending: whatever the player looks at becomes the floor. Returns false if there is nothing there */
+  chooseDown(): boolean {
+    if (this.adrift !== 1) return false; const p = this.player, h = this.aimRay(this.hitTmp), d = new Vector3(0, 0, -1).applyQuaternion(p.view); if (h.solid) d.copy(h.n).negate();
+    const down = snapAxis(d, p.down).clone(); this.adrift = 2; if (down.dot(p.down) > 0.9) this.emit({ t: 'gravity', down }); else this.setGravity(down); for (const e of this.ents) if (e.type === 'cube') { e.down.copy(down); e.body?.wakeUp(); } return true;
   }
   private skipPlayer = (s: Solid) => s.kind === 'cube' && (this.player.holding === s.owner || (this.entities.get(s.owner!) as Ent).stuckT > 0);
   private gather(r: number) { const p = this.player.pos, h = this.half; this.solids.near(p.x - h.x - r, p.y - h.y - r, p.z - h.z - r, p.x + h.x + r, p.y + h.y + r, p.z + h.z + r, this.near); }
@@ -459,6 +470,10 @@ export class World implements WorldView {
   private movePlayer(inp: PlayerInput) {
     const p = this.player, up = new Vector3().copy(p.down).negate();
     this.gather(p.vel.length() * TICK + 0.8);
+    if (this.adrift === 1) { // weightless: the keys push gently along the view
+      const w = new Vector3(clamp(inp.right, -1, 1), 0, -clamp(inp.forward, -1, 1)).applyQuaternion(p.view).addScaledVector(up, inp.jump ? 1 : 0); if (w.lengthSq() > 1) w.normalize();
+      p.vel.addScaledVector(w, 3.2 * TICK); const s = p.vel.length(); if (s > 0.6) p.vel.multiplyScalar(Math.max(0.6, s * Math.exp(-0.55 * TICK)) / s); p.onGround = false; this.ground = null; this.slideOnce(p.pos, p.vel, up); return;
+    }
     // cubes overlapping the player are ignored until clear
     for (const s of this.near) if (s.kind === 'cube') { const c = this.entities.get(s.owner!) as Ent; const o = overlaps(s.base, p.pos.x, p.pos.y, p.pos.z, this.half.x, this.half.y, this.half.z, 0.01); if (o) c.stuckT = 0.05; }
     if (this.def.riftGravity && this.linked) {
@@ -683,7 +698,7 @@ export class World implements WorldView {
   private preCubes() {
     for (const e of this.ents) {
       if (e.stuckT > 0) e.stuckT -= TICK; if (e.type !== 'cube' || !e.alive) continue; const b = e.body!;
-      if (e.held) continue;
+      if (e.held || this.adrift === 1) continue;
       const lv = b.linvel(); const v = A.set(lv.x, lv.y, lv.z).clone(); const f = this.funnelAt(e.pos);
       if (f) { v.lerp(f.flow.clone().multiplyScalar(4).addScaledVector(f.radial, -2.5), 1 - Math.exp(-9 * TICK)); const w = b.angvel(); b.setAngvel({ x: w.x * 0.98, y: w.y * 0.98, z: w.z * 0.98 }, true); }
       else { v.addScaledVector(e.down, G * TICK); this.assist(B.copy(e.down).negate().clone(), { pos: e.pos, vel: v }, 0.4); }
@@ -713,6 +728,8 @@ export class World implements WorldView {
         const o = this.rifts[other(id)], speed = e.vel.length(); mapPoint(r, o, e.pos.clone(), e.pos); mapPoint(r, o, e.prevPos.clone(), e.prevPos); mapQuat(r, o, e.quat, e.quat); mapQuat(r, o, e.prevQuat, e.prevQuat); mapDir(r, o, e.vel.clone(), e.vel);
         const w = b.angvel(), wv = mapDir(r, o, new Vector3(w.x, w.y, w.z)); if (this.def.riftGravity && !e.held) e.down.copy(snapAxis(mapDir(r, o, e.down), e.down));
         const q = local(o, e.pos, new Vector3()), m = RIFT_W / 2 - 0.5, mu = RIFT_H / 2 - 0.5; const sh = o.right.clone().multiplyScalar(clamp(q.x, -m, m) - q.x).addScaledVector(o.up, clamp(q.y, -mu, mu) - q.y); e.pos.add(sh); e.prevPos.add(sh);
+        // a falling cube scrapes the rim and picks up a sideways drift nobody asked for: most of it stays behind
+        if (e.vel.dot(o.normal) > 4 && !e.held) { const n = e.vel.dot(o.normal); e.vel.addScaledVector(o.normal, -n).multiplyScalar(0.35).addScaledVector(o.normal, n); }
         const vn = e.vel.dot(o.normal), need = -o.normal.dot(e.down) > 0.7 ? 5 : 1; if (vn < need) e.vel.addScaledVector(o.normal, need - vn);
         b.setTranslation(e.pos, true); b.setRotation(e.quat, true); b.setLinvel(e.vel, true); b.setAngvel(wv, true); this.emit({ t: 'riftPass', who: e.id, from: id, speed, pos: e.pos.clone() }); break;
       }
@@ -736,6 +753,8 @@ export class World implements WorldView {
   }
   private hurt(a: number, by: string) { const p = this.player; if (p.dead) return; if (this.hurtT <= 0.75) this.emit({ t: 'hurt', by }); this.hurtT = 1; p.health -= a; if (p.health <= 0) this.kill(by); }
   kill(by: string) { const p = this.player; if (p.dead || this.complete) return; p.dead = true; p.health = 0; this.deadT = 1.1; this.stats.deaths++; this.release(); this.emit({ t: 'death', by }); }
+  /** put the player somewhere, standing under the usual Down (ending) */
+  place(pos: Vector3, yaw: number) { const keep = this.spawn; this.spawn = { pos: pos.clone(), yaw }; this.respawn(); this.spawn = keep; this.updateView(); }
   private respawn() {
     const p = this.player; p.dead = false; p.health = 1; this.h = PLAYER_H; p.pos.copy(this.spawn.pos).y += PLAYER_H / 2 + 0.01; p.prevPos.copy(p.pos); p.vel.set(0, 0, 0); p.down.set(0, -1, 0); this.gq.identity(); this.residT = 0; this.resid.identity();
     p.yaw = this.spawn.yaw * Math.PI / 180; p.pitch = 0; this.eyeOff.set(0, EYE - PLAYER_H / 2, 0); this.prevEyeOff.copy(this.eyeOff); this.setHalf(); this.launched = false; this.ground = null; p.onGround = false; this.pBody.setTranslation(p.pos, true); this.emit({ t: 'respawn' });
@@ -752,7 +771,7 @@ export class World implements WorldView {
     for (const e of this.ents) { e.prevPos.copy(e.pos); e.prevQuat.copy(e.quat); if ((e.type === 'receiver' || e.type === 'relay')) { e.timer -= TICK; this.setOn(e, e.timer > 0); } }
     if (this.levelT > 0) { if (inp.dyaw || inp.dpitch || p.onGround) this.levelT = 0; else { this.levelT -= TICK; p.pitch *= Math.exp(-6 * TICK); } }
     if (!p.dead) { p.yaw += inp.dyaw; p.pitch = clamp(p.pitch + inp.dpitch, -MAXPITCH, MAXPITCH); }
-    this.logic();
+    if (!this.adrift) this.logic();
     if (p.dead) { this.deadT -= TICK; if (this.deadT <= 0) this.respawn(); }
     else {
       this.movePlayer(inp); this.pads(); this.lasers();

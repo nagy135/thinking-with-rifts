@@ -8,10 +8,10 @@ import { createSurfaceBox } from '../static';
 import { Avatar, Viewmodel } from './actors';
 import { type Part, PartSet } from './batch';
 import { COL, Fx } from './fx';
-import { clock } from './material';
+import { clock, peek } from './material';
 import { define, has, loadKit, part } from './kit';
 import { doorLeaf, moverTrim, GLYPHS, glyph } from './built';
-import { resolveModel } from './models';
+import { PROP_MODELS, resolveModel } from './models';
 import { buildSigns } from './signs';
 
 export { PROP_MODELS, resolveModel } from './models';
@@ -34,6 +34,11 @@ const vec = (a: readonly number[]) => new Vector3(a[0], a[1], a[2]);
 export function preloadProps(): Promise<void> { return loadKit(); }
 
 export const createProps: CreateProps = (world, stat, quality): PropsWorld => new Props(world, stat, quality);
+
+/** furniture that is not fixed to anything */
+const LOOSE = new Set(['chair', 'desk', 'terminal', 'planter', 'plant', 'stool', 'crate', 'bench', 'fern', 'bush', 'stairs_fragment']);
+/** main axis of a slow drift */
+const qa = new Vector3(), qq2v = (d: Vector3) => { const x = Math.abs(d.x), y = Math.abs(d.y), z = Math.abs(d.z); return x > y && x > z ? qa.set(Math.sign(d.x), 0, 0) : y > z ? qa.set(0, Math.sign(d.y), 0) : qa.set(0, 0, Math.sign(d.z)); };
 
 class Props implements PropsWorld {
   readonly group = new Group(); readonly viewmodel: Object3D;
@@ -234,14 +239,33 @@ class Props implements PropsWorld {
       if (t > .02) this.fx.spill(sill, up, 1.9, .16 * t); });
   }
   protected prop(e: EntityState<DefOf<'prop'>>) {
-    const n = resolveModel(e.def.model), s = e.def.scale ?? 1, m = new Matrix4().compose(e.pos, e.quat, new Vector3(s, s, s)), g = part(`prop.${n}`); g.computeBoundingBox(); g.boundingBox!.getCenter(v).applyMatrix4(m); const at = v.clone();
-    const mk = (k: string) => this.set.add(k).set(m).light(this.stat, at.x, at.y, at.z).glow(COL.amber, 2); mk(`prop.${n}`);
+    const n = resolveModel(e.def.model); // things that stand on a floor stand on any side: `dir` is their up
+    if (e.def.dir && /^(floor|floating)/.test(PROP_MODELS[n])) { const d = e.def.dir, k = d[0] === '-' ? -1 : 1; e.quat.setFromUnitVectors(UP, w3.set(d[1] === 'x' ? k : 0, d[1] === 'y' ? k : 0, d[1] === 'z' ? k : 0)).multiply(q.setFromAxisAngle(UP, (e.def.yaw ?? 0) * Math.PI / 180)); }
+    const s = e.def.scale ?? 1, m = new Matrix4().compose(e.pos, e.quat, new Vector3(s, s, s)), g = part(`prop.${n}`); g.computeBoundingBox(); g.boundingBox!.getCenter(v).applyMatrix4(m); const at = v.clone();
+    const mk = (k: string) => this.set.add(k).set(m).light(this.stat, at.x, at.y, at.z).glow(COL.amber, 2), body = mk(`prop.${n}`); if (this.world.def.riftGravity && LOOSE.has(n)) this.drift(e, m, body, g);
     // moving pieces: prop.<name>.spin turns about its local z, .sway swings about the origin, .slide moves along y
     const at2 = (k: string) => (part(k).boundingBox ?? (part(k).computeBoundingBox(), part(k).boundingBox))!.getCenter(new Vector3());
     if (has(`prop.${n}.spin`)) { const p = mk(`prop.${n}.spin`), c = at2(`prop.${n}.spin`), sp = n === 'fan' ? 2.4 : .25; this.on((_, t) => { p.set(M.copy(m).multiply(tr(c.x, c.y, c.z)).multiply(L.makeRotationZ(t * sp)).multiply(L.makeTranslation(-c.x, -c.y, -c.z))); }); }
     if (has(`prop.${n}.sway`)) { const p = mk(`prop.${n}.sway`), ph = e.pos.x * 1.7 + e.pos.z, k = n === 'plumbbob' ? .07 : .025; this.on((_, t) => { p.set(M.copy(m).multiply(L.makeRotationX(Math.sin(t * .8 + ph) * k)).multiply(M2.makeRotationZ(Math.sin(t * .63 + ph * 2) * k))); }); }
     for (const i of [0, 1]) if (has(`prop.${n}.slide${i}`)) { const p = mk(`prop.${n}.slide${i}`); this.on((_, t) => { p.set(M.copy(m).multiply(tr(0, Math.sin(t * .9 + i * Math.PI) * .45, 0))); }); }
     if (has(`prop.${n}.hour`)) { const h = mk(`prop.${n}.hour`), mi = mk(`prop.${n}.minute`); this.on((_, t) => { h.set(M.copy(m).multiply(L.makeRotationZ(-(1.1 + t / 600)))); mi.set(M.copy(m).multiply(L.makeRotationZ(-Math.floor(t) * .105))); }); }
+  }
+
+  /** ending: furniture that nobody holds down any more, and later falls wherever the player says */
+  private drift(e: EntityState, live: Matrix4, p: Part, g: BufferGeometry) {
+    const m = live.clone(), h = (k: number) => { const x = Math.sin((e.pos.x * 12.9 + e.pos.y * 78.2 + e.pos.z * 37.7) * (k + 1)) * 43758.5; return x - Math.floor(x) - .5; };
+    const c = new Vector3(), off = new Vector3(), vel = new Vector3(), ax = new Vector3(h(1), h(2), h(3)).normalize(), rot = new Quaternion(), end = new Quaternion(), qq = new Quaternion(), size = new Vector3(), half = { v: .5 }; let first = true, land = false, spin = .1 + Math.abs(h(4)) * .25, tick = 0;
+    this.on((dt) => {
+      const a = this.world.adrift; if (!a || dt <= 0) return;
+      if (first) { first = false; g.boundingBox!.getCenter(c); g.boundingBox!.getSize(size); half.v = size.y / 2; vel.set(0, 1, 0).applyQuaternion(e.quat).multiplyScalar(.22 + Math.abs(h(5)) * .5).add(w3.set(h(6), h(7), h(8)).multiplyScalar(.22)); }
+      const at = v.copy(c).applyMatrix4(m).add(off).clone();
+      if (a === 2) { const d = this.world.player.down; if (!land) { land = true; w3.set(0, -1, 0).applyQuaternion(qq.copy(rot).multiply(e.quat)); end.setFromUnitVectors(w3, d).multiply(rot); }
+        vel.addScaledVector(d, 18 * dt); const free = this.ground(at, d, 70) - half.v, fall = vel.dot(d) * dt; rot.slerp(end, 1 - Math.exp(-dt * (free < 6 ? 7 : 1.5)));
+        if (fall >= free) { off.addScaledVector(d, Math.max(0, free)); const vn = vel.dot(d); vel.addScaledVector(d, -vn * 1.22).multiplyScalar(vn > 2 ? .6 : 0); } else off.addScaledVector(vel, dt); }
+      else { vel.multiplyScalar(Math.exp(-.02 * dt)); off.addScaledVector(vel, dt); rot.premultiply(qq.setFromAxisAngle(ax, spin * dt)); if (this.ground(at, qq2v(vel), 3) < half.v + .2) vel.multiplyScalar(-.5); }
+      // turn about the middle, not about the feet
+      const w0 = v.copy(c).applyMatrix4(m); live.makeTranslation(w0.x + off.x, w0.y + off.y, w0.z + off.z).multiply(M.makeRotationFromQuaternion(rot)).multiply(M2.makeTranslation(-w0.x, -w0.y, -w0.z)).multiply(m); p.set(live); if (++tick % 8 === 0) p.light(this.stat, at.x, at.y, at.z);
+    });
   }
 
   // ---- pairing marks: a producer and everything that listens to it carry the same small glyph
@@ -264,7 +288,7 @@ class Props implements PropsWorld {
 
   // ---- frame
   update(dt: number, camera: PerspectiveCamera) {
-    this.time += dt; clock.value = this.time; this.fx.begin();
+    this.time += dt; clock.value = this.time; peek.value = damp(peek.value, this.world.player.holding ? 1 : 0, 8, dt); if (peek.value < .01) peek.value = 0; this.fx.begin();
     for (const f of this.upd) f(dt, this.time);
     for (let i = this.burns.length - 1; i >= 0; i--) { const b = this.burns[i]; b.t += dt * 1.25; if (b.t >= 1) { for (const p of b.p) p.show(false); this.burns.splice(i, 1); this.free.push(b.p); } else { M.copy(b.m); M.elements[13] += b.t * b.t * .5; for (const p of b.p) p.set(M).param(0, .01 + b.t); } }
     for (let i = this.tracers.length - 1; i >= 0; i--) { const s = this.tracers[i]; s.t -= dt; if (s.t <= 0) { this.tracers.splice(i, 1); continue; } this.fx.laser(s.a, s.b, COL.amber, .07 * s.t / .08); this.fx.glow(s.b, COL.amber, .25, 2); this.fx.glow(s.a, COL.amber, .35, 1); }

@@ -206,6 +206,7 @@
 .toasts { position: absolute; left: 50%; bottom: calc(7.5vh + 6.4rem); transform: translateX(-50%); display: grid; gap: .5rem; justify-items: center; }
 .toasts p { font-size: 1.12rem; padding: .5rem 1.1rem; color: var(--ink); background: var(--film-a); border-radius: .2rem; transition: opacity .4s; animation: fade .25s; }
 .toasts .out { opacity: 0; }
+.choose { position: absolute; left: 50%; top: 58%; transform: translateX(-50%); font: 1.5rem/1.4 var(--serif); color: var(--film); text-shadow: 0 0 1.2rem rgba(19, 33, 43, .9), 0 0 .3rem rgba(19, 33, 43, .8); animation: fade 1.2s; white-space: nowrap; }
 @keyframes fade { from { opacity: 0; } }
 
 /* slips hang from the top of the screen on the plumb line */

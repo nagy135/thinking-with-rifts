@@ -4,7 +4,7 @@ import { RIFTABLE, type Mat } from '../../level/types';
 import { RIFT_H, RIFT_W } from '../../sim/state';
 import type { Quality } from '../contracts';
 import { detailTexture } from './noise';
-import { FOG_PARS, SH_IRR, SH_SPEC, fogUniforms } from './probe';
+import { FOG_PARS, SH_IRR, SH_SPEC, SWING_PARS, fogUniforms } from './probe';
 import { SURFACES, SURFACE_PARS } from './surface.glsl';
 
 /** one level is live at a time, so its light data sits in shared uniforms */
@@ -92,9 +92,11 @@ export function surfaceMaterial(key: SurfaceKey, quality: Quality, sh?: { value:
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, levelUniforms, sh ? { uSH: sh } : {});
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
+      ${SWING_PARS}
       attribute vec3 aTan; attribute vec2 aPat; attribute vec2 aLm; centroid varying vec3 vW; varying vec2 vPat; centroid varying vec2 vLm; varying vec3 vNw; varying vec3 vTw; flat varying float vSeed;`)
       .replace('#include <project_vertex>', `#include <project_vertex>
       vW = (modelMatrix * vec4(position, 1.0)).xyz; vPat = aPat; vLm = aLm; vNw = mat3(modelMatrix) * normal; vTw = mat3(modelMatrix) * aTan;
+      if (uSwing.z != 0.0) gl_Position = projectionMatrix * viewMatrix * vec4(swung(vW), 1.0);
       vSeed = floor(dot(normal, vec3(3.1, 7.3, 11.7)) + dot(position, normal) * 2.0 + 0.5) * 0.37;`);
     s.fragmentShader = s.fragmentShader.replace('#include <clipping_planes_pars_fragment>', `#include <clipping_planes_pars_fragment>
       centroid varying vec3 vW; varying vec2 vPat; centroid varying vec2 vLm; varying vec3 vNw; varying vec3 vTw; flat varying float vSeed;
@@ -147,7 +149,8 @@ export function surfaceMaterial(key: SurfaceKey, quality: Quality, sh?: { value:
 
 const GLASSY_VERT = /* glsl */`
 attribute vec4 aRect; varying vec3 vW; varying vec3 vN; varying vec4 vR;
-void main() { vW = (modelMatrix * vec4(position, 1.0)).xyz; vN = mat3(modelMatrix) * normal; vR = aRect; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0); }`;
+${SWING_PARS}
+void main() { vW = (modelMatrix * vec4(position, 1.0)).xyz; vN = mat3(modelMatrix) * normal; vR = aRect; gl_Position = projectionMatrix * viewMatrix * vec4(swung(vW), 1.0); }`;
 
 export function glassMaterial(quality: Quality): ShaderMaterial {
   levelUniforms.uDetail.value = detailTexture();

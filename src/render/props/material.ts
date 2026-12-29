@@ -1,13 +1,15 @@
 // One material for every solid prop. All parts live in a BatchedMesh; per-part data (ambient light, signal glow, clip plane,
 // dissolve, highlight) sits in a small float texture, so a whole level of props is a single draw call per view.
 import { FrontSide, Matrix3, MeshStandardMaterial, type DataTexture, type IUniform, type Side } from 'three';
-import { FOG_PARS, fogUniforms } from '../static/probe';
+import { FOG_PARS, SWING_PARS, fogUniforms } from '../static/probe';
 
 /** texels per part in the data texture */
 export const STRIDE = 16;
 export const T_GLOW = 9, T_CLIP = 10, T_PARAM = 11, T_TINT = 12, T_RIM = 13;
 
 export const clock: IUniform<number> = { value: 0 };
+/** 0..1: a cube is being carried, so near things thin out around the crosshair and the player can aim past it */
+export const peek: IUniform<number> = { value: 0 };
 
 export interface PropMaterialOptions { glass?: boolean; /** normals are in camera space (viewmodel): this matrix turns them into world space */ viewSpace?: IUniform<Matrix3>; side?: Side }
 
@@ -16,18 +18,19 @@ export function propMaterial(data: IUniform<DataTexture | null>, o: PropMaterial
   if (o.glass) m.premultipliedAlpha = true;
   m.customProgramCacheKey = () => `prop${o.glass ? 'G' : ''}${o.viewSpace ? 'V' : ''}`;
   m.onBeforeCompile = (s) => {
-    Object.assign(s.uniforms, fogUniforms); s.uniforms.uPart = data; s.uniforms.uClock = clock;
+    Object.assign(s.uniforms, fogUniforms); s.uniforms.uPart = data; s.uniforms.uClock = clock; s.uniforms.uPeek = peek;
     if (o.viewSpace) s.uniforms.uToWorld = o.viewSpace;
     s.vertexShader = s.vertexShader
       .replace('#include <common>', `#include <common>
+        ${SWING_PARS}
         attribute vec4 aCol; attribute vec4 aMat;
         varying vec4 vCol; varying vec4 vMat; flat varying int vPid; varying vec3 vWp; varying vec3 vOp;`)
       .replace('#include <project_vertex>', `#include <project_vertex>
         vCol = aCol; vMat = aMat; vPid = int(getIndirectIndex(gl_DrawID)); vOp = position;
-        vWp = (modelMatrix * (batchingMatrix * vec4(position, 1.0))).xyz;`);
+        vWp = (modelMatrix * (batchingMatrix * vec4(position, 1.0))).xyz;${o.viewSpace ? '' : '\n        if (uSwing.z != 0.0) gl_Position = projectionMatrix * viewMatrix * vec4(swung(vWp), 1.0);'}`);
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
-        uniform highp sampler2D uPart; uniform float uClock;
+        uniform highp sampler2D uPart; uniform float uClock; uniform float uPeek;
         ${o.viewSpace ? 'uniform mat3 uToWorld;' : ''}
         varying vec4 vCol; varying vec4 vMat; flat varying int vPid; varying vec3 vWp; varying vec3 vOp;
         ${FOG_PARS}
@@ -50,6 +53,8 @@ export function propMaterial(data: IUniform<DataTexture | null>, o: PropMaterial
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
         vec4 pClip = part(${T_CLIP}), pPar = part(${T_PARAM}), pGlow = part(${T_GLOW}), pTint = part(${T_TINT});
         if (dot(vWp, pClip.xyz) + pClip.w < 0.) discard;
+        ${o.viewSpace ? '' : `if (uPeek > 0. && vViewPosition.z < 2.6) { float k = uPeek * smoothstep(.2, .11, length(vViewPosition.xy) / vViewPosition.z);
+          if (k > 0. && fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(.06711056, .00583715)))) < k * .94) discard; }`}
         float burn = 0.;
         if (pPar.y > 0.) { float n = vnoise(vWp * 9.) * .7 + vnoise(vWp * 27.) * .3; float e = n - pPar.y * 1.15 + .08; if (e < 0.) discard; burn = smoothstep(.12, 0., e); }`)
       .replace('#include <color_fragment>', `diffuseColor.rgb = vCol.rgb * vCol.rgb * mix(vec3(1.), pTint.rgb, pTint.a);`)

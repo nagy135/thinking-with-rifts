@@ -10,7 +10,19 @@ export const fogUniforms = {
   uFogHeight: { value: new Vector3(0, 0.12, 0.6) },
   /** mean irradiance of the level: reflections are scaled by local light / this */
   uMeanLight: { value: 1 },
+  /** ending: everything inside the box swings about the pivot. xy = angles about x and z, z = on */
+  uSwing: { value: new Vector3() }, uSwingMin: { value: new Vector3() }, uSwingMax: { value: new Vector3() }, uSwingPivot: { value: new Vector3() },
 };
+
+/** vertex shader: where a world point is drawn while the weight swings. Lighting keeps using the point at rest */
+export const SWING_PARS = /* glsl */`
+uniform vec3 uSwing, uSwingMin, uSwingMax, uSwingPivot;
+vec3 swung(vec3 p) {
+  if (uSwing.z == 0.0 || any(lessThan(p, uSwingMin)) || any(greaterThan(p, uSwingMax))) return p;
+  vec3 q = p - uSwingPivot; float a = cos(uSwing.x), b = sin(uSwing.x), c = cos(uSwing.y), d = sin(uSwing.y);
+  q.yz = vec2(a * q.y - b * q.z, b * q.y + a * q.z); q.xy = vec2(c * q.x - d * q.y, d * q.x + c * q.y); return q + uSwingPivot;
+}
+`;
 
 /** call `vec3 c = applyFog(colour, worldPos)` before tone mapping. cameraPosition = the (virtual) camera, so fog adds up through rifts */
 export const FOG_PARS = /* glsl */`

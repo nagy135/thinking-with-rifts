@@ -68,7 +68,7 @@ export type SimEvent =
   | { t: 'riftClose'; rift: RiftId; pos: Vector3 }
   | { t: 'riftPass'; who: string; from: RiftId; speed: number; pos: Vector3 }     // who = 'player' | entity id
   | { t: 'jump' } | { t: 'land'; speed: number } | { t: 'step'; mat: string }
-  | { t: 'gravity'; down: Vector3 }                                                // the player's down changed
+  | { t: 'gravity'; down: Vector3; by?: 'field' }                                   // the player's down changed (by a plumb field or a rift)
   | { t: 'grab'; id: string } | { t: 'drop'; id: string } | { t: 'useFail' }
   | { t: 'signal'; id: string; type: EntityType; on: boolean; pos: Vector3 }       // any entity's `on` flipped
   | { t: 'impact'; id: string; speed: number; pos: Vector3 }                       // cube hit something
@@ -97,6 +97,8 @@ export interface WorldView {
   /** events since the last drain; the game loop hands them to render, audio and ui once per frame */
   events: SimEvent[];
   complete: boolean;
+  /** ending: 0 = as always, 1 = nobody holds Down and everything drifts, 2 = the player has chosen a new Down */
+  adrift?: 0 | 1 | 2;
   stats: { time: number; rifts: number; deaths: number };
   /** interpolated camera for this frame (handles the eye lagging behind a rift jump) */
   camera(outPos: Vector3, outQuat: Quaternion): void;
