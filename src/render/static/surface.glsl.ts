@@ -131,11 +131,12 @@ Surf surface(vec2 uv, vec2 fw, float f, vec3 N, float ao, float seed) {
   s.alb = vec3(0.24, 0.12, 0.03); s.rough = 0.22; s.metal = 0.0; s.tilt = e * 0.55 * clamp(0.08 / f, 0.0, 1.0);
   s.emit = vec3(1.0, 0.42, 0.065) * (0.30 + 1.0 * edge + 0.95 * wave * wave * smoothstep(0.0, 0.35, hx) + 0.35 * n) * 0.62; return s;
 }`,
+  // a lamp, not a tile: rounded lens in a dark tray, louvre slats across it, colour deepening towards the rim
   glow: /* glsl */`
 Surf surface(vec2 uv, vec2 fw, float f, vec3 N, float ao, float seed) {
-  Surf s; vec2 c = floor(uv), p = uv - c, g; float r = h12(c + seed), d = panelEdge(p, vec2(1.0), 0.07, g), fe = dot(abs(g), fw), frame = 1.0 - above(d - 0.028, fe), lip = band(d - 0.034, 0.006, fe);
-  vec2 m = abs(fract(uv * 16.0) - 0.5) / 16.0; float grid = max(band(m.x, 0.0035, fw.x), band(m.y, 0.0035, fw.y)), fall = smoothstep(0.0, 0.42, d);
-  s.alb = vec3(0.10, 0.105, 0.12); s.rough = 0.4; s.metal = 0.0; s.tilt = -g * lip * 0.6;
-  s.emit = uGlowShow * (1.0 - frame) * (0.62 + 0.55 * fall) * (1.0 - 0.45 * grid) * (0.96 + 0.08 * r) * (1.0 - 0.4 * lip) + uGlowShow * 0.015 * frame; return s;
+  Surf s; vec2 c = floor(uv), p = uv - c - 0.5, g; float r = h12(c + seed); vec2 q = abs(p) - 0.27; float d = 0.15 - (length(max(q, 0.0)) + min(max(q.x, q.y), 0.0)), lens = clamp(d / f + 0.5, 0.0, 1.0), rim = band(d + 0.012, 0.012, f);
+  g = -normalize(p + 1e-5) * step(d, 0.05); float sl = abs(fract(uv.y * 6.0) - 0.5) / 6.0, slat = band(sl, 0.0085, max(fw.y, 1e-4)), fall = smoothstep(0.0, 0.26, d); vec3 tint = uGlowShow / max(max(uGlowShow.r, uGlowShow.g), max(uGlowShow.b, 1e-4));
+  s.alb = mix(vec3(0.045, 0.05, 0.062), vec3(0.62, 0.42, 0.18), rim); s.rough = 0.38; s.metal = 0.5 * rim; s.tilt = -g * rim * 0.5;
+  s.emit = uGlowShow * mix(tint * tint * tint * 0.55, vec3(1.0), fall) * lens * (1.0 - 0.72 * slat) * (0.95 + 0.1 * r) * 1.12 + uGlowShow * 0.012 * (1.0 - lens); return s;
 }`,
 };

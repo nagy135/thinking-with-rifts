@@ -210,11 +210,12 @@ export function buildGroups(m: StaticMesh): Map<GroupKey, GroupData> {
   const out = new Map<GroupKey, GroupData>();
   const get = (k: GroupKey) => { let g = out.get(k); if (!g) out.set(k, g = group()); return g; };
   for (const q of m.quads) {
+    const lamp = q.mat === 'glow' && q.brush >= 0; // strips narrower than a lamp get its middle
     const E = q.brush >= 0 ? FLUSH + 0.0005 : 0.0008; // tiny overlap hides T-junction cracks
     const c: Vec3[] = [], uv: [number, number][] = [], lm: [number, number][] = [];
     for (const [a, b] of [[0, 0], [1, 0], [1, 1], [0, 1]]) {
       const x = a ? q.w + E : -E, y = b ? q.h + E : -E;
-      c.push(mad(mad(q.o, q.u, x), q.v, y)); uv.push([q.pu + x, q.pv + y]);
+      c.push(mad(mad(q.o, q.u, x), q.v, y)); uv.push(lamp ? [q.w < 0.7 ? 0.5 : q.pu + x, q.h < 0.7 ? 0.5 : q.pv + y] : [q.pu + x, q.pv + y]);
       lm.push([(q.lx + x / q.w * q.lw) / m.atlasW, (q.ly + y / q.h * q.lh) / m.atlasH]);
     }
     pushQuad(get(q.mat), c, q.n, q.u, uv, lm);
