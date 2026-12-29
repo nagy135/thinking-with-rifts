@@ -1,0 +1,102 @@
+import type { LevelBuilder } from '../builder';
+import type { LevelDef, Mat, Vec3 } from '../types';
+import { ACT4 } from '../themes';
+
+/** The same sitting room twice: once on the floor of the west hall, once on the wall that has to become a floor in the east hall. */
+function sittingRoom(b: LevelBuilder, at: (h: number, a: number, d: number) => Vec3) {
+  const f = (h0: number, h1: number, a0: number, a1: number, d0: number, d1: number, m: Mat = 'graphite') => {
+    const p = at(h0, a0, d0), q = at(h1, a1, d1), lo = p.map((v, i) => Math.min(v, q[i])) as Vec3, hi = p.map((v, i) => Math.max(v, q[i])) as Vec3; b.box(lo, hi, m);
+  };
+  f(0, 0.04, 0, 8, 0, 9, 'brass');                                                   // rug
+  f(0.8, 0.92, 2.5, 5.5, 3, 6); for (const a of [2.8, 5]) for (const d of [3.3, 5.5]) f(0, 0.8, a, a + 0.2, d, d + 0.2, 'brass'); // table
+  for (const [a, s] of [[1.4, 1], [6, -1]] as const) { f(0.4, 0.5, a, a + 0.6, 4.2, 4.8); f(0.5, 1.3, s > 0 ? a : a + 0.52, s > 0 ? a + 0.08 : a + 0.6, 4.2, 4.8); f(0, 0.4, a + 0.22, a + 0.38, 4.42, 4.58, 'brass'); }
+  f(0, 3.2, 0.2, 0.35, 0.2, 0.9, 'brass'); f(0, 3.2, 3.85, 4, 0.2, 0.9, 'brass'); for (const h of [0.2, 1, 1.8, 2.6, 3.1]) f(h, h + 0.1, 0.3, 3.9, 0.2, 0.9); // shelves
+  f(1.1, 1.6, 0.6, 2, 0.3, 0.8, 'brass'); f(1.9, 2.4, 1.8, 3.6, 0.3, 0.8);
+  f(0, 0.1, 6.6, 7.4, 7.6, 8.4); f(0.1, 2.4, 6.95, 7.05, 7.95, 8.05, 'brass'); f(2.4, 3, 6.6, 7.4, 7.6, 8.4, 'glow');  // lamp
+}
+
+const def: LevelDef = {
+  id: 'l15', index: 15, title: 'Keepsake', tagline: 'Rifts do not have feelings. They do, regrettably, have memories.',
+  theme: ACT4, size: [96, 42, 46], riftGravity: true, spawn: { pos: [4.5, 16, 14.5], yaw: 257 }, par: { time: 100, rifts: 5 },
+  hints: [
+    'Put a rift on the same patch twice, standing differently each time. Compare what it does to you.',
+    'A rift on a wall gives you back the Down you had when you fired it. The sitting room beyond the bars has its own idea of the floor.',
+    'Fall through the floor patch and out of the west wall. Stand on the bars and fire at the patch in the east hall. Let the falling motes put you back on the ground, keep that rift, and walk into a white wall.',
+  ],
+  build(b) {
+    b.defaults = { floor: 'graphite', ceil: 'graphite', walls: 'hull' };
+    b.carve([2, 10, 10], [42, 38, 40]);                                          // west hall
+    b.carve([44, 10, 10], [82, 38, 40]);                                         // east hall
+    b.carve([42, 22, 16], [44, 30, 24], { walls: 'glow', floor: 'glow', ceil: 'glow' }); // the barred window
+    b.grate([42, 22, 16], [42.3, 30, 24]);
+    b.fill([2, 10, 10], [8, 16, 18]); b.stairs([15.2, 10, 10], 4, 6, '-x');      // balcony, first view
+    b.carve([6, 4, 35], [14, 10, 39]); b.stairs([13.2, 4, 35], 4, 6, '-x');
+    b.carve([14, 4, 35], [52, 8, 39], { floor: 'graphite', ceil: 'glow' });
+    b.carve([52, 4, 35], [60, 10, 39]); b.stairs([52.8, 4, 35], 4, 6, '+x');
+    b.carve([82, 26, 20], [92, 32, 26], { walls: 'brass', floor: 'brass', ceil: 'glow', '-x': 'graphite' }); // goal mouth
+    b.carve([86, 26, 26], [92, 32, 36], { walls: 'hull', floor: 'graphite', ceil: 'graphite', '-x': 'graphite' });
+
+    // whatever becomes a floor in the turned gravity is made like one
+    b.paint('-x', [81, 10, 10], [82, 38, 40], 'graphite').paint('-x', [41, 10, 10], [42, 38, 40], 'graphite');
+    b.paint('+x', [86, 31, 26], [87, 32, 36], 'glow').paint('-x', [91, 31, 26], [92, 32, 36], 'glow').paint('-y', [88, 31, 27], [90, 32, 35], 'glow').paint('-z', [86, 26, 35], [92, 32, 36], 'brass').paint('-x', [91, 26, 20], [92, 27, 26], 'glow').paint('-x', [91, 31, 20], [92, 32, 26], 'glow');
+
+    // rifts: one patch in the floor, one in each wall. The white south walls stand behind the plumb curtains and are ordinary doors.
+    b.paint('+y', [3, 10, 21], [7, 11, 26], 'brass').paint('+y', [4, 10, 22], [6, 11, 25], 'ceramic');
+    b.paint('+x', [2, 10, 28], [3, 14, 32], 'brass').paint('+x', [2, 10, 29], [3, 13, 31], 'ceramic');
+    b.paint('+z', [51, 22, 10], [56, 27, 11], 'brass').paint('+z', [52, 23, 10], [55, 26, 11], 'ceramic').paint('+z', [52, 25, 10], [53, 26, 11], 'brass');
+    for (const x of [4, 12, 20, 28, 36]) b.paint('-z', [x === 4 ? 3 : x, 10, 39], [Math.min(x + 7, 41), 36, 40], 'ceramic');
+    for (const x of [46, 54, 62]) b.paint('-z', [x, 10, 39], [x + 7, 36, 40], 'ceramic');
+
+    // the void on the north side and overhead, light in the ribs
+    for (const x of [10, 18, 26, 34]) b.paint('+z', [x, 12, 10], [x + 7, 36, 11], 'void').paint('-y', [x, 37, 14], [x + 7, 38, 34], 'void');
+    b.paint('+z', [57, 12, 10], [64, 36, 11], 'void').paint('+z', [65, 12, 10], [72, 36, 11], 'void').paint('+z', [73, 12, 10], [80, 36, 11], 'void');
+    for (const x of [46, 54, 62, 70]) b.paint('-y', [x, 37, 14], [x + 7, 38, 34], 'void');
+    for (const x of [9, 17, 25, 33, 41]) b.paint('-y', [x, 37, 10], [x + 1, 38, 40], 'glow').paint('+z', [x, 16, 10], [x + 1, 38, 11], 'glow');
+    for (const x of [45, 53, 61, 69, 77]) b.paint('-y', [x, 37, 10], [x + 1, 38, 40], 'glow');
+    for (const x of [56, 64, 72]) b.paint('+z', [x, 10, 10], [x + 1, 38, 11], 'glow');
+    b.paint('+x', [2, 10, 33], [3, 38, 34], 'glow').paint('+x', [2, 10, 27], [3, 38, 28], 'glow');
+    // partition: glow frame around the window, so it reads as a window from below and as a lit pit from above
+    for (const [d, x] of [['-x', 41], ['+x', 44]] as const) {
+      b.paint(d, [x, 21, 15], [x + 1, 22, 25], 'glow').paint(d, [x, 30, 15], [x + 1, 31, 25], 'glow').paint(d, [x, 22, 15], [x + 1, 30, 16], 'glow').paint(d, [x, 22, 24], [x + 1, 30, 25], 'glow');
+    }
+    b.paint('-x', [41, 10, 26], [42, 36, 27], 'brass').paint('-x', [41, 10, 33], [42, 36, 34], 'brass');
+    // the east wall is laid out like a floor
+    b.paint('-x', [81, 25, 19], [82, 26, 27], 'brass').paint('-x', [81, 32, 19], [82, 33, 27], 'brass').paint('-x', [81, 26, 19], [82, 32, 20], 'brass').paint('-x', [81, 26, 26], [82, 32, 27], 'brass');
+    for (const z of [12, 34]) b.paint('-x', [81, 10, z], [82, 38, z + 1], 'glow');
+    for (const [x0, x1] of [[2, 42], [44, 82]] as const) b.paint('+y', [x0, 10, 36], [x1, 11, 37], 'brass');
+
+    sittingRoom(b, (h, a, d) => [20 + d, 10 + h, 25 - a]);
+    sittingRoom(b, (h, a, d) => [82 - h, 12 + d, 26 - a]);
+
+    b.light({ kind: 'spot', pos: [5, 28, 23.5], dir: [0, -1, 0], angle: 20, color: '#ffffff', intensity: 260 }).light({ kind: 'spot', pos: [12, 20, 30], dir: [-0.8, -0.6, 0], angle: 26, color: '#ffffff', intensity: 160 });
+    b.light({ kind: 'spot', pos: [53.5, 32, 20], dir: [0, -0.6, -0.8], angle: 26, color: '#ffffff', intensity: 220 });
+    b.light({ kind: 'spot', pos: [66, 25, 22], dir: [1, 0, 0], angle: 34, color: '#fff0dc', intensity: 1100 }).light({ kind: 'point', pos: [76, 17, 22], color: '#ffe2bd', intensity: 120 }).light({ kind: 'spot', pos: [24, 26, 21], dir: [0, -1, 0], angle: 34, color: '#fff0dc', intensity: 260 });
+
+    b.add(
+      { type: 'plumb', id: 'plS1', box: { min: [2, 10, 37], max: [42, 38, 40] }, down: '-y' }, { type: 'plumb', id: 'plS2', box: { min: [44, 10, 37], max: [82, 38, 40] }, down: '-y' },
+      { type: 'plumb', id: 'plN', box: { min: [2, 16, 10], max: [8, 24, 13] }, down: '-y' },
+      { type: 'plumb', id: 'plT', box: { min: [20, 4, 35], max: [46, 8, 39] }, down: '-y' },
+      { type: 'plumb', id: 'plG', box: { min: [43, 22, 16], max: [44, 30, 24] }, down: '-y' },
+      { type: 'plumb', id: 'plX', box: { min: [86, 26, 28], max: [92, 32, 36] }, down: '-y' },
+      { type: 'exit', id: 'exit', pos: [89, 26, 34], dir: '-z' },
+      { type: 'trigger', id: 'say_bars', box: { min: [39, 21, 15], max: [42, 31, 25] }, say: 'l15_mid' },
+      { type: 'trigger', id: 'say_east', box: { min: [72, 14, 10], max: [82, 38, 34] }, when: 'say_bars', say: 'l15_mid2' },
+      { type: 'sign', id: 'num', pos: [42, 16, 29.8], dir: '-x', icon: 'number', size: 5 },
+      { type: 'sign', id: 'num2', pos: [82, 34.8, 23], dir: '-x', icon: 'exit', size: 2.6 },
+      { type: 'sign', id: 's_exit', pos: [92, 29, 23], dir: '-x', icon: 'exit', size: 3 },
+      { type: 'sign', id: 's_plumb', pos: [2, 14, 38.5], dir: '+x', icon: 'plumb', size: 2 }, { type: 'sign', id: 's_plumb2', pos: [82, 14, 38.5], dir: '-x', icon: 'plumb', size: 2 }, { type: 'sign', id: 's_plumb3', pos: [42, 14, 38.5], dir: '-x', icon: 'plumb', size: 2 },
+      { type: 'sign', id: 's_plumb4', pos: [9.5, 20, 10], dir: '+z', icon: 'plumb', size: 2 },
+      { type: 'sign', id: 's_k', pos: [50, 24.5, 10], dir: '+z', icon: 'gravity', size: 1.8 },
+      { type: 'prop', id: 'bob1', model: 'plumbbob', pos: [25, 38, 30], dir: '-y' }, { type: 'prop', id: 'bob2', model: 'plumbbob', pos: [49, 38, 32], dir: '-y' },
+    );
+  },
+  *solution(b) {
+    yield* b.walk([5, 16, 17.2]); yield* b.shoot('a', [5, 10, 23.5], 0.4); yield* b.shoot('b', [2, 11.5, 30], 0.4);
+    yield* b.walk([7.4, 16, 14]); yield* b.walk([7.4, 16, 12]); yield* b.walk([16.5, 10, 12]); yield* b.walk([14, 10, 23.5]); yield* b.enter('a'); yield* b.land();
+    yield* b.walk([42, 20, 30]); yield* b.walk([42, 26, 20.5]); yield* b.shoot('b', [53.8, 24.3, 10], 0.8); yield* b.wait(1);
+    yield* b.walk([42, 20, 30]); yield* b.walk([42, 16, 36.5]); yield* b.push(0, 0.6); yield* b.land();
+    yield* b.walk([30, 10, 34]); yield* b.walk([28, 10, 33]); yield* b.shoot('a', [23.5, 11.5, 40], 0.8); yield* b.walk([23.5, 10, 34]); yield* b.enter('a'); yield* b.land();
+    yield* b.walk([82, 29, 18.5]); yield* b.walk([82, 29, 22], { timeout: 3, tol: 0.5 }); yield* b.land(); yield* b.walk([92, 29, 30], { tol: 2 }); yield* b.land(); yield* b.exit();
+  },
+};
+export default def;
