@@ -168,8 +168,8 @@ void main() { vec2 q = vQ, e = vH - abs(q); float t = uClock, near = smoothstep(
   vec2 px = fwidth(q), w = max(vec2(.014, .030), px * .8); float side = smoothstep(w.x + px.x, w.x, e.x), cap = smoothstep(w.y + px.y, w.y, e.y);
   if (vK.x > .5) { float n = max(1., floor(vH.x * 2. / vK.z)), u = (q.x / vH.x * .5 + .5) * n, id = floor(u), h = h11(id * 1.7 + vH.x), o = (h11(id * 5.3 + 2.) - .5) * .5, len = 5. + 3. * h, f = fract((q.y + vH.y - t * (.55 + .3 * h)) / len + h * 7.), x = abs(fract(u) - .5 - o) * vK.z, ax = fwidth(u) * vK.z;
     float st = smoothstep(.004 + ax, .004 - ax * .3, x) * smoothstep(.55, .97, f) * smoothstep(1., .985, f) * clamp(.008 / max(ax, .001), .2, 1.), wave = pow(.5 + .5 * sin((q.y - t * .55) * 1.1), 8.);
-    float foot = exp(-e.y * 2.2); c += gold * (.012 + .018 * wave + .16 * foot + .07 * exp(-e.x * 5.) + st * .42); al += .035 + .05 * foot + st * .15; }
-  else c += gold * .02;
+    float foot = exp(-e.y * 3.); c += gold * (.005 + .010 * wave + .055 * foot + .035 * exp(-e.x * 5.) + st * .42); al += .035 + .05 * foot + st * .15; }
+  else c += gold * .005;
   c = c * near + (gold * 1.5 + vec3(.4, .36, .26)) * max(cap, side * (vK.x > .5 ? .38 : 1.)); al = max(al * near, max(cap, side * .5) * .8); emit(c * vK.y, clamp(al, 0., 1.) * vK.y); }`;
 const MOTE_VM = MOTE_V.replace('.5 + .7 * iS.w', '.28 + .3 * iS.w').replace('position.x * .07', 'position.x * .034'), MOTE_FM = MOTE_F.replace('(str + bob * 1.6)', '(str * .35 + bob * .7)').replace('bob * .4 + str * .1', 'bob * .2');
 

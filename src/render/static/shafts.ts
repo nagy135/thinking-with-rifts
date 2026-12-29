@@ -8,7 +8,7 @@ import { cross, dot, isOpening, type Quad, type StaticMesh } from './mesher';
 import { FOG_PARS } from './probe';
 import { SURFACE_PARS } from './surface.glsl';
 
-const STRENGTH = { bureau: 0.0036, tidal: 0.0110, ink: 0, meridian: 0.0080 }, STRIP = 2;
+const STRENGTH = { bureau: 0.0036, tidal: 0.0110, ink: 0, meridian: 0.0060 }, STRIP = 2;
 
 export function createShafts(m: StaticMesh, L: LevelBuilder, def: LevelDef): Mesh | null {
   const sun = def.theme.sun, k = STRENGTH[def.theme.look]; if (!sun || !k) return null;

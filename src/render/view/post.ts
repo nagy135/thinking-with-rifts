@@ -59,7 +59,7 @@ const FINAL = /* glsl */`
   #include <tonemapping_pars_fragment>
   uniform sampler2D tSrc, tBloom; uniform vec2 uScale, uMax, uTexel;
   uniform float uBloom, uTime, uSpeed, uPass, uTurn, uFade, uHurt, uAspect, uVignette, uSharp;
-  uniform vec3 uFadeColor, uShade, uLight, uHalo, uLift; uniform sampler2D tRays; uniform float uRays; uniform float uSat, uContrast, uWarm;
+  uniform vec3 uFadeColor, uShade, uLight, uHalo, uLift; uniform vec3 uFill; uniform sampler2D tRays; uniform float uRays; uniform float uSat, uContrast, uWarm;
   varying vec2 vUv;
   vec3 S(vec2 uv) { return texture2D(tSrc, clamp(uv * uScale, uTexel * 0.5, uMax)).rgb; }
   #ifdef INK
@@ -94,6 +94,11 @@ const FINAL = /* glsl */`
       vec3 own = col;
     #endif
     col = max(col, 0.0) * toneMappingExposure / 0.6;
+    #ifndef INK
+      // fill light: lifts what is dark by a factor, so black stays black but edges and pools of light in it can be read. Windows (alpha 0, see static/void.ts) are left alone
+      float room = uFill.x > 0.0 ? clamp(texture2D(tSrc, clamp(uv * uScale, uTexel * 0.5, uMax)).a, 0.0, 1.0) : 0.0;
+      col *= 1.0 + uFill.x * room / (1.0 + dot(col, vec3(0.2126, 0.7152, 0.0722)) / uFill.y);
+    #endif
     vec3 bl = texture2D(tBloom, uv).rgb * uBloom;
     // halation: the glow round warm lamps turns to gold; mint and coral (blue at least as strong as green) keep theirs
     bl *= mix(vec3(1.0), uHalo, smoothstep(0.02, 0.30, (bl.g - bl.b) / (max(bl.r, bl.g) + 1e-4)));
@@ -134,6 +139,8 @@ const FINAL = /* glsl */`
     #else
       // AgX is flat by design, so give back contrast and saturation, then split the tones: one tint for the shadows, one for the lights
       col = mix(vec3(l), col, uSat * (1.0 + uWarm * smoothstep(0.02, 0.30, col.r - col.b)));
+      // lamplight leaves a faint yellow on black metal and marble: take the faint part out, leave what is really gold and the lamps themselves
+      float hi = max(col.r, max(col.g, col.b)), tint = (hi - min(col.r, min(col.g, col.b))) / max(hi, 1e-3); col = mix(col, l * vec3(0.98, 1.0, 1.035), uFill.z * room * smoothstep(0.0, 0.05, col.r - col.b) * (1.0 - smoothstep(0.18, 0.50, tint)) * (1.0 - smoothstep(0.88, 0.99, l)));
       col = clamp(col, 0.0, 1.0); vec3 sc = col * col * (3.0 - 2.0 * col); col = mix(col, sc, uContrast);
       col *= mix(uShade, uLight, smoothstep(0.02, 0.85, l));
       float dark = 1.0 - clamp(l, 0.0, 1.0); dark *= dark; col += uLift * dark * dark * dark;
@@ -146,10 +153,10 @@ const FINAL = /* glsl */`
     gl_FragColor = vec4(col + (n + m - 1.0) / 255.0, 1.0);
   }`;
 
-interface Grade { shade: [number, number, number]; light: [number, number, number]; sat: number; /** extra saturation of warm colours; below zero: gold lamps leave marble cream instead of yellow */ warm: number; contrast: number; bloom: number; knee: number; vignette: number; /** tint of the glow round warm lamps */ halo?: [number, number, number]; /** what black becomes */ lift?: [number, number, number]; /** beams from a sun in the picture */ rays?: number }
-const GRADES: Record<Look, Grade> = {
+interface Grade { shade: [number, number, number]; light: [number, number, number]; sat: number; /** extra saturation of warm colours; below zero: gold lamps leave marble cream instead of yellow */ warm: number; contrast: number; bloom: number; knee: number; vignette: number; /** tint of the glow round warm lamps */ halo?: [number, number, number]; /** extra light in the dark: how much, and the brightness where half of it is left; then how much of a faint warm tint is taken out */ fill?: [number, number, number]; /** what black becomes */ lift?: [number, number, number]; /** beams from a sun in the picture */ rays?: number }
+export const GRADES: Record<Look, Grade> = {
   bureau: { shade: [0.98, 0.985, 1.02], light: [1.015, 1.0, 0.98], sat: 1.0, warm: 0, contrast: 0.36, bloom: 0.17, knee: 1.35, vignette: 0.30 },
-  meridian: { shade: [1.0, 1.0, 1.0], light: [0.99, 1.0, 1.015], sat: 1.02, warm: -0.10, contrast: 0.42, bloom: 0.25, knee: 1.0, vignette: 0.28, halo: [1.12, 0.92, 0.66], lift: [0.002, 0.002, 0.0025], rays: 1.0 },
+  meridian: { shade: [1.0, 1.0, 1.0], light: [0.99, 1.0, 1.015], sat: 1.02, warm: -0.10, contrast: 0.42, bloom: 0.25, knee: 1.0, vignette: 0.28, halo: [1.12, 0.92, 0.66], lift: [0.002, 0.002, 0.0025], rays: 1.0, fill: [1.4, 0.006, 0.55] },
   tidal: { shade: [0.82, 1.01, 1.07], light: [1.0, 1.005, 0.975], sat: 0.98, warm: 0.32, contrast: 0.30, bloom: 0.23, knee: 1.05, vignette: 0.40 },
   ink: { shade: [1, 1, 1], light: [1, 1, 1], sat: 1, warm: 0, contrast: 0, bloom: 0.42, knee: 0.35, vignette: 0.0 },
 };
@@ -178,7 +185,7 @@ export class Post {
     this.up = mk(UP, { tSrc: t(), tLow: t(), uTexel: v2(), uMix: f(1) });
     this.final = mk(FINAL, {
       tSrc: t(), tBloom: t(), uScale: v2(), uMax: v2(), uTexel: v2(), uBloom: f(), uTime: f(), uSpeed: f(), uPass: f(), uTurn: f(), uFade: f(), uHurt: f(),
-      uAspect: f(1), uVignette: f(), uSharp: f(), uFadeColor: { value: this.fadeColor }, uShade: v3(), uLight: v3(), uHalo: v3(), uLift: v3(), tRays: t(), uRays: f(), uSat: f(1), uContrast: f(), uWarm: f(), tEdge: t(), uOut: v2(), toneMappingExposure: f(1),
+      uAspect: f(1), uVignette: f(), uSharp: f(), uFadeColor: { value: this.fadeColor }, uShade: v3(), uLight: v3(), uHalo: v3(), uLift: v3(), uFill: v3(), tRays: t(), uRays: f(), uSat: f(1), uContrast: f(), uWarm: f(), tEdge: t(), uOut: v2(), toneMappingExposure: f(1),
     });
     this.print = mk(FINAL, this.final.uniforms); this.print.defines = { INK: '' }; this.print.uniforms = this.final.uniforms;
     this.rays = mk(RAYS, { tSrc: t(), uSunAt: { value: this.sun }, uAspect: f(1) }); this.fill = mk(RAYS, { tSrc: t(), uSunAt: { value: this.sun }, uAspect: f(1) }); this.fill.defines.FILL = '';
@@ -249,7 +256,7 @@ export class Post {
       const quarter = () => new WebGLRenderTarget(mips[1].width, mips[1].height, { type: HalfFloatType, format: RGBAFormat, depthBuffer: false, minFilter: LinearFilter, magFilter: LinearFilter, generateMipmaps: false }); this.steps ??= quarter(); this.beams ??= quarter();
       this.rays.uniforms.tSrc.value = mips[1].texture; this.rays.uniforms.uAspect.value = this.fill.uniforms.uAspect.value = this.W / this.H; this.pass(this.rays, this.steps); this.fill.uniforms.tSrc.value = this.steps.texture; this.pass(this.fill, this.beams);
     }
-    const u = this.final.uniforms, fx = this.fx; u.tRays.value = this.beams?.texture ?? null; u.uRays.value = beams; if (look.lift) u.uLift.value.fromArray(look.lift); else u.uLift.value.set(0, 0, 0); u.tEdge.value = this.lines?.texture ?? null; u.uOut.value.set(this.W, this.H);
+    const u = this.final.uniforms, fx = this.fx; u.tRays.value = this.beams?.texture ?? null; u.uRays.value = beams; if (look.fill) u.uFill.value.fromArray(look.fill); else u.uFill.value.set(0, 1, 0); if (look.lift) u.uLift.value.fromArray(look.lift); else u.uLift.value.set(0, 0, 0); u.tEdge.value = this.lines?.texture ?? null; u.uOut.value.set(this.W, this.H);
     u.tSrc.value = this.target.texture; u.tBloom.value = low.texture; u.uScale.value.set(sx, sy); u.uMax.value.set(sx - tx * 0.5, sy - ty * 0.5); u.uTexel.value.set(tx, ty);
     u.uBloom.value = look.bloom * this.bloomAmount; u.uTime.value = time; u.uSpeed.value = fx.speed; u.uPass.value = fx.pass; u.uTurn.value = fx.turn; u.uFade.value = fx.fade; u.uHurt.value = fx.hurt;
     u.uAspect.value = this.W / this.H; u.uVignette.value = look.vignette; u.uSharp.value = sx < 0.98 ? 0.12 : 0; u.toneMappingExposure.value = this.exposure;

@@ -1,4 +1,4 @@
-// Pictures of rifts from fixed places in the running game: npx tsx src/render/view/dev/look.ts <level> out=<dir> [size=1280x720] [bench] [ab] '<json [[name, {a?, b?, eye, at, wait?, shoot?, scale?, noshafts?}], ...]>'
+// Pictures of rifts from fixed places in the running game: npx tsx src/render/view/dev/look.ts <level> out=<dir> [size=1280x720] [bench] [ab] '<json [[name, {a?, b?, eye, at, wait?, shoot?, scale?, noshafts?, grade?, exposure?}], ...]>'
 //   a, b = [x, y, z, normal, up] with axes written "+x"; missing = closed. eye, at = points (at "sun" looks at the sun). wait = seconds after placing the rifts; shoot = point to fire a tracer at; scale = render scale (default 1). STYLE=acts shows the looks of the acts
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright';
@@ -14,6 +14,8 @@ try {
   await page.goto(`${server.resolvedUrls!.local[0]}?level=${level}&nolock&style=${process.env.STYLE ?? 'station'}`); await page.waitForFunction(() => (window as any).__twr?.dbg?.()?.mode === 'play', undefined, { timeout: 25000 }).catch(() => { throw new Error('level did not start\n' + [...errs].join('\n')); });
   if (opt('hud') !== '1') await page.addStyleTag({ content: '#ui{display:none!important}' });
   for (const [name, o] of JSON.parse(rest[rest.length - 1])) {
+    if (o.exposure) await page.evaluate((e) => { (window as any).__twr.view.post.exposure = e; }, o.exposure);
+    if (o.grade) await page.evaluate(async (o) => { const m = await import(/* @vite-ignore */ '/src/render/view/post.ts' as string), v = (window as any).__twr.view; Object.assign(m.GRADES[v.post.look], o); }, o.grade);
     await page.evaluate((o) => {
       const g = (window as any).__twr, w = g.world;
       if (o.at === 'sun') o.at = o.eye.map((v: number, i: number) => v - 20 * w.def.theme.sun.dir[i]); w.closeRifts(); for (const id of ['a', 'b']) if (o[id]) { const [x, y, z, n, u] = o[id], r = w.rifts[id]; r.open = true; r.pos.set(x, y, z); for (const [v, s] of [[r.normal, n], [r.up, u]]) v.set(0, 0, 0).setComponent('xyz'.indexOf(s[1]), s[0] === '-' ? -1 : 1); r.right.crossVectors(r.up, r.normal); r.bornAt = w.time; }
