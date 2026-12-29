@@ -335,6 +335,18 @@ export const LINES: Record<string, ScriptLine> = {
   view_nebula: plumb('That cloud has no Down at all. It seems happy. I find it hard to look at.'),
   view_aurora: plumb('Those lights are particles, falling along lines. Not my lines. Somebody else has lines.'),
   view_galaxy: plumb('Two hundred billion stars, all falling around the same point. You see. I am not the only one who insists.'),
+  view_comet: plumb('A comet. It comes past every seventy-six years, takes one look, and leaves. I have had visitors like that.'),
+  view_shipyard: plumb('The docks. Every ship in there can leave whenever it likes. I am told that this is called freedom. It looks like drifting.'),
+  view_pulsar: plumb('A dead star, turning once a second, exactly. That is what I call professional.'),
+  view_ice: plumb('It is raining upwards down there. I have written to them. They have not written back.'),
+  view_belt: plumb('That was going to be a planet once. Nobody was there to hold it together.'),
+  view_protostar: plumb('That star has not been lit yet. Everything is still falling in. It is the nicest part.'),
+  view_storm: plumb('That storm is older than the Institute. It has no floor under it at all. It has never asked for one.'),
+  view_binary: plumb('Two stars, each convinced that the other one is Down. They have been going round for a while.'),
+  view_remnant: plumb('A star let go of everything it was holding. That was a thousand years ago. It is still beautiful. I am not drawing any conclusions.'),
+  view_collision: plumb('Two galaxies, passing through one another. Hardly anything touches. You would know about that.'),
+  view_wheel: plumb('That is us. The big wheel. I had not realised how far it goes.'),
+  view_edge: plumb('That is a galaxy from the side. Most things look thinner once you stand on the wall.'),
   view_hole: plumb('That is the most Down there has ever been. I would not stand too close. I have thought about it a great deal.'),
 
   /** a sentry was knocked over */
