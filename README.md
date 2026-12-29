@@ -4,7 +4,7 @@ A first-person puzzle game for the browser. You carry the Bodkin, a tool that op
 
 It starts with weights, buttons and long falls. Later a rift also carries your personal *down* with it, and the wall you came out of is the floor you stand on.
 
-21 chambers in four acts, a voice that looks after gravity, and an ending.
+21 chambers in four acts, on board a space station too large to see the end of. A voice looks after gravity. There is an ending.
 
 ## Play
 
@@ -27,6 +27,8 @@ This builds the game and opens it at http://localhost:4173.
 | `H` | hint: a nudge, then the method, then nearly everything. After the last one the game can show you a solution, and you can take over at any moment |
 | `Backspace` | restart the chamber |
 | `Esc` | pause |
+
+The setting *Architecture* swaps the station for three other looks, one per act: a sunlit ministry, a flooded waterworks and a two-colour print.
 
 Keys, mouse speed, field of view, picture quality, camera motion and subtitles can be changed in the settings. Progress is kept in the browser.
 

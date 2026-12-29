@@ -5,7 +5,8 @@ Voices are rendered from the script with one command, see [Voice](#voice).
 
 ## Premise
 
-The Orthos Institute studies places where space can be persuaded to skip a bit. Eleven years ago the building came loose. It has no
+The Orthos Institute studies places where space can be persuaded to skip a bit. It is a station, rings and spokes and a
+shell around a star, and it is so large that its staff called it *the building*. Eleven years ago the building came loose. It has no
 ground under it and has been adrift ever since. Forty-one people walked out in one afternoon through a single way home, over floors that
 stayed floors because **PLUMB held Down for them**. Dr. Adair left last and said: *"Hold this for a moment."* PLUMB is still holding it.
 
