@@ -88,6 +88,7 @@ const def: LevelDef = {
       { type: 'exit', id: 'exit', pos: [44, 18, 75], dir: '-z' },
       { type: 'trigger', id: 'at_foot', box: { min: [64, 20, 15], max: [66, 27, 19] } },
       { type: 'trigger', id: 'say_loop', box: { min: [4, 22, 14], max: [12, 29, 20] }, when: 'at_foot', say: 'l16_mid' },
+      { type: 'trigger', id: 'say_pit', box: { min: [34, 4, 40], max: [54, 6, 78] }, say: 'l16_pit' },
       { type: 'trigger', id: 'say_flight', box: { min: [34, 20, 40], max: [54, 38, 62] }, say: 'l16_mid2' },
       { type: 'sign', id: 'num', pos: [44, 11, 62], dir: '-z', icon: 'number', size: 7 },
       { type: 'sign', id: 's_fling', pos: [51, 27.6, 10], dir: '+z', icon: 'fling', size: 1.4 },

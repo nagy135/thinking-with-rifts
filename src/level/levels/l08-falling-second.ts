@@ -80,7 +80,7 @@ const def: LevelDef = {
       { type: 'door', id: 'escapement', box: { min: [44, 10, 40], max: [48, 14, 40.2] }, through: 'z', when: 'admitted | (supply & !eye & !wash)' },
       { type: 'field', id: 'cut', box: { min: [44, 10, 43], max: [48, 14, 43.2] }, rifts: true },
       { type: 'exit', id: 'lift', pos: [46, 10, 51], dir: '-z', when: 'admitted & anvil' },
-      { type: 'trigger', id: 'v_mid', when: 'wash', say: 'l08_mid' },
+      { type: 'trigger', id: 'v_land', when: 'anvil', say: 'l08_land' }, { type: 'trigger', id: 'v_mid', when: 'wash', say: 'l08_mid' },
       { type: 'trigger', id: 'v_mid2', when: 'supply & !eye & !wash', say: 'l08_mid2' },
       { type: 'sign', id: 's_num', pos: [37, 15.2, 56], dir: '-z', icon: 'number', size: 6 },
       { type: 'sign', id: 's_call', pos: [15.6, 10.02, 29.7], dir: '+y', icon: 'cube', size: 1.1 },

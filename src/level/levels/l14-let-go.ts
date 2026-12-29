@@ -94,7 +94,7 @@ const def: LevelDef = {
       { type: 'plumb', id: 'plC', box: { min: [10, 33, 32], max: [18, 36, 40] }, down: '-y', when: '!bc' },
       { type: 'plumb', id: 'plX', box: { min: [58, 27, 16], max: [64, 31, 24] }, down: '-y' },
       { type: 'exit', id: 'exit', pos: [61, 27, 22], dir: '-z', when: 'bw & bc' },
-      { type: 'trigger', id: 'say_west', when: 'bw', say: 'l14_mid' }, { type: 'trigger', id: 'say_ceiling', when: 'bc', say: 'l14_mid2' },
+      { type: 'trigger', id: 'say_lift', when: 'say_ceiling & !bc', say: 'l14_lift' }, { type: 'trigger', id: 'say_west', when: 'bw', say: 'l14_mid' }, { type: 'trigger', id: 'say_ceiling', when: 'bc', say: 'l14_mid2' },
       { type: 'sign', id: 'num', pos: [6, 5.4, 15], dir: '+x', icon: 'number', size: 3.4 },
       { type: 'sign', id: 's_exit', pos: [54, 29, 17.4], dir: '-x', icon: 'exit', size: 1.8 },
       { type: 'sign', id: 's_cw', pos: [6, 14.6, 29], dir: '+x', icon: 'cube', size: 1.8 }, { type: 'sign', id: 's_cc', pos: [21.6, 36, 19], dir: '-y', icon: 'cube', size: 1.8 },

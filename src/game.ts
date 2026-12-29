@@ -65,7 +65,7 @@ export class Game {
     this.ui.showLoading(def, 0, 'opening the chamber'); await new Promise((r) => setTimeout(r, 30)); if (token !== this.token) return;
     this.view.unload(); this.world?.dispose(); const w = this.world = new World(def); w.alpha = 1;
     await this.view.load(w, (f, what) => { if (token === this.token) this.ui.showLoading(def, f, what); }); if (token !== this.token) return;
-    w.drain(); this.view.hideTool = false; this.mode = 'play'; this.acc = 0; this.stuckT = 0; this.stuckN = 0; this.quiet = 0; this.flingT = -60; this.gravT = -45; this.plumbT = -60; this.fizz = 0; this.sysAt = 70 + Math.random() * 60; this.still(); this.pulse = { a: false, b: false, use: false, clear: false, jump: false }; this.keys.clear(); this.look = [0, 0];
+    w.drain(); this.view.hideTool = false; this.mode = 'play'; this.acc = 0; this.stuckT = 0; this.stuckN = 0; this.quiet = 0; this.flingT = -60; this.gravT = -45; this.plumbT = -60; this.lost = false; this.fizz = 0; this.sysAt = 70 + Math.random() * 60; this.still(); this.pulse = { a: false, b: false, use: false, clear: false, jump: false }; this.keys.clear(); this.look = [0, 0];
     this.ui.startLevel(w); this.audio.startLevel(w); this.say(`${def.id}_sys`, 3); this.say(`${def.id}_intro`, 3);
   }
   private resume() { if (this.mode !== 'pause' && this.mode !== 'play') return; this.mode = 'play'; this.ui.pause(false); void this.audio.unlock(); this.lock(); }
@@ -115,7 +115,7 @@ export class Game {
   private say(line: string, pri = 1) { if (!line || !(line in LINES)) return; if (pri < 2 && (this.speaking || this.queue.length)) return; this.queue.push({ line, pri }); void this.pump(); }
   private async speak(line: string) { const l = LINES[line]; if (!l) return; await this.audio.say(line, (s) => this.ui.subtitle(l, s)); }
   private async pump() { if (this.speaking) return; this.speaking = true; const token = this.token; while (this.queue.length && token === this.token) { await this.speak(this.queue.shift()!.line); this.quiet = 0; await new Promise((r) => setTimeout(r, 350)); } this.speaking = false; if (this.queue.length) void this.pump(); }
-  private idle = 0; private settle = 0;
+  private lost = false; private idle = 0; private settle = 0;
   private direct(dt: number, ev: SimEvent[]) {
     const w = this.world!, id = w.def.id; this.quiet += dt; this.stuckT += dt; this.idle += dt; if (this.keys.size || this.driver || this.look[0] || this.look[1]) this.idle = 0;
     for (const e of ev) {
@@ -125,7 +125,7 @@ export class Game {
       else if (e.t === 'topple') this.say(pick('topple'));
       else if (e.t === 'riftPass' && e.who === 'player') { if (!this.riftsSeen && w.def.index === 1) { this.riftsSeen = true; this.say('rift_first', 2); } if (e.speed > 17 && this.quiet > 12 && w.time - this.flingT > 60) { this.flingT = w.time; this.say(pick('fling')); } }
       else if (e.t === 'gravity') { if (e.by === 'field') { if (this.quiet > 15 && w.time - this.plumbT > 60) { this.plumbT = w.time; this.say(pick('plumb')); } } else if (w.def.theme.act === 4 && this.quiet > 15 && w.time - this.gravT > 45) { this.gravT = w.time; this.say(pick('gravity')); } }
-      else if (e.t === 'dissolve' && this.quiet > 15 && Math.random() < 0.5) this.say(pick('cube_lost'));
+      else if (e.t === 'dissolve') { const own = `${id}_lost`; if (own in LINES && !this.lost) this.say(own, 2); else if (this.quiet > 15 && Math.random() < 0.5) this.say(pick('cube_lost')); this.lost = true; }
       else if (e.t === 'signal' && e.on && ['button', 'receiver', 'pedestal', 'latch', 'door'].includes(e.type)) this.stuckT = Math.min(this.stuckT, 20);
     }
     if (this.stuckT > 100 && this.quiet > 30 && this.stuckN < 2) { this.stuckN++; this.stuckT = 0; this.say(`${id}_stuck${this.stuckN}`); }

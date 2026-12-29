@@ -70,6 +70,7 @@ const def: LevelDef = {
       { type: 'pad', id: 'pdUp', pos: [15, 4, 26], dir: '+y', target: [14.5, 18, 13.5], apex: 3 },
       { type: 'hazard', id: 'acid', box: { min: [31, 2, 17], max: [56, 5, 29] }, kind: 'acid' },
       { type: 'exit', id: 'exit', pos: [26, 15, 27.4], dir: '-z', when: 'pw' },
+      { type: 'trigger', id: 'say_sink', when: 'b1', say: 'l02_sink' }, { type: 'trigger', id: 'say_back', when: 'say_sink & !b1', say: 'l02_back' },
       { type: 'trigger', id: 'say_flight', box: { min: [13, 18, 20], max: [22, 30, 29] }, say: 'l02_mid' },
       { type: 'trigger', id: 'say_past', box: { min: [32, 6, 17], max: [54, 28, 29] }, say: 'l02_mid2' },
       { type: 'sign', id: 'num', pos: [24, 10.6, 23], dir: '-x', icon: 'number', size: 5 },

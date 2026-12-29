@@ -24,6 +24,8 @@ export const LINES: Record<string, ScriptLine> = {
   l01_intro: plumb('Good morning. I am PLUMB. I keep Down where it belongs. You may rely on it.', 'Good morning. I am Plumb. I keep Down where it belongs. You may rely on it.'),
   l01_mid: plumb('The cube went in here and came out over there. The distance in between has been excused.'),
   l01_mid2: plumb('Eleven years without a visitor. I kept the lights on. One likes to be found tidy.'),
+  /** the first cube lost to the acid */
+  l01_lost: plumb('It went further than you wanted. It was only following the numbers.'),
   l01_stuck1: plumb('Bright surfaces accept a rift. Dark ones decline. Neither is being rude.'),
   l01_stuck2: plumb('Three balconies, three heights. The Institute never built a staircase without a reason.'),
   l01_outro: plumb('Correct. You fell in one direction and landed in another, and the floor remained the floor. Everyone did their job.'),
@@ -31,6 +33,9 @@ export const LINES: Record<string, ScriptLine> = {
   l02_intro: plumb('This room concerns falling. Falling is Down with enthusiasm. I am broadly in favour.'),
   l02_mid: plumb('The rift keeps your speed and changes your direction. I have complained to the rift.'),
   l02_mid2: plumb('Technically, you fell sideways. I have recorded the fall. The sideways is a clerical error.'),
+  /** the slab sinks, and comes back */
+  l02_sink: plumb('You have removed the barrier. It was not consulted.'),
+  l02_back: plumb('Ah. You would like it back.'),
   l02_stuck1: plumb('You are getting there splendidly. It is the stopping that needs work.'),
   l02_stuck2: plumb('That barrier was in your way earlier. I wonder whether you miss it.'),
   l02_outro: plumb('You landed within a degree of the mark. Half a degree would be perfect, but you looked so pleased.'),
@@ -82,6 +87,8 @@ export const LINES: Record<string, ScriptLine> = {
   l08_intro: plumb('This clock drops a cube to tell the time. The time is always one second. It is very accurate.'),
   l08_mid: plumb('Dr. Adair left me one instruction. Hold this for a moment. So I am holding it.', 'Doctor Adair left me one instruction. Hold this, for a moment. So, I am holding it.'),
   l08_mid2: plumb('You have stopped a fall halfway. It is still a fall. It is only waiting. I know the feeling.'),
+  /** the weight lands on its plate */
+  l08_land: plumb('There. It has arrived. It was never late.'),
   l08_stuck1: plumb('Everything in here happens in the right order. It is merely over too soon.'),
   l08_stuck2: plumb('A moment can last a great deal longer than anybody intended. I speak from experience.'),
   l08_outro: plumb('That was the longest second I have ever measured. Apart from one.'),
@@ -145,6 +152,8 @@ export const LINES: Record<string, ScriptLine> = {
   l14_intro: plumb('This room is called Let Go. I did not name it. I would have named it something else.'),
   l14_mid: plumb('That cube believes that Down is over there. I have tried reasoning with it. It is a cube.'),
   l14_mid2: plumb('Eleven years I have held on, and a box manages without me. I am not upset. I am level.'),
+  /** a cube is taken off the plate on the ceiling */
+  l14_lift: plumb('Ah. It was holding that.'),
   l14_stuck1: plumb('There is no rule that says you must go everywhere the cube goes.'),
   l14_stuck2: plumb('A button does not care which way is up. It only wants to be leaned on. I sympathise.'),
   l14_outro: plumb('Everything in there fell in a different direction, and nothing broke. I should like to sit with that.'),
@@ -159,6 +168,8 @@ export const LINES: Record<string, ScriptLine> = {
   l16_intro: plumb('I have always called this a corridor. Kindly do not tell me what you are about to call it.'),
   l16_mid: plumb('You are falling through the same room again. Do say when you have finished with it.'),
   l16_mid2: plumb('Some nights I slip, by a thousandth of a degree. Nobody has ever noticed. I noticed.'),
+  /** first fall into the chasm */
+  l16_pit: plumb('That is the bottom. There is a pad. I had it installed for exactly this embarrassment.'),
   l16_stuck1: plumb('You keep falling a little short. The building is longer than you are using.'),
   l16_stuck2: plumb('Nobody says that you must stop falling before you decide where to go.'),
   l16_outro: plumb('My curtain turned you, and you used it to land. We did that one together. I shall not mention it again.'),
