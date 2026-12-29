@@ -128,7 +128,8 @@ export interface LightDef {
 /** what the world, the tool and the picture are made of. See docs/LOOKS.md */
 export type Look = 'bureau' | 'tidal' | 'ink' | 'meridian';
 /** what the windows of the station (look `meridian`) look out on */
-export type Outside = 'earth' | 'moon' | 'ring' | 'saturn' | 'dyson' | 'nebula' | 'aurora' | 'galaxy' | 'hole';
+export type Outside = 'earth' | 'moon' | 'comet' | 'ring' | 'saturn' | 'shipyard' | 'nebula' | 'pulsar' | 'dyson' | 'aurora' | 'ice' | 'belt' | 'protostar' | 'storm'
+  | 'galaxy' | 'binary' | 'remnant' | 'collision' | 'wheel' | 'edge' | 'hole';
 
 export interface ThemeDef {
   act: 1 | 2 | 3 | 4;

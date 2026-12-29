@@ -6,10 +6,10 @@ export type Style = 'station' | 'acts';
 
 /** what hangs outside the windows of each chamber */
 export const OUTSIDE: Record<string, Outside> = {
-  l01: 'earth', l02: 'earth', l03: 'moon', l04: 'ring',
-  l05: 'saturn', l06: 'saturn', l07: 'nebula', l08: 'dyson', l19: 'dyson',
-  l09: 'aurora', l10: 'aurora', l20: 'moon', l11: 'dyson', l12: 'ring',
-  l13: 'galaxy', l14: 'saturn', l15: 'nebula', l16: 'galaxy', l21: 'ring', l17: 'hole', l18: 'hole',
+  l01: 'earth', l02: 'moon', l03: 'comet', l04: 'ring',
+  l05: 'saturn', l06: 'shipyard', l07: 'nebula', l08: 'pulsar', l19: 'dyson',
+  l09: 'aurora', l10: 'ice', l20: 'belt', l11: 'protostar', l12: 'storm',
+  l13: 'galaxy', l14: 'binary', l15: 'remnant', l16: 'collision', l21: 'wheel', l17: 'edge', l18: 'hole',
 };
 /** light that falls in from outside: colour of the key light, of the ambient dome (top, bottom) and of the air */
 export const LIGHT: Record<Outside, Pick<ThemeDef, 'sun' | 'sky' | 'fog'>> = {
@@ -22,6 +22,18 @@ export const LIGHT: Record<Outside, Pick<ThemeDef, 'sun' | 'sky' | 'fog'>> = {
   aurora: { sun: { dir: [0.35, -0.85, -0.4], color: '#d5fff0', intensity: 20 }, sky: { top: '#0c2030', bottom: '#2f9c84', intensity: 0.4 }, fog: { color: '#0d1c20', density: 0.0024 } },
   galaxy: { sun: { dir: [0.35, -0.85, -0.4], color: '#dcd2ff', intensity: 14 }, sky: { top: '#140f30', bottom: '#6b4fb0', intensity: 0.4 }, fog: { color: '#120f20', density: 0.0018 } },
   hole: { sun: { dir: [0.35, -0.85, -0.4], color: '#ffd7a8', intensity: 14 }, sky: { top: '#0b0c16', bottom: '#8a6a48', intensity: 0.35 }, fog: { color: '#0d0c12', density: 0.0018 } },
+  comet: { sun: { dir: [-0.54, -0.75, 0.25], color: '#e4f2ff', intensity: 22 }, sky: { top: '#101a30', bottom: '#7fb0d0', intensity: 0.35 }, fog: { color: '#10161f', density: 0.0016 } },
+  shipyard: { sun: { dir: [-0.56, -0.75, -0.21], color: '#ffe2bd', intensity: 24 }, sky: { top: '#141a26', bottom: '#a88a62', intensity: 0.35 }, fog: { color: '#15161a', density: 0.0016 } },
+  pulsar: { sun: { dir: [-0.56, -0.75, -0.21], color: '#cfe0ff', intensity: 20 }, sky: { top: '#0f1430', bottom: '#6d86d8', intensity: 0.4 }, fog: { color: '#0f1220', density: 0.0018 } },
+  ice: { sun: { dir: [0.35, -0.85, -0.4], color: '#e2f6ff', intensity: 26 }, sky: { top: '#10222e', bottom: '#9cc8d8', intensity: 0.4 }, fog: { color: '#101a20', density: 0.002 } },
+  belt: { sun: { dir: [0.35, -0.85, -0.4], color: '#ffe6c4', intensity: 22 }, sky: { top: '#151418', bottom: '#8f7a62', intensity: 0.35 }, fog: { color: '#141315', density: 0.0018 } },
+  protostar: { sun: { dir: [0.35, -0.85, -0.4], color: '#ffb37a', intensity: 28 }, sky: { top: '#260f10', bottom: '#c0562c', intensity: 0.4 }, fog: { color: '#1d1010', density: 0.0022 } },
+  storm: { sun: { dir: [0.35, -0.85, -0.4], color: '#ffdcb4', intensity: 24 }, sky: { top: '#1c1418', bottom: '#c08a62', intensity: 0.4 }, fog: { color: '#191314', density: 0.0022 } },
+  binary: { sun: { dir: [0.35, -0.85, -0.4], color: '#cfe2ff', intensity: 22 }, sky: { top: '#141430', bottom: '#c07a4a', intensity: 0.4 }, fog: { color: '#12121c', density: 0.0018 } },
+  remnant: { sun: { dir: [0.35, -0.85, -0.4], color: '#ffd0c8', intensity: 18 }, sky: { top: '#141034', bottom: '#3f9c9c', intensity: 0.4 }, fog: { color: '#12101c', density: 0.0018 } },
+  collision: { sun: { dir: [0.35, -0.85, -0.4], color: '#e4dcff', intensity: 16 }, sky: { top: '#120f2c', bottom: '#8a6ab0', intensity: 0.4 }, fog: { color: '#110f1c', density: 0.0018 } },
+  wheel: { sun: { dir: [0.35, -0.85, -0.4], color: '#fff0d8', intensity: 24 }, sky: { top: '#10141f', bottom: '#6f7f98', intensity: 0.35 }, fog: { color: '#10131a', density: 0.0016 } },
+  edge: { sun: { dir: [0.35, -0.85, -0.4], color: '#ffe8d0', intensity: 16 }, sky: { top: '#100f1c', bottom: '#8f7a70', intensity: 0.35 }, fog: { color: '#100f16', density: 0.0018 } },
 };
 
 const cache = new Map<string, LevelDef>();
