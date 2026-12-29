@@ -1,0 +1,100 @@
+// SimEvent -> sound.
+import type { Vector3 } from 'three';
+import type { EntityType } from '../level/types';
+import type { SimEvent, WorldView } from '../sim/state';
+import { STEP_MATS } from './bank';
+import type { Core, PlayOpts } from './core';
+import { clamp, smooth } from './dsp';
+import type { Loops } from './loops';
+import type { Music } from './music';
+
+const STEP_ALIAS: Record<string, string> = { glass: 'glow', cube: 'graphite', mover: 'graphite', panel: 'ceramic', metal: 'graphite', light: 'bridge' };
+/** [on, off, volume]. Machines whose signal is only logic make no sound. */
+const SIGNAL: Partial<Record<EntityType, [string, string, number]>> = {
+  button: ['button.on', 'button.off', 0.62], pedestal: ['pedestal.on', 'pedestal.off', 0.55], receiver: ['receiver.on', 'receiver.off', 0.6], relay: ['relay.on', 'relay.off', 0.45],
+  door: ['door.open', 'door.close', 0.6], laser: ['power.on', 'power.off', 0.4], bridge: ['power.on', 'power.off', 0.42], funnel: ['power.on', 'power.off', 0.5],
+  field: ['power.on', 'power.off', 0.3], plumb: ['power.on', 'power.off', 0.3], pad: ['power.on', 'power.off', 0.3], exit: ['receiver.on', 'receiver.off', 0.55], mover: ['shuffle', 'shuffle', 0.4],
+};
+const TONAL = /^(button|pedestal|receiver|relay)/;
+/** each "down" has its own pitch: semitones for the bell chord, and the key Act IV moves to */
+const turnOf = (d: Vector3): [number, number] => (d.y < -0.5 ? [0, 0] : d.y > 0.5 ? [-5, 5] : d.x > 0.5 ? [4, 4] : d.x < -0.5 ? [-3, -3] : d.z > 0.5 ? [2, 2] : [-1, -5]);
+
+export class Sfx {
+  constructor(private c: Core, private music: Music, private loops: Loops) {}
+  private duckUntil = 0;
+  /** music level the big moments ask for, 1 = none */
+  duck(now: number) { return now < this.duckUntil ? 0.4 : 1; }
+  private tuned() { return 2 ** (this.music.key / 12); }
+
+  handle(ev: SimEvent[], w: WorldView) {
+    const c = this.c, early = w.time < 0.3, act = w.def.theme.act;
+    const at = (name: string, pos: Vector3, vol: number, o: PlayOpts = {}) => c.play(name, { pos, vol, gap: 0.03, ...o });
+    const wob = (x = 0.05) => 1 + (Math.random() * 2 - 1) * x;
+    for (const e of ev) switch (e.t) {
+      case 'shoot':
+        c.play(`shoot.${e.rift}`, { vol: 0.44, rate: wob(0.012), send: 0.4, prio: 3, pan: 0.12 });
+        if (!e.ok) at('fizzle', e.to, 0.55, { ref: 4, delay: Math.min(0.12, e.from.distanceTo(e.to) / 260), rate: wob() });
+        break;
+      case 'riftOpen': if (!early) at(`riftOpen.${e.rift}`, e.pos, 0.6, { ref: 5, max: 80, send: 0.6, prio: 2, delay: 0.02 }); break;
+      case 'riftClose': if (!early) at('riftClose', e.pos, 0.4, { ref: 3.5, gap: 0.08 }); break;
+      case 'riftPass': {
+        const f = clamp((e.speed - 4) / 22);
+        if (e.who === 'player') {
+          c.play('pass.soft', { vol: 0.42 * (1 - 0.7 * f), rate: 0.9 + 0.35 * f, send: 0.25, prio: 3, gap: 0.12 });
+          if (f > 0.08) c.play('pass.fast', { vol: 0.62 * Math.sqrt(f), rate: 0.85 + 0.45 * f, send: 0.3, prio: 3, gap: 0.12 });
+          this.music.pass();
+        } else at('pass.soft', e.pos, 0.25 + 0.4 * f, { rate: 1.25 + 0.3 * f, gap: 0.1 });
+        break;
+      }
+      case 'step': {
+        const m = STEP_MATS.includes(e.mat) ? e.mat : STEP_ALIAS[e.mat] ?? 'ceramic';
+        c.play(`step.${m}`, { vol: 0.15 * wob(0.2), rate: wob(0.05), send: act === 1 ? 0.35 : 0.5, prio: 0, pan: (this.foot = -this.foot) * 0.1 });
+        break;
+      }
+      case 'jump': c.play('jump', { vol: 0.2, rate: wob(), send: 0.2 }); break;
+      case 'land': {
+        const f = clamp((e.speed - 3) / 22); if (e.speed < 1.5) break;
+        c.play('land', { vol: 0.16 + 0.42 * f, rate: 1.12 - 0.22 * f + (wob() - 1), send: 0.3, gap: 0.08 });
+        if (f > 0.35) c.play('land.heavy', { vol: 0.66 * smooth((f - 0.25) / 0.75), rate: 1.08 - 0.2 * f, send: 0.5, prio: 2, gap: 0.12 });
+        break;
+      }
+      case 'gravity': this.turn(e.down, act); break;
+      case 'grab': c.play('grab', { vol: 0.34, rate: wob(0.02), send: 0.25 }); break;
+      case 'drop': c.play('drop', { vol: 0.32, rate: wob(0.02), send: 0.25 }); break;
+      case 'useFail': c.play('useFail', { vol: 0.24, send: 0.1, gap: 0.15 }); break;
+      case 'signal': {
+        const s = SIGNAL[e.type]; if (!s || early) break;
+        at(s[e.on ? 0 : 1], e.pos, s[2], { ref: 6, max: 95, send: 0.55, prio: 2, rate: TONAL.test(e.type) ? this.tuned() : e.type === 'bridge' ? 1.3 : e.type === 'laser' ? 1.12 : 1 });
+        if (e.type === 'exit') at(e.on ? 'door.open' : 'door.close', e.pos, 0.45, { ref: 5, max: 80, delay: 0.05 });
+        if (e.on && /button|receiver|relay|pedestal|exit/.test(e.type)) this.music.news();
+        break;
+      }
+      case 'impact': {
+        if (e.speed < 0.8) break;
+        const f = clamp((e.speed - 0.8) / 16);
+        at('impact', e.pos, 0.12 + 0.72 * Math.sqrt(f), { rate: (1.16 - 0.3 * f) * wob(0.03), gap: 0.05, ref: 3 + 3 * f }); break;
+      }
+      case 'dissolve': at('dissolve', e.pos, 0.55, { ref: 4 }); break;
+      case 'spawn': if (!early) at('dropper', e.pos, 0.55, { ref: 4 }); break;
+      case 'launch': e.who === 'player' ? c.play('launch', { vol: 0.58, prio: 2, send: 0.5 }) : at('launch', e.pos, 0.55, { ref: 4 }); break;
+      case 'bounce': { const f = clamp(e.speed / 20), o = { rate: 1.15 - 0.35 * f, gap: 0.08 }, v = 0.25 + 0.4 * f; e.who === 'player' ? c.play('bounce', { vol: v, send: 0.45, ...o }) : at('bounce', e.pos, v, o); break; }
+      case 'shot': at('shot', e.from, 0.42, { ref: 4, rate: wob(0.04), gap: 0.04 }); break;
+      case 'topple': at('topple', e.pos, 0.6, { ref: 4, prio: 2 }); break;
+      case 'hurt': c.play('hurt', { vol: 0.4, rate: wob(0.06), send: 0.15, gap: 0.22, prio: 2 }); if (w.entities.get(e.by)?.type === 'laser') c.play('fizzle', { vol: 0.3, rate: 0.8, gap: 0.2 }); break;
+      case 'death': c.play('death', { vol: 0.62, prio: 3, send: 0.2, gap: 0.5 }); this.duckUntil = c.now + 1.6; break;
+      case 'respawn': c.play('respawn', { vol: 0.42, prio: 3, send: 0.2, rate: this.tuned(), gap: 0.5 }); break;
+      case 'checkpoint': c.play('checkpoint', { vol: 0.3, prio: 2, send: 0.3, rate: this.tuned(), gap: 1 }); break;
+      case 'complete': c.play('complete', { vol: 0.52, prio: 3, send: 0.2, rate: this.tuned(), gap: 3 }); this.duckUntil = c.now + 1.2; this.music.finish(); break;
+      case 'say': case 'toast': break; // spoken lines come in through AudioApi.say
+    }
+  }
+  private foot = 1;
+  private lastTurn = -9;
+  private turn(down: Vector3, act: number) {
+    const c = this.c, now = c.now, [bell, key] = turnOf(down), quick = now - this.lastTurn < 1.4; this.lastTurn = now;
+    const v = quick ? 0.6 : 1; // spinning through several turns must not pile up
+    c.play('gravity.body', { vol: 0.8 * v, prio: 3, send: 0.25, gap: 0.25, rate: 1 + (bell > 0 ? 0.05 : bell < 0 ? -0.05 : 0) });
+    c.play('gravity.tone', { vol: 0.75 * v, prio: 3, send: 0.3, gap: 0.25, rate: 2 ** ((bell + (act === 4 ? 0 : this.music.key)) / 12) });
+    this.duckUntil = now + 0.9; if (act === 4) this.music.turn(key);
+  }
+}
