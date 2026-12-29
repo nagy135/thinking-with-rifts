@@ -39,6 +39,8 @@ const Y = new Vector3(0, 1, 0), X = new Vector3(1, 0, 0);
 
 let ready: Promise<void> | null = null;
 
+/** a wall rift that ends up less than this above a floor slides down to it: a rift you can look through but not step into teaches nobody anything */
+const DROP = 1.3;
 export class World implements WorldView {
   static init(): Promise<void> { return ready ??= RAPIER.init(); }
 
@@ -394,7 +396,7 @@ export class World implements WorldView {
         if (s.kind !== 'panel') { a = snapE(a, hu, (x) => valid(x, b, hu, hv) && clearFront(x, b, hu, hv)); b = snapE(b, hv, (x) => valid(a, x, hu, hv) && clearFront(a, x, hu, hv)); }
         if (!flat && Math.abs(n.dot(pd)) < 0.3) {
           const sg = -(av ? Math.sign(wv) : Math.sign(wu)); const at = (k: number) => av ? valid(a, b + sg * k, hu, hv) && clearFront(a, b + sg * k, hu, hv) : valid(a + sg * k, b, hu, hv) && clearFront(a + sg * k, b, hu, hv);
-          if (!at(0.85)) { let k = 0; while (k < 0.85 && at(k + 0.025)) k += 0.025; 
+          if (!at(DROP)) { let k = 0; while (k < DROP && at(k + 0.025)) k += 0.025; 
             // only a real floor below counts, not the edge of a painted patch
             const hh = RIFT_H / 2, foot = C.copy(org).addScaledVector(u, av ? a : a + sg * k).addScaledVector(v, av ? b + sg * k : b).addScaledVector(n, 0.25).clone(), dn = (av ? v : u).clone().multiplyScalar(sg);
             if (this.solids.ray(foot, dn, hh + 0.12, (q) => q.kind === 'cube' || q.kind === 'grate' || q.kind === 'field' || q.kind === 'bridge', true, { t: 0, solid: null, n: new Vector3() }).solid) {
@@ -649,9 +651,10 @@ export class World implements WorldView {
   private pads() {
     const p = this.player;
     for (const e of this.ents) {
-      if (e.def.type !== 'pad' || !e.on) continue; const d = e.def, n = dirVec(d.dir);
+      if (e.def.type !== 'pad') continue; const d = e.def, n = dirVec(d.dir);
       const inPad = (c: Vector3, ext: number) => { A.copy(c).sub(e.pos); const h = A.dot(n); A.addScaledVector(n, -h); return h < ext + 0.12 && h > -0.2 && Math.max(Math.abs(A.x), Math.abs(A.y), Math.abs(A.z)) < 0.9; };
       const ex = Math.abs(n.x) * this.half.x + Math.abs(n.y) * this.half.y + Math.abs(n.z) * this.half.z;
+      if (!e.on) { if (p.onGround && inPad(p.pos, ex)) { if (e.lastImpact < 0 || this.time - e.lastImpact > 8) this.emit({ t: 'toast', text: 'No power yet.' }); e.lastImpact = this.time; } continue; }
       if (!p.dead && !this.launched && inPad(p.pos, ex)) { const tgt = v3(d.target).addScaledVector(p.down, -this.h / 2); p.vel.copy(this.ballistic(p.pos, tgt, p.down, d.apex)); p.onGround = false; this.ground = null; this.launched = true; this.coyote = 0; e.lastImpact = this.time; this.emit({ t: 'launch', pad: e.id, who: 'player', pos: e.pos.clone() }); }
       for (const c of this.ents) if (c.type === 'cube' && c.alive && !c.held && this.time - c.lastImpact > 0.25 && inPad(c.pos, HC)) {
         const v = this.ballistic(c.pos, v3(d.target).addScaledVector(c.down, -HC), c.down, d.apex); c.body!.setLinvel(v, true); c.body!.setAngvel({ x: 0, y: 0, z: 0 }, true); c.vel.copy(v); c.lastImpact = this.time; e.lastImpact = this.time; this.emit({ t: 'launch', pad: e.id, who: c.id, pos: e.pos.clone() });

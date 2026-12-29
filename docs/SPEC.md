@@ -39,7 +39,7 @@ The setting *Architecture* swaps this for the four older looks, one per act. `sr
 - `spring` surfaces reflect the full normal speed of players and cubes that hit faster than 3 m/s (bounce back to the same height); tangential speed is kept.
 - When a rift turns your down, you leave the exit at ≥5 m/s so you clear the rim.
 - Rifts on floors/ceilings snap their long axis to the nearest grid axis (in normal levels they fall back to the other axis if only that fits; in `riftGravity` levels they fizzle instead, because the roll decides your next down).
-  If a wall rift lands with its lower edge within 0.85 m of the floor it snaps down to it, so you can walk in. Shots do not travel through rifts.
+  If a wall rift lands with its lower edge within 1.3 m of the floor it snaps down to it, so you can walk in. Shots do not travel through rifts.
 - Cubes that are destroyed or lost come back at their dropper or start position. A cube adopts the holder's down. Droppers replace the old cube when triggered again.
 - Laser touching the player pushes nothing but kills after ~0.7 s. Sentry kills after ~1.1 s in sight. Health regenerates.
 
