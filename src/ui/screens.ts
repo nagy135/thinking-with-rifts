@@ -53,7 +53,7 @@ const PLATES: Record<number, string> = {
   4: '<path d="M8 32H62M62 24H76L92 32L76 40H62ZM8 12V52M8 16L2 20M8 26L2 30M8 36L2 40M8 46L2 50"/><path d="M62 10A34 34 0 0 1 62 54" stroke-dasharray="2 4"/>',
 };
 
-export function chambers(levels: LevelDef[], p: Progress, play: (i: number) => void, back: () => void): Screen {
+export function chambers(levels: LevelDef[], p: Progress, play: (i: number) => void, back: () => void, arrival?: () => void): Screen {
   let focus: HTMLElement | null = null;
   const acts = [...new Set(levels.map(l => l.theme.act))].sort();
   const rows = acts.map(a => h('section', { class: 'act', 'aria-label': ACTS[a].name },
@@ -71,8 +71,9 @@ export function chambers(levels: LevelDef[], p: Progress, play: (i: number) => v
       return b;
     }))));
   const done = levels.filter(l => p.best[l.id]).length;
+  const again = arrival && h('button', { type: 'button', class: 'plain' }, 'Arrival'); again?.addEventListener('click', () => { sound('click'); arrival!(); });
   const el = sheet('s-wide s-chambers', 'Chambers', 'Chambers', 'C/2', 'Arrows to choose, Enter to go in, Esc to go back',
-    h('p', { class: 'lead' }, done ? `${done} of ${levels.length} signed off.` : `${levels.length} on file. None signed off yet.`), ...rows);
+    h('div', { class: 'lead lead-row' }, done ? `${done} of ${levels.length} signed off.` : `${levels.length} on file. None signed off yet.`, again), ...rows);
   return { el: withBack(el, back), back, focus };
 }
 

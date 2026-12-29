@@ -1,4 +1,4 @@
-// Pictures of rifts from fixed places in the running game: npx tsx src/render/view/dev/look.ts <level> out=<dir> [size=1280x720] [bench] [ab] '<json [[name, {a?, b?, eye, at, wait?, shoot?, scale?}], ...]>'
+// Pictures of rifts from fixed places in the running game: npx tsx src/render/view/dev/look.ts <level> out=<dir> [size=1280x720] [bench] [ab] '<json [[name, {a?, b?, eye, at, wait?, shoot?, scale?, noshafts?}], ...]>'
 //   a, b = [x, y, z, normal, up] with axes written "+x"; missing = closed. eye, at = points. wait = seconds after placing the rifts; shoot = point to fire a tracer at; scale = render scale (default 1). STYLE=acts shows the looks of the acts
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright';
@@ -17,7 +17,7 @@ try {
     await page.evaluate((o) => {
       const g = (window as any).__twr, w = g.world;
       w.closeRifts(); for (const id of ['a', 'b']) if (o[id]) { const [x, y, z, n, u] = o[id], r = w.rifts[id]; r.open = true; r.pos.set(x, y, z); for (const [v, s] of [[r.normal, n], [r.up, u]]) v.set(0, 0, 0).setComponent('xyz'.indexOf(s[1]), s[0] === '-' ? -1 : 1); r.right.crossVectors(r.up, r.normal); r.bornAt = w.time; }
-      g.view.fadeIn = 0; g.view.scaler.enabled = false; g.view.scaler.scale = o.scale ?? 1; if (o.eye) w.camera = (p: any, q: any) => { p.set(...o.eye); const dx = o.at[0] - o.eye[0], dy = o.at[1] - o.eye[1], dz = o.at[2] - o.eye[2], L = Math.hypot(dx, dy, dz), yaw = Math.atan2(-dx, -dz), pit = Math.asin(dy / L), cy = Math.cos(yaw / 2), sy = Math.sin(yaw / 2), cp = Math.cos(pit / 2), sp = Math.sin(pit / 2); q.set(cy * sp, sy * cp, -sy * sp, cy * cp); };
+      g.view.fadeIn = 0; g.view.stage.scene.traverse((m: any) => { if (m.name === 'static-shafts') m.visible = !o.noshafts; }); g.view.scaler.enabled = false; g.view.scaler.scale = o.scale ?? 1; if (o.eye) w.camera = (p: any, q: any) => { p.set(...o.eye); const dx = o.at[0] - o.eye[0], dy = o.at[1] - o.eye[1], dz = o.at[2] - o.eye[2], L = Math.hypot(dx, dy, dz), yaw = Math.atan2(-dx, -dz), pit = Math.asin(dy / L), cy = Math.cos(yaw / 2), sy = Math.sin(yaw / 2), cp = Math.cos(pit / 2), sp = Math.sin(pit / 2); q.set(cy * sp, sy * cp, -sy * sp, cy * cp); };
     }, o);
     await page.waitForTimeout((o.wait ?? 1.2) * 1000);
     if (o.shoot) { await page.evaluate((to) => { const g = (window as any).__twr, w = g.world, V = w.player.eye.constructor, from = g.view.camera.position.clone(); (window as any).firing = setInterval(() => g.view.onEvents([{ t: 'shoot', rift: 'a', from, to: new V(...to), ok: true }]), 60); }, o.shoot); await page.waitForTimeout(400); } await page.screenshot({ path: `${out}/${name}.png` }); if (o.shoot) await page.evaluate(() => clearInterval((window as any).firing));

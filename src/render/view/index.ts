@@ -7,13 +7,14 @@ import type { CreateStatic, PropsWorld, Quality, StaticWorld, View } from '../co
 import { playEvents } from './effects';
 import { captureEnvironment, openSpot } from './env';
 import { shared } from './glsl';
-import { codeGate, installEdgeCode, writeCode } from './ink';
+import { codeGate, dropEdgeCode, installEdgeCode, writeCode } from './ink';
 import { Particles, sheetSpots } from './particles';
 import { Post } from './post';
 import { FAR, NEAR, RiftRecursion } from './recursion';
 import { RiftVisuals } from './rifts';
 import { ResolutionScaler } from './scaler';
 import { Sky } from './sky';
+import { paintSpace } from './space';
 
 installEdgeCode();
 
@@ -65,7 +66,7 @@ export class GameView implements View {
     const token = this.token, stale = () => token !== this.token, say = (f: number, w: string) => onProgress?.(f, w);
     say(0.02, 'waking the lamps');
     const deps = this.deps ??= await realDeps(); if (stale()) return;
-    const [stat] = await Promise.all([deps.createStatic(world.level, world.def, this.quality), deps.preloadProps()]);
+    const [stat] = await Promise.all([deps.createStatic(world.level, world.def, this.quality), deps.preloadProps(), paintSpace(this.renderer, world.def, stale)]);
     if (stale()) { stat.dispose(); return; }
     say(0.7, 'setting the pieces');
     const { def, level } = world, scene = new Scene(), vmScene = new Scene(), t = def.theme;
@@ -79,6 +80,7 @@ export class GameView implements View {
       rifts: new RiftVisuals(this.renderer, scene, t.look, level), rec: new RiftRecursion(this.renderer, scene), env: null,
     };
     s.rec.setWorld(world.rifts, level); s.rec.drawLimit = s.rifts.drawLimit; s.rec.prime(s.rifts.limitObj);
+    if (t.look === 'meridian') { dropEdgeCode(scene); dropEdgeCode(vmScene); }
     if (t.look === 'ink') s.parts.addSheets(sheetSpots(level, 60));
     this.post.setLook(t.look); this.post.exposure = t.exposure ?? 1;
     this.stage = s; this.applyQuality(); this.resize();

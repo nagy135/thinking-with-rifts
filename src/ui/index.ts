@@ -3,6 +3,7 @@ import './styles.css';
 import type { CreateUi, LevelBest, Progress, StoryLine, UiApi, UiCallbacks } from '../render/contracts';
 import type { LevelDef } from '../level/types';
 import type { SimEvent, WorldView } from '../sim/state';
+import { caption, dark, light } from './arrival';
 import { backdrop } from './backdrop';
 import { h, sound } from './dom';
 import { Hints } from './hints';
@@ -22,6 +23,8 @@ export interface UiExtras {
   /** Pointer lock is watched through document.pointerLockElement. Pass a boolean to override, null to watch again */
   setLocked(locked: boolean | null): void;
   clearSubtitle(): void;
+  /** the opening flight: close over the menu, then caption and note over the picture, then the light it ends in fades away */
+  arrival(phase: 'dark' | 'fly' | 'land'): void;
   /** banner while the game plays the solution itself. May be set before or after startLevel; the menu, results and ending clear it */
   demo(on: boolean): void;
 }
@@ -70,7 +73,7 @@ export const createUi = ((root: HTMLElement, cb: UiCallbacks): UiApi & UiExtras 
   const changed = () => { save(conf); if (!world) menuLook(); hud.paintSub(); cb.onSettings(conf); };
 
   const sub = (what: Sub, home: () => void) => show(
-    what === 'chambers' ? S.chambers(levels, progress, i => cb.onPlay(i), home)
+    what === 'chambers' ? S.chambers(levels, progress, i => cb.onPlay(i), home, visible === 'menu' && conf.style === 'station' ? cb.onArrival : undefined)
       : what === 'settings' ? S.settings(conf, changed, nav, home)
         : what === 'controls' ? S.controls(conf, home) : S.credits(home));
   const focusItem = (label: string) => [...stage.querySelectorAll<HTMLElement>('.item')].find(b => b.textContent?.startsWith(label))?.focus();
@@ -119,6 +122,10 @@ export const createUi = ((root: HTMLElement, cb: UiCallbacks): UiApi & UiExtras 
       world = w; hud.stop(); hints.close(true); go('results'); sound('results');
       const next = levels.find(l => l.index === w.def.index + 1) ?? null;
       show(S.results(w, hints.used, hints.demo, best, next, hasNext, { next: () => cb.onNext(), again: () => cb.onRestart(), quit: () => cb.onQuitToMenu() }), true);
+    },
+    arrival(phase) {
+      if (phase === 'land') { stage.replaceChildren(); light(root); return; }
+      hud.stop(); hints.close(true); go('ending'); show(null); root.dataset.screen = 'arrival'; stage.replaceChildren(...(phase === 'dark' ? dark() : caption()));
     },
     finale(prompt) {
       hud.stop(); hints.close(true); go('ending'); show(null); root.dataset.screen = 'finale';

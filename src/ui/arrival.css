@@ -1,0 +1,17 @@
+/* the opening flight: a caption on the sky and, after a moment, how to leave */
+.arr { position: absolute; left: 41%; bottom: 11vh; color: var(--cream, #f3e6cf); pointer-events: none; text-shadow: 0 0 1.2rem rgba(5, 7, 12, .9), 0 0 .3rem rgba(5, 7, 12, .7); }
+.arr::before { content: ''; position: absolute; left: -1.3rem; top: .2rem; bottom: .2rem; width: 1px; background: linear-gradient(180deg, #ffcf87, rgba(224, 162, 74, .35)); transform-origin: 50% 0; animation: arrline 7.4s cubic-bezier(.3, .7, .2, 1) .9s both; }
+.arr h1 { margin: 0; animation: arrtext 7.4s linear 1.2s both; }
+.arr h1 { font: 400 1.5rem/1.2 var(--wide); letter-spacing: .06em; }
+.arr-skip { position: absolute; right: 2.2rem; bottom: 1.8rem; margin: 0; font: .95rem/1.2 var(--letter); color: var(--cream, #f3e6cf); opacity: 0; text-shadow: 0 0 .5rem rgba(5, 7, 12, .95); animation: arrskip 1s linear 1.5s forwards; }
+/* the light of the window, which the next picture comes out of */
+.arr-light { position: absolute; inset: 0; background: rgb(255 237 209); pointer-events: none; animation: arrout 1.1s cubic-bezier(.3, 0, .5, 1) both; }
+@keyframes arrline { 0% { transform: scaleY(0); opacity: 1; } 12% { transform: none; } 90% { opacity: 1; transform: none; } 100% { opacity: 0; transform: none; } }
+@keyframes arrtext { 0% { opacity: 0; } 14% { opacity: 1; } 88% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes arrskip { to { opacity: .62; } }
+@keyframes arrout { from { opacity: 1; } to { opacity: 0; } }
+.lead-row { display: flex; align-items: baseline; justify-content: space-between; gap: 2rem; padding-right: 3.4rem !important; } .lead-row .plain { font: 1rem/1.4 var(--letter); flex: none; }
+.arr-dark { position: absolute; inset: 0; background: #000; animation: arrin .3s linear both; } @keyframes arrin { from { opacity: 0; } }
+:root:has(.twr[data-screen=arrival]) { cursor: none; }
+/* without movement the caption simply stands there, as long as the picture does */
+@media (prefers-reduced-motion: reduce) { .arr::before, .arr h1 { animation: none !important; } .arr-skip { animation: none !important; opacity: .62; } .twr .arr-light { animation-duration: 1.1s !important; } }

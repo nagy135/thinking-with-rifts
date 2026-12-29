@@ -144,7 +144,7 @@ const FINAL = /* glsl */`
 interface Grade { shade: [number, number, number]; light: [number, number, number]; sat: number; /** extra saturation of warm colours; below zero: gold lamps leave marble cream instead of yellow */ warm: number; contrast: number; bloom: number; knee: number; vignette: number; /** tint of the glow round warm lamps */ halo?: [number, number, number]; /** what black becomes */ lift?: [number, number, number]; /** beams from a sun in the picture */ rays?: number }
 const GRADES: Record<Look, Grade> = {
   bureau: { shade: [0.98, 0.985, 1.02], light: [1.015, 1.0, 0.98], sat: 1.0, warm: 0, contrast: 0.36, bloom: 0.17, knee: 1.35, vignette: 0.30 },
-  meridian: { shade: [0.70, 0.93, 1.26], light: [1.02, 1.0, 1.0], sat: 1.02, warm: -0.20, contrast: 0.40, bloom: 0.25, knee: 1.0, vignette: 0.28, halo: [1.12, 0.92, 0.66], lift: [0.008, 0.012, 0.022], rays: 1.0 },
+  meridian: { shade: [1.0, 1.0, 1.0], light: [0.99, 1.0, 1.015], sat: 1.02, warm: -0.10, contrast: 0.42, bloom: 0.25, knee: 1.0, vignette: 0.28, halo: [1.12, 0.92, 0.66], lift: [0.002, 0.002, 0.0025], rays: 1.0 },
   tidal: { shade: [0.82, 1.01, 1.07], light: [1.0, 1.005, 0.975], sat: 0.98, warm: 0.32, contrast: 0.30, bloom: 0.23, knee: 1.05, vignette: 0.40 },
   ink: { shade: [1, 1, 1], light: [1, 1, 1], sat: 1, warm: 0, contrast: 0, bloom: 0.42, knee: 0.35, vignette: 0.0 },
 };

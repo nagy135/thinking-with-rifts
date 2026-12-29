@@ -75,6 +75,8 @@ export interface StoryLine { text: string; speaker: 'PLUMB' | 'SYSTEM' }
 export interface UiCallbacks {
   onPlay(levelIndex: number): void; onResume(): void; onRestart(): void; onQuitToMenu(): void; onNext(): void;
   onSettings(s: Settings): void;
+  /** shows the opening flight again */
+  onArrival?(): void;
   /** plays the ghost demonstration of the solution inside the level */
   onDemo(): void;
 }

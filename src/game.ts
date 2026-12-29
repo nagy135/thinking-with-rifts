@@ -6,14 +6,16 @@ import { styled, type Style } from './level/style';
 import type { LevelDef } from './level/types';
 import type { LevelBest, Progress, Settings } from './render/contracts';
 import { GameView } from './render/view';
+import type { Arrival } from './render/view/arrival';
 import { ENDING, LINES, pick } from './story';
 import { fogUniforms } from './render/static/probe';
 import { TICK, type PlayerInput, type SimEvent } from './sim/state';
 import { Bot } from './sim/bot';
 import { noInput, World } from './sim/world';
 import { createUi } from './ui';
+import { reduced } from './ui/dom';
 
-const SAVE = 'twr.progress', params = new URLSearchParams(location.search);
+const SAVE = 'twr.progress', FLOWN = 'twr.arrival', params = new URLSearchParams(location.search);
 const loadProgress = (): Progress => { try { const p = JSON.parse(localStorage.getItem(SAVE) ?? ''); if (p && typeof p.unlocked === 'number') return { unlocked: p.unlocked, best: p.best ?? {}, done: !!p.done }; } catch { /* first run */ } return { unlocked: 1, best: {} }; };
 
 /** where the title screen of the station looks from; the menu covers the left half of the picture */
@@ -21,7 +23,7 @@ const VISTA = { level: 'l15', eye: [14, 14.5, 32] as [number, number, number], y
 export class Game {
   readonly view: GameView; readonly audio = createAudio(); readonly ui: ReturnType<typeof createUi>;
   world: World | null = null; private progress = loadProgress(); private index = 0;
-  private mode: 'menu' | 'loading' | 'play' | 'pause' | 'results' | 'finale' | 'ending' = 'menu';
+  private mode: 'menu' | 'loading' | 'play' | 'pause' | 'results' | 'finale' | 'ending' | 'arrival' = 'menu';
   private keys = new Set<string>(); private mouse = [false, false, false]; private look = [0, 0]; private pulse = { a: false, b: false, use: false, clear: false, jump: false };
   private acc = 0; private last = 0; private token = 0;
   // voice director
@@ -34,7 +36,7 @@ export class Game {
   constructor(readonly canvas: HTMLCanvasElement, uiRoot: HTMLElement) {
     this.view = new GameView(canvas);
     this.ui = createUi(uiRoot, {
-      onPlay: (i) => void this.play(i), onResume: () => this.resume(), onRestart: () => void this.play(this.index), onQuitToMenu: () => this.menu(),
+      onPlay: (i) => void (this.newcomer(i) ? this.arrive(i) : this.play(i)), onArrival: () => void this.arrive(), onResume: () => this.resume(), onRestart: () => void this.play(this.index), onQuitToMenu: () => this.menu(),
       onNext: () => { if (this.index < LEVELS.length) void this.play(this.index + 1); else void this.ending(); }, onSettings: (s) => this.settings(s), onDemo: () => void this.demo(),
     });
     uiRoot.addEventListener('twr:sound', (e) => { const n = (e as CustomEvent).detail; if (n !== 'results') { void this.audio.unlock(); this.audio.ui(n); } });
@@ -59,7 +61,7 @@ export class Game {
     if (this.greeted++) this.greet();
   }
   /** one line on the title screen; at first launch it waits for the click that lets the browser play sound */
-  private greet() { const token = this.token, first = !this.progress.done && !Object.keys(this.progress.best).length && this.greeted === 1; setTimeout(() => { if (token === this.token && this.mode === 'menu') this.say(first ? 'menu_first' : pick(this.progress.done ? 'menu_after' : 'menu')); }, first ? 700 : 1500); }
+  private greet() { const token = this.token, first = !this.progress.done && !Object.keys(this.progress.best).length && this.greeted === 1; setTimeout(() => { if (token === this.token && this.mode === 'menu') this.welcomed ||= first, this.say(first ? 'menu_first' : pick(this.progress.done ? 'menu_after' : 'menu')); }, first ? 700 : 1500); }
   /** a real chamber behind the title, seen with a slow sway: the next one to play from its first standpoint; in the station always the hall with the great windows */
   private async vista() {
     const hall = this.dress(LEVELS[0]).theme.look === 'meridian' ? LEVELS.find((l) => l.id === VISTA.level) : undefined;
@@ -70,11 +72,30 @@ export class Game {
     w.camera = (p, q) => { const t = (performance.now() - t0) / 1000; p.copy(eye); p.y += 0.12 * Math.sin(t * 0.23); q.copy(a.setFromAxisAngle(Y, base + 0.1 * Math.sin(t * 0.11))).multiply(b.setFromAxisAngle(X, pitch + 0.025 * Math.sin(t * 0.17))); };
     this.view.hideTool = true; this.ui.setBackdrop(true);
   }
-  async play(index: number) {
-    const def = LEVELS.find((l) => l.index === index); if (!def) return; const token = ++this.token; this.index = index; this.demoing = false; this.driver = null; this.mode = 'loading'; this.hush(); void this.audio.unlock(); this.audio.menuMusic(false); this.audio.stopLevel(); this.lock();
-    this.ui.showLoading(def, 0, 'opening the chamber'); await new Promise((r) => setTimeout(r, 30)); if (token !== this.token) return;
+  // ---- the opening flight: only for somebody who has never finished a chamber, once; or from the Chambers page
+  private flight: Arrival | null = null; private land: (() => void) | null = null; private takeOff: (() => void) | null = null; private welcomed = false;
+  private newcomer(i: number) {
+    if (i !== 1 || this.ui.settings.style !== 'station' || params.has('style') || params.has('level') || (params.has('nolock') && !params.has('arrival')) || this.progress.done || Object.keys(this.progress.best).length) return false;
+    try { return !localStorage.getItem(FLOWN); } catch { return false; }
+  }
+  /** flies to the station while chamber `index` loads behind the picture; without one it returns to the menu */
+  private async arrive(index?: number) {
+    const token = ++this.token; this.mode = 'arrival'; this.hush(); void this.audio.unlock(); if (index) this.lock(); this.ui.arrival('dark'); try { localStorage.setItem(FLOWN, '1'); } catch { /* private mode */ }
+    let landed: Promise<void>;
+    try {
+      const { Arrival, LIGHT } = await import('./render/view/arrival'), f = this.flight = new Arrival(this.view, reduced() || this.ui.settings.motion === 0);
+      landed = new Promise<void>((r) => { this.land = r; }).then(() => { this.land = null; this.flight = null; f.dispose(); this.hush(); this.ui.arrival('land'); this.view.post.fadeColor.copy(LIGHT); setTimeout(() => this.view.post.fadeColor.set(0, 0, 0), 1500); });
+      await Promise.race([f.prepare(), landed]); this.takeOff = () => { this.takeOff = null; if (this.flight !== f) return; f.go(); this.ui.arrival('fly'); }; if (!index) { this.welcomed = true; this.takeOff(); } else setTimeout(() => this.takeOff?.(), 2200); // the chamber is usually ready by then; a slow machine goes on loading behind the picture
+    } catch (e) { console.error(e); this.flight?.dispose(); this.flight = null; landed = Promise.resolve(); }
+    if (index) { await this.play(index, landed); return; }
+    await landed; if (token !== this.token) return; if (!this.world) { this.menu(); return; } this.mode = 'menu'; this.ui.showMenu(LEVELS, this.progress); this.ui.setBackdrop(true);
+  }
+  async play(index: number, flight?: Promise<void>) {
+    const def = LEVELS.find((l) => l.index === index); if (!def) return; const token = ++this.token; this.index = index; this.demoing = false; this.driver = null; void this.audio.unlock();
+    const quiet = () => { this.mode = 'loading'; this.hush(); this.audio.menuMusic(false); this.audio.stopLevel(); }; let far: [number, string] = [0, 'opening the chamber'], ready = false;
+    if (flight) flight = flight.then(() => { if (token !== this.token) return; quiet(); if (!ready) this.ui.showLoading(def, ...far); }); else { quiet(); this.lock(); this.ui.showLoading(def, ...far); await new Promise((r) => setTimeout(r, 30)); if (token !== this.token) return; }
     this.view.unload(); this.world?.dispose(); const w = this.world = new World(this.dress(def)); w.alpha = 1;
-    await this.view.load(w, (f, what) => { if (token === this.token) this.ui.showLoading(def, f, what); }); if (token !== this.token) return;
+    await this.view.load(w, (f, what) => { far = [f, what]; if (token === this.token && !this.flight) this.ui.showLoading(def, f, what); }); ready = true; this.takeOff?.(); await flight; if (token !== this.token) return;
     w.drain(); this.view.hideTool = false; this.mode = 'play'; this.acc = 0; this.stuckT = 0; this.stuckN = 0; this.quiet = 0; this.flingT = -60; this.gravT = -45; this.plumbT = -60; this.lost = false; this.fizz = 0; this.sysAt = 70 + Math.random() * 60; this.still(); this.pulse = { a: false, b: false, use: false, clear: false, jump: false }; this.keys.clear(); this.look = [0, 0];
     this.ui.startLevel(w); this.audio.startLevel(w); this.say(`${def.id}_sys`, 3); this.say(`${def.id}_intro`, 3);
   }
@@ -151,6 +172,7 @@ export class Game {
   private bind() {
     const typing = (e: Event) => e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
     addEventListener('keydown', (e) => {
+      if (this.flight) { if (!e.repeat) this.flight.skip(); return; }
       if (typing(e)) return; const k = this.ui.settings.keys;
       if (this.mode === 'play') { if (['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'KeyS', 'KeyD', 'KeyF'].includes(e.code) && !e.metaKey) e.preventDefault(); }
       if (this.mode === 'finale' && e.code === 'Escape') { this.menu(); return; }
@@ -161,9 +183,10 @@ export class Game {
     });
     addEventListener('keyup', (e) => this.keys.delete(e.code)); addEventListener('blur', () => { this.keys.clear(); this.mouse.fill(false); if (this.mode === 'play' && !params.has('nolock')) this.pause(); });
     this.canvas.addEventListener('mousedown', (e) => { if (this.mode === 'finale') { if (!document.pointerLockElement && !params.has('nolock')) this.lock(); else this.choose?.(); return; } if (this.mode !== 'play') return; if (this.demoing) { this.takeOver(); return; } if (!document.pointerLockElement && !params.has('nolock')) { this.lock(); return; } this.mouse[e.button] = true; if (e.button === 0) this.pulse.a = true; else if (e.button === 2) this.pulse.b = true; });
+    addEventListener('pointerdown', () => this.flight?.skip());
     addEventListener('mouseup', (e) => { this.mouse[e.button] = false; }); addEventListener('contextmenu', (e) => e.preventDefault());
     addEventListener('mousemove', (e) => { if ((this.mode !== 'play' && this.mode !== 'finale') || !(document.pointerLockElement || params.has('nolock'))) return; if (Math.abs(e.movementX) > 600 || Math.abs(e.movementY) > 600) return; this.look[0] += e.movementX; this.look[1] += e.movementY; });
-    document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && this.mode === 'play' && !params.has('nolock')) this.pause(); });
+    document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement) this.flight?.skip(); if (!document.pointerLockElement && this.mode === 'play' && !params.has('nolock')) this.pause(); });
     addEventListener('resize', () => this.view.resize());
   }
   private input(first: boolean): PlayerInput {
@@ -179,6 +202,7 @@ export class Game {
   /** one rendered frame of `dt` seconds (also called by the test hook) */
   advance(dt: number) {
     const w = this.world; this.frames++;
+    if (this.flight) { this.flight.render(dt); if (this.flight.t > 9.4 && !this.welcomed) { this.welcomed = true; this.say('menu_first', 3); } if (this.flight.done) this.land?.(); this.ui.update(dt); return; }
     if (w && this.mode === 'play') {
       this.acc = Math.min(this.acc + dt, 0.1); let first = true;
       while (this.acc >= TICK) { this.acc -= TICK; w.step(this.driver ? this.driver(w) : this.input(first)); first = false; }

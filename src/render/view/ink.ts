@@ -5,7 +5,7 @@
 // however it is tiled, both change evenly or not at all; EDGE takes the even part away and what is left is a real crease or
 // silhouette. Views through rifts write into the same target and need nothing special.
 // Transparent things must not touch the code: `writeCode(gl, false)` closes the channel after the opaque part of each view.
-import { BufferAttribute, BufferGeometry, Mesh, ShaderChunk, ShaderMaterial, type WebGLRenderer } from 'three';
+import { BufferAttribute, BufferGeometry, Mesh, ShaderChunk, ShaderMaterial, type MeshStandardMaterial, type Object3D, type WebGLRenderer } from 'three';
 
 /** what paints nothing in particular (sky, unlit helpers) leaves 1.0 */
 export const EDGE_CODE = /* glsl */`
@@ -20,12 +20,15 @@ export function installEdgeCode() {
   if (ShaderChunk.dithering_fragment.includes(TAG)) return;
   ShaderChunk.dithering_fragment += /* glsl */`
 ${TAG}
-#if defined( OPAQUE ) && defined( STANDARD )
+#if defined( OPAQUE ) && defined( STANDARD ) && ! defined( NO_EDGE )
   { float eZ = length(vViewPosition), eF = dot((vec4(nonPerturbedNormal, 0.0) * viewMatrix).xyz, vec3(0.6, 3.0, 4.3)); // weights: no two axes or 45 degree tilts look alike
     gl_FragColor.a = (mod(floor(gl_FragCoord.x) + floor(gl_FragCoord.y), 2.0) < 0.5 ? eF : log2(eZ + 0.1)) / (1.0 + eZ * eZ / 2500.0); }
 #endif
 `;
 }
+
+/** The station marks its windows in alpha instead (0 = view, 1 = everything else; see static/shafts.ts), so its solid things leave the code out. Call before the first compile. */
+export function dropEdgeCode(scene: Object3D) { scene.traverse((o) => { for (const m of [(o as Mesh).material ?? []].flat()) if ((m as MeshStandardMaterial).isMeshStandardMaterial) (m.defines ??= {}).NO_EDGE = ''; }); }
 
 export function writeCode(gl: WebGLRenderer, on: boolean) { gl.state.buffers.color.setMask(true); gl.getContext().colorMask(true, true, true, on); }
 
