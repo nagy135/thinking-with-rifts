@@ -38,6 +38,8 @@ export class GameView implements View {
   readonly renderer: WebGLRenderer;
   readonly camera = new PerspectiveCamera(75, 1, NEAR, FAR);
   readonly post: Post; readonly scaler: ResolutionScaler;
+  /** no Bodkin on screen (title view) */
+  hideTool = false;
   private vmCamera = new PerspectiveCamera(58, 1, 0.01, 10);
   private stage: Stage | null = null; private quality: Quality = 'high';
   private fov = 75; private motion = 1; private token = 0; private lost = false;
@@ -141,7 +143,7 @@ export class GameView implements View {
     this.renderer.info.reset(); this.scaler.begin();
     this.post.begin(this.scaler.scale);
     s.rec.render(this.camera, this.post.w, this.post.h);
-    if (s.props.viewmodel.visible && !p.dead) {
+    if (!this.hideTool && s.props.viewmodel.visible && !p.dead) {
       this.renderer.clearDepth(); this.vmCamera.aspect = this.camera.aspect; this.vmCamera.updateProjectionMatrix();
       this.renderer.render(s.vmScene, this.vmCamera);
     }

@@ -43,14 +43,23 @@ export class Game {
   // ---------------------------------------------------------------- flow
   private menu() {
     this.token++; this.mode = 'menu'; this.hush(); this.audio.stopLevel(); this.view.unload(); this.world?.dispose(); this.world = null; document.exitPointerLock?.();
-    this.ui.showMenu(LEVELS, this.progress); this.audio.menuMusic(true);
+    this.ui.setBackdrop(false); this.ui.showMenu(LEVELS, this.progress); this.audio.menuMusic(true); void this.vista();
+  }
+  /** a real chamber behind the title: the next one to play, seen from its first standpoint with a slow sway */
+  private async vista() {
+    const def = LEVELS.find((l) => l.index === Math.min(this.progress.unlocked, LEVELS.length)) ?? LEVELS[0]; if (!def) return; const token = this.token;
+    await new Promise((r) => setTimeout(r, 250)); if (token !== this.token) return; const w = new World(def);
+    try { await this.view.load(w); } catch { w.dispose(); return; } if (token !== this.token) { w.dispose(); return; }
+    this.world = w; const t0 = performance.now(), base = def.spawn.yaw * Math.PI / 180, eye = w.player.eye.clone(), Y = new Vector3(0, 1, 0), X = new Vector3(1, 0, 0), a = new Quaternion(), b = new Quaternion();
+    w.camera = (p, q) => { const t = (performance.now() - t0) / 1000; p.copy(eye); p.y += 0.12 * Math.sin(t * 0.23); q.copy(a.setFromAxisAngle(Y, base + 0.3 + 0.1 * Math.sin(t * 0.11))).multiply(b.setFromAxisAngle(X, 0.03 + 0.025 * Math.sin(t * 0.17))); };
+    this.view.hideTool = true; this.ui.setBackdrop(true);
   }
   async play(index: number) {
     const def = LEVELS.find((l) => l.index === index); if (!def) return; const token = ++this.token; this.index = index; this.demoing = false; this.driver = null; this.mode = 'loading'; this.hush(); void this.audio.unlock(); this.audio.menuMusic(false); this.audio.stopLevel(); this.lock();
     this.ui.showLoading(def, 0, 'opening the chamber'); await new Promise((r) => setTimeout(r, 30)); if (token !== this.token) return;
     this.view.unload(); this.world?.dispose(); const w = this.world = new World(def); w.alpha = 1;
     await this.view.load(w, (f, what) => { if (token === this.token) this.ui.showLoading(def, f, what); }); if (token !== this.token) return;
-    w.drain(); this.mode = 'play'; this.acc = 0; this.stuckT = 0; this.stuckN = 0; this.quiet = 0; this.flingT = 0; this.solvedMark = 0; this.pulse = { a: false, b: false, use: false, clear: false, jump: false }; this.keys.clear(); this.look = [0, 0];
+    w.drain(); this.view.hideTool = false; this.mode = 'play'; this.acc = 0; this.stuckT = 0; this.stuckN = 0; this.quiet = 0; this.flingT = 0; this.solvedMark = 0; this.pulse = { a: false, b: false, use: false, clear: false, jump: false }; this.keys.clear(); this.look = [0, 0];
     this.ui.startLevel(w); this.audio.startLevel(w); this.say(`${def.id}_sys`, 3); this.say(`${def.id}_intro`, 3);
   }
   private resume() { if (this.mode !== 'pause' && this.mode !== 'play') return; this.mode = 'play'; this.ui.pause(false); void this.audio.unlock(); this.lock(); }
@@ -133,6 +142,7 @@ export class Game {
       if (ev.length) { this.view.onEvents(ev); this.audio.onEvents(ev); this.ui.onEvents(ev); }
       this.direct(dt, ev); this.onFrame?.(dt, w); this.view.render(dt); this.audio.update(dt); if (w.complete) { if (this.demoing) this.demoDone(); else this.finish(w); }
     } else if (w && (this.mode === 'pause' || this.mode === 'results')) { w.alpha = 1; this.view.render(dt); }
+    else if (w && this.mode === 'menu') { this.acc = Math.min(this.acc + dt, 0.05); while (this.acc >= TICK) { this.acc -= TICK; w.step(noInput()); } w.alpha = this.acc / TICK; w.drain(); this.view.render(dt); }
     this.ui.update(dt);
   }
   onFrame: ((dt: number, w: World) => void) | null = null;
