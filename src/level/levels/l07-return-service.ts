@@ -29,7 +29,7 @@ const def: LevelDef = {
     b.paint('-y', [6, 25, 22], [58, 26, 24], 'glow').paint('-y', [6, 25, 48], [58, 26, 50], 'glow').paint('-y', [6, 25, 67], [58, 26, 69], 'glow');
 
     // light boxes: behind the permanent wind lane, and between the two stations
-    const box = { walls: 'ceramic', ceil: 'glow', floor: 'ceramic' } as const;
+    const box = { walls: 'graphite', ceil: 'glow', floor: 'graphite' } as const; // dark behind the glass: nothing in there may pass for a rift surface
     b.carve([8, 5, 2], [56, 20, 4], box).glass([8, 5, 3.85], [56, 20, 4]);
     for (let x = 8; x <= 56; x += 6) b.box([x - 0.12, 5, 3.8], [x + 0.12, 20, 4.15], 'brass');
     b.carve([2, 5, 41], [4, 20, 55], box).glass([3.85, 5, 41], [4, 20, 55]);
@@ -43,6 +43,7 @@ const def: LevelDef = {
     b.paint('+z', [8, 5, 2], [56, 20, 3], 'void').paint('-z', [27, 11, 73], [50, 21, 74], 'void');
     b.paint('-x', [49, 11, 56], [50, 17, 72], 'brass');
 
+    for (const [x, z0, z1] of [[3.85, 17, 31], [3.85, 41, 55], [59.85, 18, 50]]) for (const y of [5, 19.85]) b.box([x, y, z0], [x + 0.3, y + 0.15, z1], 'brass');
     // a hexagonal frame with a seam of light round the lift
     for (const [r, deep, thick, m] of [[2.9, 1.3, 0.5, 'graphite'], [2.84, 0.16, 0.06, 'glow']] as const) for (const a of [0, 60, 120, 180]) {
       const t = a * Math.PI / 180, near = a <= 90; b.panel([Math.round((44 + r * Math.cos(t)) * 100) / 100, Math.round((12.6 + r * Math.sin(t)) * 100) / 100, 65], near ? -90 : 90, near ? -a : a - 180, deep, Math.round(r * 115.47) / 100, m, thick);
@@ -64,7 +65,7 @@ const def: LevelDef = {
     b.box([24.44, 11, 34], [24.56, 11.03, 37.7], 'glow').box([24.38, 2, 33.95], [24.62, 11.03, 34], 'brass').box([24.44, 2, 12.06], [24.56, 2.03, 34], 'glow').box([4, 2, 11.94], [24.56, 2.03, 12.06], 'glow').box([4, 2, 11.85], [4.06, 11.3, 12.15], 'brass');
     // the arrivals pad: whoever comes down inside this outline opens the lift, and a line says so
     for (const [x0, x1, z0, z1] of [[34.2, 42.8, 57.2, 57.35], [34.2, 42.8, 67.65, 67.8], [34.2, 34.35, 57.2, 67.8], [42.65, 42.8, 57.2, 67.8]]) b.box([x0, 11, z0], [x1, 11.03, z1], 'glow');
-    b.box([42.8, 11, 62.44], [44.36, 11.03, 62.56], 'glow').box([44.24, 11, 62.56], [44.36, 11.03, 63.9], 'glow').box([36.4, 12, 73.9], [43.6, 16.4, 74], 'graphite');
+    b.box([42.8, 11, 62.44], [44.36, 11.03, 62.56], 'glow').box([44.24, 11, 62.56], [44.36, 11.03, 63.9], 'glow').box([49.9, 12, 56.6], [50, 16.4, 63.8], 'graphite');
 
     b.light({ kind: 'spot', pos: [44, 24, 63], dir: [0, -1, 0.05], angle: 34, color: '#fff4e0', intensity: 320 });
     for (const [z, angle, intensity] of [[36, 24, 160], [62, 36, 260]] as const) b.light({ kind: 'spot', pos: [12, 21, z], dir: [-0.7, -0.72, 0], angle, color: '#fff4e0', intensity });
@@ -84,10 +85,12 @@ const def: LevelDef = {
       { type: 'sign', id: 's_throat', pos: [60, 12.5, 14.8], dir: '-x', icon: 'rift', size: 1.6 },
       { type: 'prop', id: 'loom', model: 'loom', pos: [16, 7, 81], yaw: 180 },
       ...[57, 60, 63, 66, 69].map((z) => ({ type: 'prop' as const, id: `rail${z}`, model: 'railing', pos: [50.5, 17, z] as [number, number, number], yaw: 90 })),
+      ...[20.5, 27.4, 44.4, 51.3].map((z, i) => ({ type: 'prop' as const, id: `bw${i}`, model: 'lightbar', pos: [2, 12.5, z] as [number, number, number], dir: '+x' as const, scale: 2 })),
+      ...[22, 30, 38, 46].map((z) => ({ type: 'prop' as const, id: `be${z}`, model: 'lightbar', pos: [62, 12.5, z] as [number, number, number], dir: '-x' as const, scale: 2 })),
       { type: 'sign', id: 's_nozzle', pos: [4, 12.5, 9.4], dir: '+x', icon: 'timer', size: 1.8 },
       { type: 'sign', id: 's_pad', pos: [38.5, 11.02, 62.5], dir: '+y', icon: 'funnel', size: 3 },
-      { type: 'sign', id: 's_by', pos: [42.3, 14.9, 73.9], dir: '-z', icon: 'funnel', size: 2.3 }, { type: 'sign', id: 's_to', pos: [40, 14.9, 73.9], dir: '-z', icon: 'arrow_right', size: 1.9 }, { type: 'sign', id: 's_lift', pos: [37.7, 14.9, 73.9], dir: '-z', icon: 'exit', size: 2.3 },
-      { type: 'sign', id: 's_arrive', pos: [40, 12.9, 73.9], dir: '-z', icon: 'text', text: 'For arrivals by wind', size: 3.3 },
+      { type: 'sign', id: 's_by', pos: [49.9, 14.9, 57.9], dir: '-x', icon: 'funnel', size: 2.3 }, { type: 'sign', id: 's_to', pos: [49.9, 14.9, 60.2], dir: '-x', icon: 'arrow_right', size: 1.9 }, { type: 'sign', id: 's_lift', pos: [49.9, 14.9, 62.5], dir: '-x', icon: 'exit', size: 2.3 },
+      { type: 'sign', id: 's_arrive', pos: [49.9, 12.9, 60.2], dir: '-x', icon: 'text', text: 'For arrivals by wind', size: 3.3 },
       { type: 'sign', id: 's_tide', pos: [24.5, 11, 40], dir: '+y', icon: 'timer', size: 1.4 },
     );
   },

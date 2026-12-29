@@ -38,7 +38,9 @@ const def: LevelDef = {
     b.carve([22, 4, 44], [38, 15, 56], { walls: 'ceramic', ceil: 'ceramic', floor: 'ceramic' }).paint('-y', [24, 14, 46], [36, 15, 47], 'glow').paint('-y', [24, 14, 53], [36, 15, 54], 'glow').glass([22, 4, 44], [38, 15, 44.15]);
     b.carve([60, 11, 8], [66, 20, 40], { walls: 'ceramic', ceil: 'ceramic', floor: 'ceramic' }).paint('-y', [62, 19, 10], [63, 20, 38], 'glow').glass([60, 11, 8], [60.15, 20, 40]);
     for (const x of [22, 27.2, 32.6, 37.8]) b.box([x, 4, 43.85], [x + 0.2, 15, 44.2], 'brass');
-    for (const z of [8, 15.9, 23.9, 31.9, 39.8]) b.box([59.85, 11, z], [60.2, 20, z + 0.2], 'brass');
+    for (const z of [8, 39.8]) b.box([59.85, 11, z], [60.2, 20, z + 0.2], 'brass');
+    for (const y of [11, 19.85]) b.box([59.85, y, 8], [60.2, y + 0.15, 40], 'brass'); // one frame round one sheet of glass: nothing stands in front of the planet
+    for (const y of [4, 14.85]) b.box([22, y, 43.85], [38, y + 0.15, 44.2], 'brass');
 
     // Two great windows, dark walls everywhere else: one fills the end of the hall behind the lift, on both floors, one stands between the strips.
     b.paint('-x', [59, 6, 18], [60, 10, 36], 'void').paint('-x', [65, 11, 8], [66, 20, 40], 'void').paint('+z', [22, 2, 4], [38, 16, 5], 'void');
@@ -78,7 +80,7 @@ const def: LevelDef = {
       { type: 'sign', id: 's_reply', pos: [44.4, 11.7, 44], dir: '-z', icon: 'laser', size: 1 }, { type: 'sign', id: 's_low', pos: [44.4, 10.5, 44], dir: '-z', icon: 'receiver', size: 1 },
       { type: 'prop', id: 'loom', model: 'loom', pos: [30, 4, 50.5], yaw: 180 },
       ...[10, 14, 18, 22, 26, 30, 34, 38].map((z) => ({ type: 'prop' as const, id: `rail${z}`, model: 'railing', pos: [60.6, 11, z] as [number, number, number], yaw: 90 })),
-      { type: 'prop', id: 'sp1', model: 'spool', pos: [63, 11, 14] }, { type: 'prop', id: 'sp2', model: 'spool', pos: [63, 11, 34.5] }, { type: 'prop', id: 'bob1', model: 'bobbins', pos: [64, 11, 24], yaw: -90 },
+      { type: 'prop', id: 'sp1', model: 'spool', pos: [63, 11, 10.5] }, { type: 'prop', id: 'sp2', model: 'spool', pos: [63, 11, 37.5] },
       { type: 'prop', id: 'cab1', model: 'pipes', pos: [15.4, 2, 44], dir: '-z' }, { type: 'prop', id: 'cab2', model: 'pipes', pos: [39.6, 2, 44], dir: '-z' },
     );
   },

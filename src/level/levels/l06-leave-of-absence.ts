@@ -21,15 +21,15 @@ const def: LevelDef = {
     b.paint('-z', [4, 11, 43], [22, 15, 44], 'ceramic').paint('+z', [4, 11, 4], [22, 15, 5], 'ceramic');
     for (const z of [7, 15, 23, 31, 39]) b.paint('-y', [6, 14, z], [20, 15, z + 2], 'glow').paint('-y', [44, 14, z], [58, 15, z + 2], 'glow');
 
-    // The reed: one window over the far deck, as wide as the hall. Its ribs draw the sun across the canal and the lens.
+    // One window over the far deck, as wide as the hall, that runs on into the roof. Two slim ribs and nothing else in front of the planet.
     b.paint('-x', [41, 15, 4], [42, 26, 44], 'void');
-    for (let z = 9; z < 43; z += 5) b.box([41.4, 15, z - 0.2], [42, 26, z + 0.2], 'brass');
+    for (const z of [14, 34]) b.box([41.7, 15, z - 0.1], [42, 26, z + 0.1], 'graphite');
     // and one tall window at the end of the canal, down to the water line; everything else stays dark
     b.paint('+z', [23, 2, 4], [33, 13, 5], 'void').paint('+z', [33, 2, 4], [41, 26, 5], 'void');
     b.paint('+x', [22, 15, 4], [23, 26, 44], 'ceramic');
     b.paint('+z', [22, 13, 4], [33, 26, 5], 'ceramic').paint('-z', [22, 13, 43], [33, 26, 44], 'ceramic');
-    b.paint('-y', [22, 25, 4], [34, 26, 44], 'ceramic').paint('-y', [25, 25, 6], [28, 26, 42], 'glow').paint('-y', [35, 25, 6], [38, 26, 42], 'glow');
-    for (const z of [11, 19, 27, 35]) b.box([22, 24.6, z], [42, 26, z + 0.8], 'brass');
+    b.paint('-y', [22, 25, 4], [34, 26, 44], 'ceramic').paint('-y', [25, 25, 6], [28, 26, 42], 'glow').paint('-y', [34, 25, 4], [42, 26, 44], 'void');
+    for (const z of [14, 34]) b.box([22, 25.7, z - 0.1], [42, 26, z + 0.1], 'graphite');
 
     // glazed store rooms behind the far deck
     b.carve([60, 5, 6], [66, 14, 42], { walls: 'ceramic', ceil: 'ceramic', floor: 'ceramic' }).paint('-y', [62, 13, 8], [63, 14, 40], 'glow').glass([60, 5, 6], [60.15, 14, 42]);
@@ -38,6 +38,7 @@ const def: LevelDef = {
       const t = a * Math.PI / 180, near = a <= 90; b.panel([53, Math.round((9.6 + r * Math.sin(t)) * 100) / 100, Math.round((26 + r * Math.cos(t)) * 100) / 100], near ? 180 : 0, near ? -a : a - 180, deep, Math.round(r * 115.47) / 100, m, thick);
     }
     for (const z of [6, 14.9, 23.9, 32.9, 41.8]) b.box([59.85, 5, z], [60.2, 14, z + 0.2], 'brass');
+    for (const y of [5, 13.85]) b.box([59.85, y, 6], [60.2, y + 0.15, 42], 'brass');
 
     // the two white panels at the backward ends of the right angle, just larger than a rift
     b.box([15.2, 7.2, 43.9], [16.8, 9.8, 44], 'ceramic').box([4, 7.2, 17.2], [4.1, 9.8, 18.8], 'ceramic');
@@ -64,6 +65,7 @@ const def: LevelDef = {
       { type: 'sign', id: 'num', pos: [42, 5.4, 29.6], dir: '-x', icon: 'number', size: 2.8 },
       { type: 'sign', id: 's_lens', pos: [46.2, 9.6, 12], dir: '+z', icon: 'lens', size: 1.1 }, { type: 'sign', id: 's_recv', pos: [49.8, 9.6, 12], dir: '+z', icon: 'receiver', size: 1.1 },
       { type: 'sign', id: 's_relay', pos: [42, 6.4, 18], dir: '-x', icon: 'relay', size: 1.4 }, { type: 'sign', id: 's_span', pos: [4, 9.9, 24.4], dir: '+x', icon: 'bridge', size: 1.2 },
+      ...[27, 33, 39, 45].map((x) => ({ type: 'prop' as const, id: `bar${x}`, model: 'lightbar', pos: [x, 9, 44] as [number, number, number], dir: '-z' as const })),
       { type: 'prop', id: 'sp1', model: 'spool', pos: [63, 5, 11] }, { type: 'prop', id: 'sp2', model: 'spool', pos: [63, 5, 37] }, { type: 'prop', id: 'bob1', model: 'bobbins', pos: [64, 5, 20], yaw: -90 }, { type: 'prop', id: 'bob2', model: 'bobbins', pos: [64, 5, 28.5], yaw: -90 },
     );
   },

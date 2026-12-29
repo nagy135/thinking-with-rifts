@@ -60,8 +60,9 @@ const def: LevelDef = {
     b.fill([5, 61, 29], [8, 64, 36], 'brass').fill([3, 61, 29], [5, 63, 36], 'brass');
     b.box([3, 63, 29], [5, 65.2, 31.2], 'brass').box([3, 63, 33.8], [5, 65.2, 36], 'brass').box([5, 64, 29], [8, 65.2, 31.2], 'brass').box([5, 64, 33.8], [8, 65.2, 36], 'brass');
 
-    // four C magnets on the beam line. They are open towards the deck, so the column stays in sight from inside the loop.
-    for (const x of [29, 36.5, 44, 51.5]) {
+    // Two C magnets on the far half of the beam line. They are open towards the deck, so the column stays in sight from inside the loop.
+    // None stand further west: from the spawn they would cross the star.
+    for (const x of [44, 51.5]) {
       const y = r2(25.5 - 8 * ((62 - x) / 40) ** 2);
       coil(b, x, y, 14, 7.3, 18, 1.6, 0.8, 'brass', [-5, 82]); coil(b, x, y, 14, 6.46, 18, 0.5, 0.1, 'glow', [-5, 82]);
 for (const z of [8.3, 19.1]) b.box([x - 0.45, 3, z], [x + 0.45, r2(y - 5.1), z + 0.6], 'brass');
@@ -76,9 +77,9 @@ for (const z of [8.3, 19.1]) b.box([x - 0.45, 3, z], [x + 0.45, r2(y - 5.1), z +
     for (const x of [38, 44, 50, 56]) b.paint('-y', [x, 31, 5], [x + 2, 32, 35], 'glow');
     b.paint('-y', [4, 31, 5], [10, 32, 7], 'glow').paint('-y', [4, 31, 12], [10, 32, 14], 'glow').paint('-y', [4, 31, 19], [9, 32, 21], 'glow');
     // The showpiece: one sheet of glass from the acid to the roof and on across the ceiling, behind the throat and the first magnets.
-    // Its ribs stand where the magnets are anchored. From the spawn the star hangs between the second and the third.
+    // One rib beside the throat; from there to the magnets the glass is free, and that is where the star hangs from the spawn.
     b.paint('+z', [15, 4, 3], [42, 32, 4], 'void').paint('-y', [15, 31, 4], [42, 32, 27], 'void');
-    for (const x of [22, 29, 36.5]) b.box([x - 0.3, 4, 3], [x + 0.3, 32, 3.6], 'graphite').box([x - 0.3, 31.4, 3.6], [x + 0.3, 32, 27], 'graphite').box([x - 0.05, 4, 3.6], [x + 0.05, 31.4, 3.64], 'glow');
+    for (const x of [22]) b.box([x - 0.3, 4, 3], [x + 0.3, 32, 3.6], 'graphite').box([x - 0.3, 31.4, 3.6], [x + 0.3, 32, 27], 'graphite').box([x - 0.05, 4, 3.6], [x + 0.05, 31.4, 3.64], 'glow');
     b.box([15, 31.4, 26.7], [42, 32, 27.2], 'graphite').box([41.7, 4, 3], [42.3, 32, 3.6], 'graphite');
     // up the shaft: a window on the side of the star, with the rings of light as rungs
     for (const [y0, y1] of [[36, 41], [42, 46], [47, 50], [51, 54], [55, 57], [58, 60], [61, 67]]) b.paint('+z', [10, y0, 29], [16, y1, 30], 'void');
@@ -116,6 +117,7 @@ for (const z of [8.3, 19.1]) b.box([x - 0.45, 3, z], [x + 0.45, r2(y - 5.1), z +
       { type: 'sign', id: 's_btn', pos: [16, 24, 37], dir: '-z', icon: 'button', size: 2 }, { type: 'sign', id: 's_up', pos: [18.6, 24, 37], dir: '-z', icon: 'arrow_up', size: 2 },
       { type: 'sign', id: 's_pad', pos: [3, 22, 27.5], dir: '+x', icon: 'pad', size: 1.4 },
       ...[30, 32, 34, 38, 40, 42, 45, 47, 49, 53, 55, 57].map((x) => ({ type: 'prop' as const, id: `rail${x}`, model: 'railing', pos: [x, 9, 37.5] as [number, number, number] })),
+      ...[29, 35.5, 42].map((x, i) => ({ type: 'prop' as const, id: `drive${i}`, model: 'ringdrive', pos: [x, 3, 24] as [number, number, number], yaw: 90, scale: 1.3 })), // the pit is not a hole but an engine
       { type: 'prop', id: 'p_loom', model: 'loom', pos: [43, 9, 43.5], yaw: 180 },
       { type: 'prop', id: 'p_s1', model: 'spool', pos: [31.5, 9, 41] }, { type: 'prop', id: 'p_s2', model: 'spool', pos: [55, 9, 41] }, { type: 'prop', id: 'p_s3', model: 'spool', pos: [31.5, 9, 45.5] },
       { type: 'prop', id: 'p_w1', model: 'loom_wheel', pos: [40.2, 24.5, 37], dir: '-z' }, { type: 'prop', id: 'p_w2', model: 'loom_wheel', pos: [47.8, 24.5, 37], dir: '-z' },

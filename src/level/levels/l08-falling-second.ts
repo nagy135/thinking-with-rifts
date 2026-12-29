@@ -43,17 +43,20 @@ const def: LevelDef = {
     vault(13, 16, 28, 33, 7); vault(40, 45, 25, 32, 8); vault(47, 52, 25, 32, 8);
     for (const x of [20, 26, 32, 56, 62]) vault(x, x + 4, 40, 44, 7);
     // north wall: buttresses; a wall of window beyond the dial, light slots beside it
-    for (const x of [8, 14, 44, 50, 56, 62, 68]) b.fill([x, 2, 4], [x + 2, 26, 6], 'ceramic');
+    for (const x of [8, 14, 44, 50, 56, 62, 68]) b.fill([x, 2, 4], [x + 2, 26, 6], 'graphite');
     for (const x of [6, 12, 17, 42, 70]) b.paint('+z', [x, 4, 4], [x + 1, 24, 5], 'glow');
     for (const x of [46, 52, 58, 64]) b.paint('+z', [x, 2, 4], [x + 4, 26, 5], 'void'); // one great window, ribbed by the buttresses
     b.paint('+z', [16, 2, 4], [44, 6, 5], 'ceramic');
     // side walls
     b.paint('+x', [4, 2, 18], [5, 9, 28], 'ceramic').paint('+x', [4, 14, 18], [5, 24, 40], 'ceramic').paint('+x', [4, 17, 24], [5, 21, 38], 'glow');
-    b.paint('-x', [71, 2, 17], [72, 7, 40], 'ceramic').paint('-x', [71, 14, 18], [72, 24, 40], 'ceramic').paint('-x', [71, 17, 22], [72, 21, 38], 'void');
-    b.paint('-z', [4, 10, 39], [10, 26, 40], 'ceramic').paint('-z', [10, 20, 39], [72, 26, 40], 'ceramic').paint('-z', [18, 2, 39], [72, 10, 40], 'ceramic');
+    b.paint('-x', [71, 3, 18], [72, 4, 39], 'glow');
+    // The great window: the whole end of the hall above the white panel, and on across the roof as far as the clock's lantern
+    b.paint('-x', [71, 14, 14], [72, 26, 40], 'void').paint('-y', [40, 25, 4], [72, 26, 40], 'void');
+    for (const x of [50.9, 61.9]) b.box([x, 25.7, 4], [x + 0.2, 26, 40], 'graphite');
+    b.box([39.8, 25.5, 4], [40.1, 26, 40], 'graphite').box([71.7, 13.8, 14], [72, 14, 40], 'graphite').box([71.7, 13.8, 13.8], [72, 26, 14], 'graphite');
+    b.paint('-z', [4, 10, 39], [10, 26, 40], 'ceramic').paint('-z', [18, 2, 39], [72, 10, 40], 'ceramic');
     // ceilings
-    b.paint('-y', [4, 25, 4], [20, 26, 40], 'ceramic').paint('-y', [40, 25, 4], [72, 26, 40], 'ceramic').paint('-y', [20, 25, 20], [40, 26, 40], 'ceramic');
-    for (const z of [22, 34]) b.paint('-y', [6, 25, z], [70, 26, z + 2], 'glow');
+    for (const z of [22, 34]) b.paint('-y', [6, 25, z], [38, 26, z + 2], 'glow');
     for (const x of [22, 36]) b.paint('-y', [x, 31, 6], [x + 2, 32, 18], 'glow');
     b.paint('-y', [25, 31, 5], [35, 32, 19], 'void'); // a skylight that throws the sun across the dial
     b.paint('-y', [12, 19, 46], [70, 20, 48], 'glow').paint('-y', [12, 19, 52], [70, 20, 54], 'glow').paint('-z', [44, 10, 55], [48, 15, 56], 'glow');
@@ -73,6 +76,7 @@ const def: LevelDef = {
     b.paint('+y', [44, 10, 40], [48, 11, 44], 'graphite');
     b.box([43.4, 10, 39.6], [44, 15.4, 40.2], 'brass').box([48, 10, 39.6], [48.6, 15.4, 40.2], 'brass').box([44, 14, 39.6], [48, 15.4, 40.2], 'brass');
     for (const x of [10, 17, 24, 36.9, 55, 63]) b.box([x, 10, 39.9], [x + 0.3, 20, 40.3], 'brass');
+    b.box([10, 10, 39.9], [43.4, 10.12, 40.3], 'brass').box([48.6, 10, 39.9], [72, 10.12, 40.3], 'brass').box([10, 19.85, 39.9], [72, 20.05, 40.3], 'brass');
     // deck edges and the way up from the basin
     b.box([4, 9.7, 27.9], [18.1, 10.02, 28], 'brass').box([18, 9.7, 28], [18.1, 10.02, 40], 'brass').box([37.9, 9.7, 24.9], [54.1, 10.02, 25], 'brass').box([37.9, 9.7, 25], [38, 10.02, 40], 'brass').box([54, 9.7, 25], [54.1, 10.02, 40], 'brass');
     b.stairs([8, 2, 18.4], 4, 8, '+z', 'graphite');
