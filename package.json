@@ -1,0 +1,28 @@
+{
+  "name": "thinking-with-rifts",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "A first-person puzzle game about rifts, momentum and a very flexible idea of down.",
+  "scripts": {
+    "start": "vite build && vite preview --port 4173 --open",
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview --port 4173",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx scripts/test-levels.ts"
+  },
+  "dependencies": {
+    "@dimforge/rapier3d-compat": "^0.21.0",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/three": "^0.188.0",
+    "playwright": "^1.66.1",
+    "three-mesh-bvh": "^0.10.1",
+    "tsx": "^4.23.18",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  }
+}
