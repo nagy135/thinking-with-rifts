@@ -13,21 +13,26 @@ function* leap(b: Bot, edge: Vec3, yaw: number) {
 const def: LevelDef = {
   id: 'l02', index: 2, title: 'Backstop', tagline: 'The barrier is for your protection. You will want it removed.',
   theme: ACT1, size: [68, 34, 40], spawn: { pos: [4, 18, 15.9], yaw: 257 }, par: { time: 110, rifts: 4 },
-  hints: ['The barrier goes down when the plate is pressed. The lift stays shut. Look at what else the barrier was hiding.', 'The shelf at the far end has a pedestal and a large white panel in a wide frame. White takes a rift, however far away it is.', 'Leave the cube on its plate. One rift on the framed white panel at the end of the lane, one on a white wall of your deck. Walk through and press the pedestal: it opens the lift.'],
-  hintsLater: { when: 'pw', hints: ['The lift is open. Its island is on the way of every throw from the tilted slab. You will notice that you do not stop there.', 'What in this room could stop you? It has been in your way since you arrived.', 'Go home by rift and take the cube off its plate, so that the striped barrier stands again. One rift on the tilted slab, one on the white patch below the lip of the deck. Step off the lip. The barrier drops you at the lift.'] },
+  hints: ['The barrier goes down when the plate is pressed. The lift stays shut. Look at what else the barrier was hiding.', 'The shelf at the far end has a pedestal and a large white panel in a wide frame. A rift reaches it, however far away it is.', 'Leave the cube on its plate. One rift on the framed white panel at the end of the lane, one on a white wall of your deck. Walk through and press the pedestal: it opens the lift.'],
+  hintsLater: { when: 'pw', hints: ['The lift is open. Its island is on the way of every throw from the tilted slab. You will notice that you do not stop there.', 'What in this room could stop you? It has been in your way since you arrived.', 'Go home by rift and take the cube off its plate, so that the striped barrier stands again. One rift on the tilted slab, one on the white patch below the lip of the deck, inside the net. Step off the lip. The barrier drops you at the lift.'] },
   build(b) {
     // hall and lane; the lane beyond the slab is the brightest place in the chamber, and nobody sees it before the slab moves
     b.carve([3, 3, 9], [17, 30, 29]).carve([17, 3, 17], [63, 30, 29]);
     b.fill([9, 3, 9], [17, 18, 17]).fill([3, 3, 9], [9, 18, 17]);                               // deck
     b.fill([3, 3, 17], [24, 4, 29]).fill([9, 4, 17], [12, 18, 20], { top: 'graphite', bottom: 'graphite', sides: 'brass' }); // dry pit, pulpit
     b.fill([3, 4, 20], [5, 16, 26]).panel([6, 17, 23], 90, 45, 3, 3, 'ceramic', 2.2);           // the thrower
-    b.paint('+y', [12, 4, 17], [16, 5, 21], 'ceramic');                                         // landing patch, 14 m under the lip
+    b.paint('+y', [12, 4, 17], [16, 5, 20], 'ceramic');                                         // landing patch, 14 m under the lip
+    // the same net as in the first chamber: every fall off the lip ends on the patch. Its lit rim is what can be seen of it from the deck
+    b.grate([12, 4, 20], [16, 17.2, 20.12]).grate([16, 6.6, 17], [16.12, 17.2, 20]);
+    for (const y of [6.4, 11.8, 17.1]) b.box([12, y, 20.12], [16.3, y + 0.2, 20.3], 'brass').box([16.12, y, 17], [16.3, y + 0.2, 20.12], 'brass');
+    b.box([12, 17.3, 20.02], [16.3, 17.4, 20.3], 'glow').box([16.02, 17.3, 17], [16.3, 17.4, 20.02], 'glow').box([16.12, 4, 20.12], [16.3, 17.3, 20.3], 'brass');
     b.paint('+z', [3, 18, 9], [17, 23, 10], 'ceramic').paint('+x', [3, 18, 9], [4, 22, 12], 'ceramic'); // the white corner of the deck
     b.fill([24, 3, 17], [29, 15, 29]).fill([30, 3, 17], [31, 12, 29]);                          // exit island and the far half of its dam
     b.fill([56, 3, 17], [63, 15, 29]);                                                          // shelf
     b.paint('-x', [62, 20, 17], [63, 30, 29], 'void').paint('-x', [62, 15, 19], [63, 20, 27], 'ceramic');
     frame(b, '-x', 63, [17, 29], [20, 30], { cut: 2.5 });
     for (const z of [18.5, 27]) b.box([62.7, 15, z], [63, 20.4, z + 0.5], 'brass'); b.box([62.7, 19.9, 19], [63, 20.4, 27], 'brass'); // the panel's frame, to be read from 50 m
+    for (const z of [19.02, 26.88]) b.box([62.6, 15.2, z - 0.1], [62.7, 19.9, z + 0.1], 'glow'); b.box([62.6, 19.92, 19], [62.7, 20.12, 27], 'glow');
     // the lift stands behind a shutter until the pedestal has been pressed
     b.box([24.3, 15, 25.6], [24.7, 18.4, 26], 'brass').box([27.3, 15, 25.6], [27.7, 18.4, 26], 'brass').box([24.3, 18.4, 25.6], [27.7, 18.8, 26], 'brass').box([24.3, 15, 26], [24.5, 18.8, 29], 'graphite').box([27.5, 15, 26], [27.7, 18.4, 29], 'brass');
 
@@ -68,6 +73,11 @@ const def: LevelDef = {
     b.add(
       // the slab: six striped courses that travel as one, a hand's breadth above the floor
       ...[0, 1, 2, 3, 4, 5].map((i): MoverDef => ({ type: 'mover', id: `slab${i}`, size: [0.9, 1.95, 12], from: [29.05, 15.3 + i * 1.95, 17], to: [29.05, 1.3 + i * 1.95, 17], speed: 6, mat: i % 2 ? 'hull' : 'brass', when: 'b1' })),
+      // a hood over the tilted slab: a throw can only fall short until the key has been pressed, so it is not on offer before
+      { type: 'mover', id: 'hood', size: [4.3, 4, 4], from: [3.05, 15, 21], to: [3.05, 25.5, 21], speed: 3, mat: 'hull', when: 'pw' },
+      // whoever dies comes back where they stood: death is no way home from the shelf. The shelf counts only on the first visit: later the barrier may be up, and then a death must lead home
+      { type: 'checkpoint', id: 'cpDeck', box: { min: [3, 18, 9], max: [17, 22, 20] }, pos: [4, 18, 15.9], yaw: 257, repeat: true },
+      { type: 'checkpoint', id: 'cpShelf', box: { min: [56, 15, 17], max: [63, 19, 29] }, pos: [59.5, 15, 23], yaw: 90 },
       { type: 'cube', id: 'c1', kind: 'weighted', pos: [15, 18.4, 12] },
       { type: 'button', id: 'b1', pos: [11, 18, 14], dir: '+y', accepts: 'cube' },
       { type: 'pedestal', id: 'pw', pos: [59, 15, 19], dir: '+y' },

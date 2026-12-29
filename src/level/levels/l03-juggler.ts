@@ -63,11 +63,12 @@ const def: LevelDef = {
     b.fill([58, 3, 14], [64, 13, 20], { top: 'graphite', sides: 'graphite' }).fill([62, 13, 13], [64, 20, 21], 'graphite'); thrower(b, [59, 14, 17], -1); // a dark board behind it, or it drowns in the daylight
     for (const z of [13, 20.75]) b.box([61.9, 13, z], [62, 20, z + 0.25], 'brass'); b.box([61.9, 19.75, 13.25], [62, 20, 20.75], 'brass');
     // tray
-    b.fill([35, 3, 6], [39, 12, 10], 'graphite').fill([39, 3, 6], [41, 11, 10], 'graphite').fill([41, 3, 6], [42, 12, 10], 'brass').glass([41.4, 12, 6], [41.7, 17, 10]); // the end is glass: whoever lands here looks at the plate across the hall
-    b.box([37.4, 12, 6], [41, 13.2, 6.7], 'brass').box([35, 12, 6], [37.4, 12.9, 6.7], 'brass').box([35, 12, 9.3], [41, 13.2, 10], 'brass').box([39, 11, 6], [41, 12, 6.7], 'brass').box([39, 11, 9.3], [41, 12, 10], 'brass');
-    b.glass([35, 13.2, 9.6], [41, 17, 9.9]).glass([37.4, 13.2, 6.1], [41, 17, 6.4]);
-    // the way out of the tray: over the low rail, onto a pad of its own
-    b.fill([35, 3, 3], [39, 12, 6], { top: 'graphite', sides: 'graphite' }).box([37.4, 12, 3], [37.6, 13.2, 6], 'brass').box([35, 12, 3], [37.4, 16, 3.2], 'hull');
+    b.fill([35, 3, 6], [39, 12, 10], 'graphite').fill([39, 3, 6], [41, 11, 10], 'graphite').fill([41, 3, 6], [42, 12, 10], 'brass').grate([41.4, 12, 6], [41.6, 17, 10]); // the end is a net: whoever lands here sees the plate across the hall, and a shot at it passes
+    for (const z of [6, 9.8]) b.box([41.3, 12, z], [41.7, 17.2, z + 0.2], 'brass'); b.box([41.3, 17, 6.2], [41.7, 17.2, 9.8], 'brass').box([35, 17, 9.6], [41.3, 17.15, 9.9], 'brass').box([37.4, 17, 6.1], [41.3, 17.15, 6.4], 'brass').box([35, 12.4, 9.55], [35.15, 17, 9.95], 'brass').box([37.4, 13.2, 6.05], [37.55, 17, 6.45], 'brass');
+    b.box([37.4, 12, 6], [41, 12.4, 6.7], 'brass').box([35, 12, 6], [37.4, 12.5, 6.4], 'brass').box([35, 12, 9.3], [41, 12.4, 10], 'brass').box([39, 11, 6], [41, 12, 6.7], 'brass').box([39, 11, 9.3], [41, 12, 10], 'brass');
+    b.glass([35, 12.4, 9.6], [41.3, 17, 9.9]).glass([37.4, 12.4, 6.1], [41.3, 17, 6.4]);
+    // the way out of the tray: over the low sill, onto a wide landing with a rail and a pad of its own
+    b.fill([31, 3, 3], [39, 12, 6], { top: 'graphite', sides: 'graphite' }).box([31, 12, 5.8], [34, 13.2, 6], 'brass').box([31, 12, 3], [31.2, 13.2, 5.8], 'brass').box([31.4, 13.1, 5.76], [33.8, 13.18, 5.8], 'glow').box([37.4, 12, 3], [37.6, 13.2, 6], 'brass').box([35, 12, 3], [37.4, 16, 3.2], 'hull');
 
     // the lantern
     b.fill([28, 10, 13], [39, 12, 21], 'brass');
@@ -104,6 +105,9 @@ const def: LevelDef = {
       { type: 'pedestal', id: 'raise', pos: [19.4, 12.05, 30.4], dir: '+y', hold: 14 },
       { type: 'pad', id: 'padOut', pos: [36.2, 12, 4.4], dir: '+y', target: [17, 12, 13], apex: 5 },
       { type: 'mover', id: 'tablet', size: [2, 3, 2], from: [38, 13.35, 26], to: [38, 21.35, 26], speed: 5, mat: 'ceramic', when: 'raise' },
+      // whoever dies comes back on the side they fell from: death is not the way out of the tray
+      { type: 'checkpoint', id: 'cpDeck', box: { min: [3, 12, 3], max: [21, 15, 33] }, pos: [7.5, 12, 19], yaw: 262, repeat: true },
+      { type: 'checkpoint', id: 'cpTray', box: { min: [31, 11, 3], max: [41.3, 14, 10] }, pos: [36.4, 12, 8], yaw: 20, repeat: true },
       { type: 'button', id: 'tray', pos: [40, 11, 8], dir: '+y', accepts: 'cube' },
       { type: 'door', id: 'lamp', box: { min: [38.3, 12, 14], max: [38.7, 21, 20] }, through: 'x', when: 'tray' },
       { type: 'hazard', id: 'acid', box: { min: [11, 2, 3], max: [65, 5, 33] }, kind: 'acid' },
@@ -116,7 +120,7 @@ const def: LevelDef = {
       { type: 'sign', id: 's_exit', pos: [28, 11, 17], dir: '-x', icon: 'exit', size: 1.5 },
       { type: 'sign', id: 's_tray', pos: [35, 10.4, 8], dir: '-x', icon: 'button', size: 2 },
       { type: 'sign', id: 's_up', pos: [38, 11, 27], dir: '-x', icon: 'arrow_up', size: 1.4 },
-      { type: 'sign', id: 's_raise', pos: [19.4, 14.4, 33], dir: '-z', icon: 'arrow_up', text: 'tablet', size: 1.8 },
+      { type: 'sign', id: 's_raise', pos: [19.4, 14.4, 33], dir: '-z', icon: 'timer', text: 'tablet up: 14 s', size: 1.8 },
       { type: 'sign', id: 's_fling2', pos: [62, 17.6, 17], dir: '-x', icon: 'fling', size: 3.4 },
       { type: 'sign', id: 's_out', pos: [36.2, 14.5, 3.2], dir: '+z', icon: 'pad', text: 'way out', size: 1.9 },
       { type: 'sign', id: 's_fling', pos: [13.6, 17, 3], dir: '+z', icon: 'fling', size: 2.4 },

@@ -6,7 +6,7 @@ import { frame, gate } from '../parts';
 // ribbon windows that become tower windows, and a street with kerbs, benches and lamp posts that grows out of the east wall.
 const def: LevelDef = {
   id: 'l04', index: 4, title: 'The Opposite Wall', tagline: 'Please remain on the floor. There is only one.',
-  theme: ACT1, size: [70, 48, 50], riftGravity: true, spawn: { pos: [5.8, 2, 31.5], yaw: -58 }, par: { time: 45, rifts: 3 },
+  theme: ACT1, size: [70, 48, 50], riftGravity: true, spawn: { pos: [5.8, 2, 31.5], yaw: -74, pitch: 13 }, par: { time: 45, rifts: 3 },
   hints: [
     'Notice where you land, not where you come out.',
     'Fall into a rift, and whatever faces the exit becomes your floor. The lift is above the ceiling, so you want to land up there.',
@@ -21,7 +21,7 @@ const def: LevelDef = {
     b.carve([2, 2, 11], [62, 28, 39]);
     // goal: a bright shaft in the ceiling, and the lift room at its top
     b.carve([41, 28, 21], [48, 42, 29], { walls: 'glow', ceil: 'brass' });
-    b.paint('+x', [41, 28, 21], [42, 42, 29], 'graphite').paint('-x', [47, 28, 21], [48, 31, 29], 'graphite');
+    b.paint('+x', [41, 28, 21], [42, 42, 29], 'graphite').paint('-x', [47, 28, 21], [48, 31, 29], 'glow').paint('-x', [47, 28, 23], [48, 31, 27], 'graphite'); // the side that is seen from the start: light, and the sign of the lift between
     b.carve([48, 31, 21], [62, 42, 29], { floor: 'brass', walls: 'graphite', ceil: 'graphite' });
     b.paint('-x', [61, 33, 22], [62, 41, 28], 'void'); frame(b, '-x', 62, [22, 28], [33, 41], { cut: 1.5 }); gate(b, '-x', 61, 25, 31, 1.75, 3.7, 2);
     b.paint('-y', [51, 41, 23], [60, 42, 27], 'glow').paint('+z', [50, 33, 21], [61, 38, 22], 'glow').paint('-z', [50, 33, 28], [61, 38, 29], 'glow');
@@ -30,8 +30,8 @@ const def: LevelDef = {
     for (const [x0, x1, z0, z1] of [[40, 40.5, 20, 30], [48.5, 49, 20, 30], [40.5, 48.5, 20, 20.5], [40.5, 48.5, 29.5, 30]]) b.box([x0, 25.3, z0], [x1, 25.6, z1], 'glow').box([x0, 25.6, z0], [x1, 25.75, z1], 'brass');
     for (const x of [40.2, 48.7]) for (const z of [20.2, 29.7]) b.box([x, 25.75, z], [x + 0.1, 28, z + 0.1], 'brass');
 
-    // ceiling: white coffers between light bands. Harmless: a ceiling rift only drops you back to the floor.
-    b.paint('-y', [6, 27, 14], [40, 28, 36], 'ceramic').paint('-y', [49, 27, 14], [57, 28, 36], 'ceramic');
+    // ceiling: dark, between light bands, so that the shaft is the one bright thing up there and nobody tries a rift on it
+    b.paint('-y', [2, 27, 11], [62, 28, 39], 'graphite');
     for (const x of [9, 17, 25, 33, 57]) b.paint('-y', [x, 27, 13], [x + 2, 28, 37], 'glow');
     b.paint('-y', [40, 27, 20], [49, 28, 30], 'brass');
 
@@ -90,9 +90,9 @@ const def: LevelDef = {
       b.box([E - 0.5, y, z - 0.25], [E - 0.42, y + 2, z + 0.25], 'brass').box([E - 0.95, y, z + s * 0.25 - 0.04], [E - 0.5, y + 2, z + s * 0.25 + 0.04], 'brass');
       for (const k of [0.2, 1.7]) b.box([E - 0.42, y + k, z - 0.2], [E, y + k + 0.1, z + 0.2], 'graphite');
     };
-    bench(9, 20, -1); bench(17, 20, -1); bench(9, 30, 1); bench(15.5, 30, 1);
+    bench(9, 20, -1); bench(17, 20, -1); // none on the side of the white patch: they stood in the line of fire
     // planters and a kiosk
-    for (const [y, z] of [[11.6, 19.6], [19.6, 19.6], [11.6, 29.6]]) b.box([E - 0.6, y, z], [E, y + 1.6, z + 0.8], 'brass').box([E - 0.75, y + 0.1, z + 0.1], [E - 0.6, y + 1.5, z + 0.7], 'graphite');
+    for (const [y, z] of [[11.6, 19.6], [19.6, 19.6]]) b.box([E - 0.6, y, z], [E, y + 1.6, z + 0.8], 'brass').box([E - 0.75, y + 0.1, z + 0.1], [E - 0.6, y + 1.5, z + 0.7], 'graphite');
     b.fill([59, 2, 11], [62, 6, 18], 'graphite'); b.paint('-x', [58, 3, 12], [59, 5, 17], 'glow');
 
     // brass frame round the west strip and the west light wall
@@ -112,11 +112,12 @@ const def: LevelDef = {
       { type: 'trigger', id: 'say_ceiling', box: { min: [41, 39, 21], max: [51, 42, 29] }, say: 'l04_mid2' },
       { type: 'sign', id: 'num', pos: [2, 5, 35.5], dir: '+x', icon: 'number', size: 3 },
       { type: 'sign', id: 's_exit', pos: [44.5, 2.02, 20], dir: '+y', icon: 'exit', size: 1.6 },
+      { type: 'sign', id: 's_lift', pos: [48, 29.5, 25], dir: '-x', icon: 'exit', size: 2.6 },
       { type: 'sign', id: 's_plumb', pos: [2, 6, 31], dir: '+x', icon: 'plumb', size: 1.6 },
       { type: 'sign', id: 's_grav', pos: [12, 3.5, 24], dir: '-x', icon: 'gravity', size: 1.8 },
       { type: 'prop', id: 'clock', model: 'clock', pos: [62, 10, 36.5], dir: '-x', scale: 2 },
-      { type: 'prop', id: 'pl1', model: 'planter', pos: [14, 2, 14], yaw: 0 }, { type: 'prop', id: 'pl2', model: 'planter', pos: [14, 2, 36], yaw: 180 },
-      { type: 'prop', id: 'bn1', model: 'bench', pos: [20, 2, 14], yaw: 0 }, { type: 'prop', id: 'bn2', model: 'bench', pos: [20, 2, 36], yaw: 180 },
+      { type: 'prop', id: 'pl2', model: 'planter', pos: [14, 2, 36], yaw: 180 },
+      { type: 'prop', id: 'bn2', model: 'bench', pos: [20, 2, 36], yaw: 180 },
     );
   },
   *solution(b) {

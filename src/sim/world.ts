@@ -192,7 +192,11 @@ export class World implements WorldView {
         case 'trigger':
           if (!e.on && w && (!d.box || (d.speed ? this.rushes(d.box, d.speed) : this.hullIn(d.box)))) { this.setOn(e, true); if (d.say) this.emit({ t: 'say', line: d.say }); if (d.toast) this.emit({ t: 'toast', text: d.toast }); }
           break;
-        case 'checkpoint': if (!e.on && this.hullIn(d.box)) { this.setOn(e, true); this.spawn = { pos: v3(d.pos), yaw: d.yaw }; this.emit({ t: 'checkpoint', id: e.id }); } break;
+        case 'checkpoint':
+          if ((!e.on || d.repeat) && !p.dead && this.hullIn(d.box)) {
+            const at = v3(d.pos), news = !e.on && !this.spawn.pos.equals(at); if (!e.on) this.setOn(e, true);
+            if (!this.spawn.pos.equals(at)) this.spawn = { pos: at, yaw: d.yaw }; if (news) this.emit({ t: 'checkpoint', id: e.id });
+          } break;
         case 'button': {
           const n = dirVec(d.dir); let on = false; const acc = d.accepts ?? 'any';
           if (acc !== 'cube' && !p.dead && p.down.dot(n) < -0.5) { A.copy(p.pos).sub(e.pos); const hn = A.dot(n) - this.h / 2; A.addScaledVector(n, -A.dot(n)); if (hn < 0.12 && hn > -0.3 && Math.max(Math.abs(A.x), Math.abs(A.y), Math.abs(A.z)) < 0.95) on = true; }
@@ -659,7 +663,7 @@ export class World implements WorldView {
     for (const e of this.ents) {
       if (!e.alive || (e.type !== 'cube' && e.type !== 'pedestal' && e.type !== 'sentry')) continue;
       const c = e.pos.clone(); if (e.type === 'pedestal') c.addScaledVector(dirVec((e.def as DefOf<'pedestal'>).dir), 1.0); else if (e.type === 'sentry') c.y += 0.8;
-      const reach = e.type === 'cube' ? 2.9 : 2.5; const opts: Vector3[] = [c]; if (this.linked) for (const id of ['a', 'b'] as RiftId[]) opts.push(this.mapPoint(id, c));
+      const reach = e.type === 'cube' ? 2.9 : 3.1; const opts: Vector3[] = [c]; if (this.linked) for (const id of ['a', 'b'] as RiftId[]) opts.push(this.mapPoint(id, c));
       for (let i = 0; i < opts.length; i++) {
         const d = opts[i].clone().sub(p.eye), L = d.length(); if (L > reach) continue; d.divideScalar(L); const s = d.dot(f) + (L < 1.2 ? 0.08 : 0); if (s <= bs) continue;
         const r = this.cast(p.eye, d, L, (q) => q.owner === e.id || q.kind === 'grate' && false || q.kind === 'bridge' && false, null, Y, 1);

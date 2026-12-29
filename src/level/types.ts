@@ -87,8 +87,8 @@ export interface HazardDef extends Base { type: 'hazard'; box: Box; kind: 'acid'
 export interface SentryDef extends Base { type: 'sentry'; pos: Vec3; yaw: number; }
 /** Level exit lift. Touching the inside (2x3x2 m) finishes the level when `when` is true. dir = way the doorway faces. */
 export interface ExitDef extends Base { type: 'exit'; pos: Vec3; dir: Dir; when?: Expr; }
-/** Respawn point, activated by entering the box. */
-export interface CheckpointDef extends Base { type: 'checkpoint'; box: Box; pos: Vec3; yaw: number; }
+/** Respawn point, activated by entering the box. `repeat`: every time the box is entered, not only the first. */
+export interface CheckpointDef extends Base { type: 'checkpoint'; box: Box; pos: Vec3; yaw: number; repeat?: boolean; }
 /** Memory cell: becomes true when `set` is true, false when `reset` is true. */
 export interface LatchDef extends Base { type: 'latch'; set: Expr; reset?: Expr; }
 /** speed = fires instead when the player or a cube passes the box at least this fast. */

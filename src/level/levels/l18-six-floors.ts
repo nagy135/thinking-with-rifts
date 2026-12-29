@@ -1,4 +1,4 @@
-import type { Dir, LevelDef, Mat, Vec3 } from '../types';
+import type { Dir, EntityDef, LevelDef, Mat, Vec3 } from '../types';
 import { ACT4 } from '../themes';
 import { greatWindow } from '../window';
 
@@ -9,10 +9,15 @@ const def: LevelDef = {
   id: 'l18', index: 18, title: 'Six Floors', tagline: 'Down is down. Down is down. Down is... where are you going?',
   theme: ACT4, size: [68, 68, 79], riftGravity: true, spawn: { pos: [34, 4, 73], yaw: 0, pitch: 30 }, par: { time: 150, rifts: 8 },
   hints: [
-    'Everything is lit and you are still on the ground. Which weight should have waited?',
+    'Three buttons, three weights, and one of the buttons takes a way away from you. Which weight has to wait until the end, and where should you be standing by then?',
     'The button on the side with three lights shuts the gate, and the recess behind it is your only way off the ground. Be off the ground before you press it.',
     'With two buttons down, fire at the patch in the ground from the side with two lights, then walk into the recess behind the gate: you fall to that side, and the third cube is there. Drop it through the framed patch in that side and out of the one in the side with four lights. Then move that second rift to the patch in the ground, right under the tip of the weight, and follow through the same hole.',
   ],
+  hintsLater: { when: 'hatch', hints: [
+    'The weight has opened its tip, and the tip looks straight down at the lit patch in the ground. Which way would you have to fall to get in?',
+    'You have to fall up, out of the patch in the ground. Whoever stands on the side with two lights can do that: step into a patch there and come out down here. Whoever stands on the ground has pressed the last button too early.',
+    'On the side with two lights, one rift belongs in the framed patch there and the other one in the lit patch in the ground, right under the tip. Drop into the near one and you fall up into the weight. If you are on the ground, the gate is shut for good: start the chamber again and press the button behind that gate last, from the side with two lights.',
+  ] },
   build(b) {
     b.carve([4, 4, 4], [64, 64, 64], { floor: 'graphite', ceil: 'hull', '+z': 'concrete', '-z': 'void', '+x': 'hull', '-x': 'graphite' });
     for (let i = 0; i < 6; i++) for (let j = 0; j < 6; j++) if ((i + j) % 2) b.paint('-x', [63, 4 + i * 10, 4 + j * 10], [64, 14 + i * 10, 14 + j * 10], 'concrete');
@@ -66,12 +71,14 @@ const def: LevelDef = {
     b.paint('-z', [32, 32, 76], [36, 36, 77], 'glow');
     for (const u of [N[0], N[2]]) for (const v of N) pip('-y', u, v, 'brass');
     // the one on the ground
-    for (const [x0, z0, x1, z1] of [[30, 30, 38, 31], [30, 36, 38, 37], [30, 31, 31, 36], [37, 31, 38, 36]]) b.paint('+y', [x0, 4, z0], [x1, 5, z1], 'glow');
+    // a broad dark apron with a slim line of light round it, so that the patch is the one white thing down there, from sixty metres too
+    for (const [x0, z0, x1, z1] of [[30, 30, 38, 30.25], [30, 37.75, 38, 38], [30, 30.25, 30.25, 37.75], [37.75, 30.25, 38, 37.75]]) b.box([x0, 4, z0], [x1, 4.04, z1], 'glow');
 
-    // patches. Each takes exactly one rift; the L shapes take it standing or lying
+    // patches. Each takes exactly one rift; the L shape takes it standing or lying
     const bar = (lo: Vec3, hi: Vec3) => b.box(lo, hi, 'brass');
-    b.paint('+y', [32, 4, 32], [35, 5, 35], 'ceramic').paint('+y', [32, 4, 34], [33, 5, 35], 'graphite');
-    bar([31.8, 4, 31.8], [35.2, 4.04, 32]); bar([35, 4, 32], [35.2, 4.04, 34.7]); bar([33.5, 4, 34.5], [35, 4.04, 34.7]); bar([33.3, 4, 33.5], [33.5, 4.04, 34.7]); bar([32.3, 4, 33.5], [33.3, 4.04, 33.7]); bar([32.3, 4, 32], [32.5, 4.04, 33.5]);
+    // the one on the ground is a plain square of 2.7 m, in the middle under the hatch: a rift fits at any roll, a second one (2.8 m side by side) does not
+    b.paint('+y', [32, 4, 32], [36, 5, 36], 'ceramic');
+    for (const [x0, z0, x1, z1] of [[31.2, 31.2, 36.8, 32.65], [31.2, 35.35, 36.8, 36.8], [31.2, 32.65, 32.65, 35.35], [35.35, 32.65, 36.8, 35.35]]) bar([x0, 4, z0], [x1, 4.05, z1]);
     b.carve([2, 4, 55], [4, 8, 59], { walls: 'graphite', ceil: 'glow' }).carve([1, 4, 56], [2, 7, 58], { walls: 'graphite' });
     bar([2, 4, 56], [2.2, 6.75, 56.25]); bar([2, 4, 57.75], [2.2, 6.75, 58]); bar([2, 6.5, 56.25], [2.2, 6.75, 57.75]);
     b.paint('-x', [63, 30, 12], [64, 33, 15], 'ceramic').paint('-x', [63, 32, 12], [64, 33, 13], 'graphite');
@@ -87,7 +94,7 @@ const def: LevelDef = {
     // Mesh chutes from each patch to its socket. Shots pass, weights do not: a careless drop still arrives, sixty metres later.
     // Wide all the way, then a brass funnel, then a throat. Its first metres are closed to calm the weight down, the last ones open so that whoever flies along can climb out.
     const W = 2.6, N1 = 1.35, g = 0.1;
-    const chute = (axis: 'x' | 'z', s: 1 | -1, end: number, y: number, v: number, from: { top: number; low: number | null; side: number }, gap?: [number, number]) => {
+    const chute = (axis: 'x' | 'z', s: 1 | -1, end: number, y: number, v: number, from: { top: number; low: number | null; side: number; view?: number }, gap?: [number, number]) => {
       const B = (kind: 'grate' | 'brass', a0: number, a1: number, y0: number, y1: number, v0: number, v1: number) => {
         const lo = Math.min(a0, a1), hi = Math.max(a0, a1); const mn: Vec3 = axis === 'x' ? [lo, y0, v0] : [v0, y0, lo], mx: Vec3 = axis === 'x' ? [hi, y1, v1] : [v1, y1, hi];
         if (kind === 'grate') b.grate(mn, mx); else b.box(mn, mx, 'brass');
@@ -95,7 +102,7 @@ const def: LevelDef = {
       const floor = from.low === null, lowW = floor ? N1 : W, k = end - s * 9, t = end - s * 7.75;
       const run = (a0: number, f: (a: number, c: number) => void) => { if (gap && (gap[0] - a0) * s > 0) { f(a0, gap[0]); f(gap[1], k); } else f(a0, k); };
       run(from.top, (a, c) => B('grate', a, c, y + W, y + W + g, v - W, v + W)); if (!floor) run(from.low!, (a, c) => B('grate', a, c, y - W - g, y - W, v - W, v + W));
-      for (const q of [-1, 1]) run(from.side, (a, c) => B('grate', a, c, y - lowW, y + W, q < 0 ? v - W - g : v + W, q < 0 ? v - W : v + W + g));
+      for (const q of [-1, 1]) run(q > 0 ? from.view ?? from.side : from.side, (a, c) => B('grate', a, c, y - lowW, y + W, q < 0 ? v - W - g : v + W, q < 0 ? v - W : v + W + g));
       // funnel
       const m = (W + N1) / 2, mid = (k + t) / 2, at = (yy: number, vv: number): Vec3 => axis === 'x' ? [mid, yy, vv] : [vv, yy, mid], yaw = (na: number, nv: number) => (axis === 'x' ? Math.atan2(na, nv) : Math.atan2(nv, na)) * 180 / Math.PI;
       b.panel(at(y + m, v), yaw(-s, 0), -45, 2 * W, 1.85, 'brass', 0.1); if (!floor) b.panel(at(y - m, v), yaw(-s, 0), 45, 2 * W, 1.85, 'brass', 0.1);
@@ -109,7 +116,7 @@ const def: LevelDef = {
     };
     chute('x', 1, 64, 5.35, 57, { top: 4, low: null, side: 7.4 }, [30, 37]); // J to the east, with a passage in front of the entrance
     chute('x', -1, 4, 31.25, 13.7, { top: 63.8, low: 63.8, side: 63.8 });      // X to the west
-    chute('z', 1, 64, 21.5, 13, { top: 6.4, low: 6.4, side: 4 });              // Z to the south; its gateway shows from which side the patch takes a shot
+    chute('z', 1, 64, 21.5, 13, { top: 6.4, low: 6.4, side: 4, view: 10 });              // Z to the south; its gateway shows from which side the patch takes a shot. The side toward the weight starts later (view), so that whoever stands here sees the patch in the ground without mesh
     // floor lines on every side (not in the corner fields, where they would catch somebody falling): the same grid for whoever stands on it
     for (const q of [25, 43]) {
       b.box([4, q, 4], [59.5, q + 0.2, 4.08], 'brass').box([q, 4, 4], [q + 0.2, 64, 4.08], 'brass');
@@ -120,7 +127,7 @@ const def: LevelDef = {
     for (const x of [14, 54]) for (const z of [14, 54]) for (const y of [15, 53]) b.light({ kind: 'point', pos: [x, y, z], color: '#e8ecff', intensity: 160, radius: 1 });
     // the weight is the star of the room: light from the entrance and from high on the left, nothing on the walls behind it
     b.light({ kind: 'spot', pos: [34, 9, 70], dir: [0, 0.52, -0.85], angle: 20, color: '#fff0d4', intensity: 1900 }).light({ kind: 'spot', pos: [8, 54, 60], dir: [0.66, -0.4, -0.64], angle: 22, color: '#dfe8ff', intensity: 1300 });
-    b.light({ kind: 'spot', pos: [34, 11.8, 34], dir: [0, -1, 0], angle: 26, color: '#fff2dc', intensity: 70 });
+    b.light({ kind: 'spot', pos: [34, 11.8, 34], dir: [0, -1, 0], angle: 20, color: '#ffffff', intensity: 420 });
 
     b.add(
       { type: 'cube', id: 'c1', kind: 'weighted', pos: [31, 4.4, 52] }, { type: 'cube', id: 'c2', kind: 'weighted', pos: [37, 4.4, 52] },
@@ -137,6 +144,8 @@ const def: LevelDef = {
       { type: 'plumb', id: 'rise', box: { min: [31, 26, 31], max: [37, 39, 37] }, down: '+y', when: all },
       { type: 'bridge', id: 'rayW', pos: [22.94, 39, 34], dir: '-x', side: 'z', when: all }, { type: 'bridge', id: 'rayE', pos: [45, 39, 34], dir: '+x', side: 'z', when: all },
       { type: 'bridge', id: 'rayN', pos: [34, 39, 23], dir: '-z', side: 'x', when: all }, { type: 'bridge', id: 'rayS', pos: [34, 27.5, 45.06], dir: '+z', side: 'x', when: all },
+      // and four lamps rise out of the ground round the patch under it
+      ...[[30, 30], [37.6, 30], [30, 37.6], [37.6, 37.6]].map(([x, z], i): EntityDef => ({ type: 'mover', id: `lamp${i}`, size: [0.4, 5, 0.4], from: [x, -1.05, z], to: [x, 4, z], speed: 4, mat: 'glow', when: all })),
       { type: 'exit', id: 'exit', pos: [29.2, 30, 40.4], dir: '+x' },
       { type: 'trigger', id: 'say1', when: 'bs & be', say: 'l18_mid2' }, { type: 'trigger', id: 'say2', box: { min: [4, 8, 4], max: [60, 60, 6] }, say: 'l18_mid' },
       { type: 'trigger', id: 'say3', when: all, say: 'l18_open' }, { type: 'trigger', id: 'say4', box: { min: [27, 30, 37], max: [41, 33, 43] }, say: 'l18_top' },
@@ -156,15 +165,15 @@ const def: LevelDef = {
     );
   },
   *solution(b) {
-    const Y: Vec3 = [34.2, 4, 33.2], J: Vec3 = [2, 5.2, 57], X: Vec3 = [64, 30.8, 14], Z: Vec3 = [13, 21.5, 4];
+    const Y: Vec3 = [34.1, 4, 34], J: Vec3 = [2, 5.2, 57], X: Vec3 = [64, 30.8, 14], Z: Vec3 = [13, 21.5, 4];
     // two weights from the ground: one south, one east
     yield* b.walk([32.2, 4, 53.6]); yield* b.grab('c1'); yield* b.walk([34.2, 4, 40]);
     yield* b.shoot('a', Y, 0.6); yield* b.shoot('b', Z, 0.4);
-    yield* b.walk([34.2, 4, 35.05]); yield* b.look([34.2, 4, 33.2]); yield* b.wait(0.4); yield* b.drop(); yield* b.until(() => b.on('bs'), 'south button', 8);
+    yield* b.walk([34.1, 4, 35.85]); yield* b.look([34.1, 4, 34]); yield* b.wait(0.4); yield* b.drop(); yield* b.until(() => b.on('bs'), 'south button', 8);
     yield* b.walk([37, 4, 50.4]); yield* b.grab('c2'); yield* b.walk([34, 4, 58]); yield* b.shoot('b', J, 0.5);
-    yield* b.walk([34.2, 4, 35.05]); yield* b.look([34.2, 4, 33.2]); yield* b.wait(0.4); yield* b.drop(); yield* b.until(() => b.on('be'), 'east button', 8);
+    yield* b.walk([34.1, 4, 35.85]); yield* b.look([34.1, 4, 34]); yield* b.wait(0.4); yield* b.drop(); yield* b.until(() => b.on('be'), 'east button', 8);
     // north floor
-    yield* b.walk([37.5, 4, 34]); yield* b.walk([34.2, 4, 28]); yield* b.shoot('a', Y, 0.6);
+    yield* b.walk([37.5, 4, 34]); yield* b.walk([34.1, 4, 28]); yield* b.shoot('a', Y, 0.6);
     yield* b.walk([28, 4, 36]); yield* b.walk([23, 4, 50]); yield* b.walk([21, 4, 53.2]); yield* b.walk([5.8, 4, 53.4]); yield* b.walk([5.8, 4, 57]); yield* b.enter('b'); yield* b.land();
     yield* b.walk([42, 20, 4]); yield* b.grab('c3'); yield* b.walk([20, 27, 4]); yield* b.walk([13, 27, 4]);
     yield* b.shoot('a', Z, 0.4); yield* b.shoot('b', X, 0.6);

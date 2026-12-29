@@ -6,11 +6,11 @@ import { greatWindow } from '../window';
 // stand upright on one of them. Every patch faces the shrine a fall out of it should reach.
 const def: LevelDef = {
   id: 'l14', index: 14, title: 'Let Go', tagline: 'The cube is not lost. It has simply formed an opinion.',
-  theme: ACT4, size: [70, 42, 44], riftGravity: true, spawn: { pos: [9, 2, 15], yaw: -90 }, par: { time: 70, rifts: 5 },
+  theme: ACT4, size: [70, 42, 44], riftGravity: true, spawn: { pos: [9, 2, 18], yaw: -90 }, par: { time: 70, rifts: 5 },
   hints: [
     'Count who needs to be where. Do you all need the same floor?',
     'A cube falling through a rift takes its own new down. You can stay behind.',
-    'Link the framed patch in the floor with the one at the end of the long lying cage and drop a cube into the floor: it falls along the cage onto the plates. Then link the floor with the framed patch on the wall with the number, and fall through with the other cube. You now stand on the wall with the lift door. Link the patch beside you there with the floor again and drop the cube in: it falls to the ceiling.',
+    'Link the framed patch in the floor with the one at the open end of the long lying cage and drop a cube into the floor: it falls along the cage onto the plates. Then link the floor with the framed patch on the wall with the number, and fall through with the other cube. You now stand on the wall with the lift door. Link the patch beside you there with the floor again and drop the cube in: it falls to the ceiling.',
   ],
   build(b) {
     b.defaults = { floor: 'hull', ceil: 'hull', walls: 'hull' };
@@ -55,22 +55,26 @@ const def: LevelDef = {
     // Cages from each patch to the shrine it faces. A dropped cube always clips the rift's rim and wanders; the cage brings it home anyway.
     // Lattice, so you can shoot through, with room to walk under both ends.
     // Each end has a doorway, two at the floor: the north side at the east patch, the south side at the west shrine, south on the ceiling.
-    const g = 0.1; for (const y of [19 - g, 23]) b.grate([6, y, 27 - g], [54, y + g, 31 + g]); b.grate([6, 19, 27 - g], [51.9, 23, 27]).grate([8.3, 19, 31], [54, 23, 31 + g]);
+    const g = 0.1, OPEN = 45; // the lying cage stops short of the far patch, below and at the side: from the start you see the patch bare
+    b.grate([6, 23, 27 - g], [54, 23 + g, 31 + g]).grate([6, 19 - g, 27 - g], [OPEN, 19, 31 + g]).grate([6, 19, 27 - g], [OPEN, 23, 27]).grate([8.3, 19, 31], [54, 23, 31 + g]);
     b.grate([26 - g, 4.1, 17 - g], [26, 36, 21 + g]).grate([30, 2, 17 - g], [30 + g, 36, 21 + g]).grate([26, 4.1, 17 - g], [30, 36, 17]).grate([26, 2, 21], [30, 33.7, 21 + g]);
     // the shrine doorways are narrow, so that people get out and cubes rarely do
     b.grate([6, 19, 31], [8.3, 20.2, 31 + g]).grate([6, 21.8, 31], [8.3, 23, 31 + g]);
     b.grate([26, 33.7, 21], [27.2, 36, 21 + g]).grate([28.8, 33.7, 21], [30, 36, 21 + g]);
-    for (const x of [8.05, 19.2, 30.1, 41, 51.9]) for (const [y0, y1, z0, z1] of [[18.65, 18.9, 26.65, 31.35], [23.1, 23.35, 26.65, 31.35], [18.9, 23.1, 26.65, 26.9], [18.9, 23.1, 31.1, 31.35]]) b.box([x, y0, z0], [x + 0.25, y1, z1], 'brass');
+    for (const x of [8.05, 20.4, 32.7, OPEN - 0.25]) for (const [y0, y1, z0, z1] of [[18.65, 18.9, 26.65, 31.35], [23.1, 23.35, 26.65, 31.35], [18.9, 23.1, 26.65, 26.9], [18.9, 23.1, 31.1, 31.35]]) b.box([x, y0, z0], [x + 0.25, y1, z1], 'brass');
     for (const y of [4.1, 13.8, 23.6, 33.45]) for (const [x0, x1, z0, z1] of [[25.65, 25.9, 16.65, 21.35], [30.1, 30.35, 16.65, 21.35], [25.9, 30.1, 16.65, 16.9], [25.9, 30.1, 21.1, 21.35]]) b.box([x0, y, z0], [x1, y + 0.25, z1], 'brass');
+    // the way into the standing cage: open on two sides up to the first ring. Posts, a lit lintel and a lit threshold say so
+    for (const [x, z] of [[25.65, 16.65], [25.65, 21.1], [30.1, 16.65]]) b.box([x, 2, z], [x + 0.25, 4.1, z + 0.25], 'brass');
+    b.box([25.57, 4.12, 16.9], [25.65, 4.33, 21.1], 'glow').box([25.9, 4.12, 16.57], [30.1, 4.33, 16.65], 'glow').box([25.7, 2, 16.9], [25.85, 2.03, 21.1], 'glow').box([25.9, 2, 16.7], [30.1, 2.03, 16.85], 'glow');
     // brass frames round the patches
     b.box([25.85, 2, 17.85], [29.15, 2.06, 18], 'brass').box([25.85, 2, 21], [29.15, 2.06, 21.15], 'brass').box([25.85, 2, 18], [26, 2.06, 21], 'brass').box([29, 2, 18], [29.15, 2.06, 21], 'brass');
-    b.box([53.9, 19.85, 27.85], [54, 20, 31.15], 'brass').box([53.9, 23, 27.85], [54, 23.15, 31.15], 'brass').box([53.9, 20, 27.85], [54, 23, 28], 'brass').box([53.9, 20, 31], [54, 23, 31.15], 'brass');
+    b.box([53.9, 19.6, 27.6], [54, 20, 31], 'brass').box([53.9, 20, 27.6], [54, 23, 28], 'brass').box([53.9, 23, 27.6], [54, 23.15, 31.15], 'brass').box([53.9, 19.6, 31], [54, 23, 31.15], 'brass');
     b.box([6, 7.85, 7.85], [6.1, 8, 11.15], 'brass').box([6, 11, 7.85], [6.1, 11.15, 11.15], 'brass').box([6, 8, 7.85], [6.1, 11, 8], 'brass').box([6, 8, 11], [6.1, 11, 11.15], 'brass');
     // plinth for the two cubes
     b.box([15.6, 2, 12.4], [18.4, 2.2, 17.6], 'brass');
 
     b.light({ kind: 'spot', pos: [27.5, 34, 19.5], dir: [0, -1, 0], angle: 9, color: '#ffffff', intensity: 2400 });
-    b.light({ kind: 'spot', pos: [30, 21.5, 29.5], dir: [1, 0, 0], angle: 12, color: '#ffffff', intensity: 900 });
+    b.light({ kind: 'spot', pos: [30, 21.5, 29.5], dir: [1, 0, 0], angle: 9, color: '#ffffff', intensity: 2600 });
     b.light({ kind: 'spot', pos: [28, 9.5, 9.5], dir: [-1, 0, 0], angle: 13, color: '#ffffff', intensity: 800 });
     b.light({ kind: 'spot', pos: [17, 20, 15], dir: [0, -1, 0], angle: 16, color: '#ffe6bf', intensity: 420 });
     b.light({ kind: 'spot', pos: [36, 27, 11], dir: [1, 0.08, 0], angle: 20, color: '#ffe6bf', intensity: 360 });
