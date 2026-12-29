@@ -83,4 +83,8 @@ illumination, light panels as real light sources, fog for depth, bloom only on t
 | 11 | l10 | Selvedge | III | B.md 5 |
 | 12 | l20 | Wavelength | III | A.md 5 |
 | 13-14 | l11-l12 | The Pilot Light, Load Bearing | III | B.md 6-7 |
-| 15-20 | l13-l18 | Toward Me, Let Go, Keepsake, The Tower Is Lying Down, On Edge, Six Floors (finale) | IV | C.md 2-7 |
+| 15-18 | l13-l16 | Toward Me, Let Go, Keepsake, The Tower Is Lying Down | IV | C.md 2-5 |
+| 19 | l21 | The Long Way Down Is Sideways | IV | src/level/levels |
+| 20-21 | l17-l18 | On Edge, Six Floors (finale, and the scene of the ending) | IV | C.md 6-7 |
+
+The order lives in `src/level/order.ts`; `index` in the level files is overwritten from it.
