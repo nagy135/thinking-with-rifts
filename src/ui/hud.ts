@@ -69,12 +69,12 @@ export class Hud {
       h('div', { class: 'in-main' }, h('h1', null, d.title), h('p', { class: 'tag' }, d.tagline), h('p', { class: 'in-foot' }, `Act ${ACTS[d.theme.act].num}, ${ACTS[d.theme.act].name}`))));
     this.el.append(el);
     const done = () => { if (this.intro === el) this.intro = null; el.remove(); };
-    if (reduced()) { el.animate([{ opacity: 0 }, { opacity: 1, offset: 0.08 }, { opacity: 1, offset: 0.92 }, { opacity: 0 }], { duration: 5200 }).onfinish = done; return; }
+    if (reduced()) { el.animate([{ opacity: 0 }, { opacity: 1, offset: 0.08 }, { opacity: 1, offset: 0.92 }, { opacity: 0 }], { duration: 4200 }).onfinish = done; return; }
     el.animate([
       { transform: 'translateY(-105%) rotate(0deg)', easing: 'cubic-bezier(.2,.75,.3,1)' },
       { transform: 'translateY(0) rotate(.9deg)', offset: 0.15, easing: 'ease-in-out' }, { transform: 'translateY(0) rotate(-.55deg)', offset: 0.27, easing: 'ease-in-out' },
       { transform: 'translateY(0) rotate(.25deg)', offset: 0.39, easing: 'ease-in-out' }, { transform: 'translateY(0) rotate(0deg)', offset: 0.5 },
-      { transform: 'translateY(0) rotate(0deg)', offset: 0.88, easing: 'cubic-bezier(.6,0,.9,.4)' }, { transform: 'translateY(-105%) rotate(0deg)' }], { duration: 5600 }).onfinish = done;
+      { transform: 'translateY(0) rotate(0deg)', offset: 0.88, easing: 'cubic-bezier(.6,0,.9,.4)' }, { transform: 'translateY(-105%) rotate(0deg)' }], { duration: 4600 }).onfinish = done;
   }
 
   update(dt: number, hintOpen: boolean): void {

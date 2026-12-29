@@ -7,7 +7,7 @@ import { animate, clamp, clock, h, plural, reduced, sound, svg, two } from './do
 import { logo } from './logo';
 import { dial } from './dial';
 import { ACTIONS, defaults, keyName, type Action } from './settings';
-import { ACTS, CREDITS, REMARKS, TIPS } from './text';
+import { ACTS, CREDITS, PLUMB, REMARKS, TIPS } from './text';
 import type { Nav } from './nav';
 
 export interface Screen { el: HTMLElement; back?: () => void; focus?: HTMLElement | null }
@@ -235,7 +235,7 @@ export function results(world: WorldView, hints: number, demo: boolean, best: Le
       tr('Rifts', String(stats.rifts), String(par.rifts), best ? String(best.rifts) : '', stats.rifts, par.rifts, best?.rifts),
       tr('Deaths', String(stats.deaths), '0', best ? String(best.deaths) : '', stats.deaths, 0, best?.deaths),
       tr('Hints', demo ? `${hints}, with demonstration` : String(hints), '0', best ? String(best.hints) : '', hints, 0, best?.hints)));
-  const remark = demo ? REMARKS.demo : stats.deaths > 4 ? REMARKS.deaths : deg === 0 ? REMARKS.plumb : hints ? REMARKS.hints : stats.rifts > par.rifts * 2 ? REMARKS.rifts : deg < 20 ? REMARKS.near : REMARKS.far;
+  const remark = demo ? REMARKS.demo : stats.deaths > 4 ? REMARKS.deaths : deg === 0 ? PLUMB[def.id] ?? REMARKS.plumb : hints ? REMARKS.hints : stats.rifts > par.rifts * 2 ? REMARKS.rifts : deg < 20 ? REMARKS.near : REMARKS.far;
   const el = sheet('s-res', 'Results', null, 'V/7', 'Enter for the next chamber',
     h('div', { class: 'gut' }, h('span', { class: 'bignum' }, two(def.index))),
     h('header', { class: 'ptitle' }, h('h1', null, def.title), h('p', null, remark)),
@@ -253,7 +253,7 @@ export function ending(levels: LevelDef[], p: Progress, quit: () => void, open: 
   const row = (a: string, b: string) => [h('dt', null, a), h('dd', null, b)];
   const el = sheet('s-res s-end', 'Ending', null, 'Z/0', 'Enter to return to the menu',
     h('h1', { class: 'logo-wrap' }, logo({ animated: true, line: 300 })),
-    h('p', { class: 'endline' }, 'The Institute has reviewed your work and withdraws its position on down.'),
+    h('p', { class: 'endline' }, 'The Institute has reviewed your work and withdraws its position on Down.'),
     h('dl', { class: 'totals' }, ...row('Chambers', all.length === total ? `all ${total} signed off` : `${all.length} of ${total} signed off`), ...row('Best times', `${clock(sum('time'))} in total`),
       ...row('Rifts', String(sum('rifts'))), ...row('Deaths', String(sum('deaths'))), ...row('Hints', clean === all.length ? 'none, not one' : `${sum('hints')}, with ${plural(clean, 'chamber')} solved alone`)),
     menu([{ label: 'Return to the menu', act: quit, major: true }, { label: 'Choose a chamber', act: open }]));

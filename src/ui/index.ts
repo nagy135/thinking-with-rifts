@@ -119,7 +119,7 @@ export const createUi = ((root: HTMLElement, cb: UiCallbacks): UiApi & UiExtras 
     },
     finale(prompt) {
       hud.stop(); hints.close(true); go('ending'); show(null); root.dataset.screen = 'finale';
-      stage.replaceChildren(...(prompt ? [h('p', { class: 'choose' }, prompt)] : []));
+      stage.replaceChildren(...(prompt ? [h('span', { class: 'aim' }), h('p', { class: 'choose' }, prompt)] : []));
     },
     ending(p) {
       progress = p; hud.stop(); go('ending');

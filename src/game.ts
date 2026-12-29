@@ -178,7 +178,7 @@ export class Game {
       // after the fall the head turns back to the weight, unless the player is looking around
       if (w.adrift === 2) { this.settle = Math.min(1, this.settle + dt * 0.5); if (this.mode === 'ending' || this.idle > 0.8 || this.settle < 1) w.lookTowards(new Vector3(34, 38, 34), (1 - Math.exp(-dt * 2.2)) * this.settle, this.mode === 'ending' ? 0.5 : 0); }
       this.sway(dt); this.view.render(dt); this.audio.update(dt);
-    } else if (w && (this.mode === 'pause' || this.mode === 'results')) { w.alpha = 1; this.view.render(dt); }
+    } else if (w && (this.mode === 'pause' || this.mode === 'results')) { w.alpha = 1; if (this.mode === 'results') w.faceDoor(1 - Math.exp(-dt * 2.4)); this.view.render(dt); }
     else if (w && this.mode === 'menu') { this.acc = Math.min(this.acc + dt, 0.05); while (this.acc >= TICK) { this.acc -= TICK; w.step(noInput()); } w.alpha = this.acc / TICK; w.drain(); this.view.render(dt); }
     this.ui.update(dt);
   }

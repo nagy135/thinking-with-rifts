@@ -214,8 +214,8 @@ export class World implements WorldView {
       e.t = clamp(e.t + (e.on ? 1 : -1) * rate * TICK, 0, 1);
       if (d.type === 'exit') this.solids.setEnabled(e.solid!, e.t < 0.7);
       if (d.type === 'exit' && e.on && !this.complete && !p.dead) {
-        A.copy(p.pos).sub(e.pos); const z = dirVec(d.dir);
-        if (Math.abs(A.dot(z)) < 0.75 && A.dot(z) < 0.6 && Math.abs(A.dot(z)) < 0.9 && A.lengthSq() < 8 && this.inLift(e, z)) { this.complete = true; this.emit({ t: 'complete' }); }
+        const z = dirVec(d.dir);
+        if (this.inLift(e, z)) { this.complete = true; this.emit({ t: 'complete' }); }
       }
       if (d.type === 'field' && e.on) {
         if (d.rifts && !p.dead && this.hullIn(d.box)) this.closeRifts();
@@ -228,7 +228,7 @@ export class World implements WorldView {
       }
     }
   }
-  private inLift(e: Ent, z: Vector3) { const y = Math.abs(z.y) > 0.5 ? X : Y; const x = B.crossVectors(y, z); const d = C.copy(this.player.pos).sub(e.pos); return Math.abs(d.dot(x)) < 0.9 && d.dot(y) > 0 && d.dot(y) < 3 && d.dot(z) < 0.8 && d.dot(z) > -1.1; }
+  private inLift(e: Ent, z: Vector3) { const y = Math.abs(z.y) > 0.5 ? X : Y; const x = B.crossVectors(y, z); const d = C.copy(this.player.pos).sub(e.pos); return Math.abs(d.dot(x)) < 0.9 && d.dot(y) > 0 && d.dot(y) < 3 && d.dot(z) < 0.85 && d.dot(z) > -1.1; }
   private hullIn(b: Box, grow = 0) { const p = this.player.pos, h = this.half; return p.x + h.x > b.min[0] - grow && p.x - h.x < b.max[0] + grow && p.y + h.y > b.min[1] - grow && p.y - h.y < b.max[1] + grow && p.z + h.z > b.min[2] - grow && p.z - h.z < b.max[2] + grow; }
 
   private moveMover(e: Ent, d: DefOf<'mover'>, w: boolean) {
@@ -765,6 +765,11 @@ export class World implements WorldView {
   lookTowards(q: Vector3, k: number, aside = 0) {
     const p = this.player, d = q.clone().sub(p.eye).applyQuaternion(this.gq.clone().invert()), yaw = Math.atan2(-d.x, -d.z) + aside, pitch = clamp(Math.atan2(d.y, Math.hypot(d.x, d.z)), -MAXPITCH, MAXPITCH);
     let a = yaw - p.yaw; a = Math.atan2(Math.sin(a), Math.cos(a)); p.yaw += a * k; p.pitch += (pitch - p.pitch) * k;
+  }
+  /** in the finished chamber's lift: turn round to its door */
+  faceDoor(k: number) {
+    const e = this.ents.find((x) => x.def.type === 'exit' && x.on); if (!e || e.def.type !== 'exit') return; const p = this.player;
+    this.lookTowards(p.eye.clone().addScaledVector(dirVec(e.def.dir), 5), k); this.updateView(); this.prevView.copy(p.view);
   }
   /** put the player somewhere, standing under the usual Down (ending) */
   place(pos: Vector3, yaw: number) { const keep = this.spawn; this.spawn = { pos: pos.clone(), yaw }; this.respawn(); this.spawn = keep; this.updateView(); }

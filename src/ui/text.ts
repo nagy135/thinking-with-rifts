@@ -16,6 +16,30 @@ export const TIPS = [
   'You can see through an open rift before you walk into it. This is considered good practice.',
   'Asking for a hint is recorded, not judged.',
 ];
+/** said when a chamber was solved within par */
+export const PLUMB: Record<string, string> = {
+  l01: 'Perfectly plumb. The form has no box for that.',
+  l02: 'The barrier has asked to be transferred.',
+  l03: 'One catch. The other cube is still waiting its turn.',
+  l04: 'The floor was used once and is in excellent condition.',
+  l05: 'Both replies received. Nobody had to ask twice.',
+  l06: 'The cover was arranged so well that nobody noticed the absence.',
+  l07: 'The train was on time. So was the station.',
+  l08: 'The second fell exactly as far as it was told to.',
+  l09: 'Paid out in full, with interest, from a height.',
+  l10: 'Edges straight. The tailor has nothing to add.',
+  l11: 'The current was returned before the meter could turn.',
+  l12: 'The table held. It was mostly instrument.',
+  l13: 'It fell toward you, and you were there.',
+  l14: 'Let go at the right moment. That is most of the skill.',
+  l15: 'The rift remembers you. Kindly, for a rift.',
+  l16: 'The tower stood up for exactly as long as you needed it.',
+  l17: 'Straight as a wall. You were the wall.',
+  l18: 'All six floors swept. None of them is the ground floor.',
+  l19: 'Forty-four metres. The letter of complaint has been withdrawn.',
+  l20: 'The discontinued floor would like its job back.',
+  l21: 'The short way was longer. You did not take it.',
+};
 export const REMARKS = {
   plumb: 'Perfectly plumb. The form has no box for that.',
   near: 'Nearly straight. Most walls are worse.',
