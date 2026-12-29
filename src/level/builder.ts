@@ -1,6 +1,6 @@
 import type { Box, BrushDef, Dir, EntityDef, LevelDef, LightDef, Mat, Vec3 } from './types';
 
-export const MATS: Mat[] = ['ceramic', 'tile', 'plaster', 'graphite', 'concrete', 'brass', 'hull', 'spring', 'glow'];
+export const MATS: Mat[] = ['ceramic', 'tile', 'plaster', 'graphite', 'concrete', 'brass', 'hull', 'spring', 'glow', 'void'];
 /** index = dir index. Even = positive. */
 export const DIRS: Dir[] = ['+x', '-x', '+y', '-y', '+z', '-z'];
 export const DIR_VEC: Record<Dir, Vec3> = {

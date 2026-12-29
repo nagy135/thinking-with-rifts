@@ -9,15 +9,16 @@ export type Dir = '+x' | '-x' | '+y' | '-y' | '+z' | '-z';
  * Surface materials. Bright = rifts stick. Dark = they do not. Players must be able to tell at a glance.
  *  Rift-friendly:   ceramic (clean white panels), tile (small white tiles), plaster (aged, cracked, still white)
  *  Rift-proof:      graphite (dark ribbed metal), concrete (dark stained), brass (warm metal trim), hull (void-act black)
- *  Special:         spring (glowing bouncy membrane, rift-proof), glow (light panel, rift-proof, emissive)
+ *  Special:         spring (glowing bouncy membrane, rift-proof), glow (light panel, rift-proof, emissive),
+ *                   void (rift-proof "window": draws the act's infinite sky/void behind the wall, still solid)
  */
 export type Mat =
   | 'ceramic' | 'tile' | 'plaster'
   | 'graphite' | 'concrete' | 'brass' | 'hull'
-  | 'spring' | 'glow';
+  | 'spring' | 'glow' | 'void';
 export const RIFTABLE: Record<Mat, boolean> = {
   ceramic: true, tile: true, plaster: true,
-  graphite: false, concrete: false, brass: false, hull: false, spring: false, glow: false,
+  graphite: false, concrete: false, brass: false, hull: false, spring: false, glow: false, void: false,
 };
 
 export type RiftId = 'a' | 'b';

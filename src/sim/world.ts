@@ -373,7 +373,7 @@ export class World implements WorldView {
       return true;
     };
     const tries = [alongV, !alongV];
-    for (const av of flat ? tries : [alongV]) {
+    for (const av of flat && !this.def.riftGravity ? tries : [alongV]) {
       const hu = av ? RIFT_W / 2 : RIFT_H / 2, hv = av ? RIFT_H / 2 : RIFT_W / 2;
       for (const [da, db] of OFFSETS) {
         let a = a0 + da, b = b0 + db; if (!valid(a, b, hu, hv) || !clearFront(a, b, hu, hv)) continue;
@@ -575,7 +575,7 @@ export class World implements WorldView {
       const sr = clamp(q.x, -mr, mr) - q.x, su = clamp(q.y, -mu, mu) - q.y;
       if (sr || su) { const sh = o.right.clone().multiplyScalar(sr).addScaledVector(o.up, su); p.pos.add(sh); p.prevPos.add(sh); this.eyeOff.sub(sh); this.prevEyeOff.sub(sh); }
       const upN = -o.normal.dot(p.down); const vn = p.vel.dot(o.normal);
-      if (upN > 0.7 && vn < 5) p.vel.addScaledVector(o.normal, 5 - vn); else if (upN > 0.3 && vn < 3.5) p.vel.addScaledVector(o.normal, 3.5 - vn); else if (vn < 0.5) p.vel.addScaledVector(o.normal, 0.5 - vn);
+      if ((upN > 0.7 || nd.dot(oldDown) < 0.9) && vn < 5) p.vel.addScaledVector(o.normal, 5 - vn); else if (upN > 0.3 && vn < 3.5) p.vel.addScaledVector(o.normal, 3.5 - vn); else if (vn < 0.5) p.vel.addScaledVector(o.normal, 0.5 - vn);
       this.emit({ t: 'riftPass', who: 'player', from: id, speed, pos: p.pos.clone() });
       if (nd.dot(oldDown) < 0.9) this.emit({ t: 'gravity', down: nd.clone() });
       return true;

@@ -37,7 +37,8 @@ illumination, light panels as real light sources, fog for depth, bloom only on t
   A held cube floats 1.5 m ahead and faces the player's yaw. A held lens is aimed by looking.
 - Button 1.6 m wide plate. Bridge 1.4 m wide. Funnel radius 1.0, 4 m/s. Pad 1.6 m.
 - `spring` surfaces reflect the full normal speed of players and cubes that hit faster than 3 m/s (bounce back to the same height); tangential speed is kept.
-- Rifts on floors/ceilings snap their long axis to the nearest grid axis (falls back to the other axis if only that fits, so give at least 3 x 3 cells where the choice matters).
+- When a rift turns your down, you leave the exit at ≥5 m/s so you clear the rim.
+- Rifts on floors/ceilings snap their long axis to the nearest grid axis (in normal levels they fall back to the other axis if only that fits; in `riftGravity` levels they fizzle instead, because the roll decides your next down).
   If a wall rift lands with its lower edge within 0.85 m of the floor it snaps down to it, so you can walk in. Shots do not travel through rifts.
 - Cubes that are destroyed or lost come back at their dropper or start position. A cube adopts the holder's down. Droppers replace the old cube when triggered again.
 - Laser touching the player pushes nothing but kills after ~0.7 s. Sentry kills after ~1.1 s in sight. Health regenerates.
@@ -67,3 +68,13 @@ illumination, light panels as real light sources, fog for depth, bloom only on t
 - Type-check only what you touch: `npx tsc --noEmit 2>&1 | grep <your path>`.
 - Do not play audio through the speakers.
 - Report briefly: what exists, its API, what you verified and how, and what is unfinished.
+
+## Chamber list
+| # | Chamber | Act | Source |
+|---|---|---|---|
+| 1-3 | momentum and space | I | docs/design/A.md |
+| 4 | The Opposite Wall (first gravity "incident", PLUMB denies it happened) | I | C.md 1 |
+| 5-8 | Return Address, Leave of Absence, The Return Service, The Falling Second | II | B.md 1-4 |
+| 9 | hard momentum chamber | III | A.md |
+| 10-12 | Selvedge, The Pilot Light, Load Bearing | III | B.md 5-7 |
+| 13-18 | Toward Me, Let Go, Keepsake, The Tower Is Lying Down, On Edge, Six Floors (finale) | IV | C.md 2-7 |
