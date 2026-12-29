@@ -124,8 +124,14 @@ export interface LightDef {
   kind: 'point' | 'spot'; pos: Vec3; color: string; intensity: number; dir?: Vec3; angle?: number; radius?: number;
 }
 
+/** what the world, the tool and the picture are made of. See docs/LOOKS.md */
+export type Look = 'bureau' | 'tidal' | 'ink';
+
 export interface ThemeDef {
   act: 1 | 2 | 3 | 4;
+  look: Look;
+  /** direct sun through skylights and windows: where it travels to, colour, strength. None = no sun */
+  sun?: { dir: Vec3; color: string; intensity: number };
   fog: { color: string; density: number };
   /** flat ambient used by the baker for rays that escape, and by the skybox */
   sky: { top: string; bottom: string; intensity: number };
