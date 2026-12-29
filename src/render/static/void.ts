@@ -2,7 +2,7 @@
 // along the view ray, behind bars that stand on the world grid (the same bars shade the sunlight on the floor, see looks/openings.ts).
 import { BufferAttribute, BufferGeometry, ShaderMaterial } from 'three';
 import type { LevelDef } from '../../level/types';
-import { cornerOf } from './looks/openings';
+import { windowsOf } from './looks/openings';
 import { domeShader } from '../view/sky';
 import { levelUniforms } from './materials';
 import { isOpening, type StaticMesh } from './mesher';
@@ -11,9 +11,10 @@ import { SURFACE_PARS } from './surface.glsl';
 
 export function openingGeometry(m: StaticMesh): BufferGeometry {
   const pos: number[] = [], nor: number[] = [], tan: number[] = [], rect: number[] = [], sky: number[] = [], idx: number[] = [];
-  for (const q of m.quads) if (isOpening(q)) {
+  const { of } = windowsOf(m.quads, isOpening);
+  for (const [i0, q] of m.quads.entries()) if (isOpening(q)) {
     const b = pos.length / 3; idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
-    for (const [i, j] of [[0, 0], [1, 0], [1, 1], [0, 1]]) { for (let k = 0; k < 3; k++) pos.push(q.o[k] + q.u[k] * q.w * i + q.v[k] * q.h * j); nor.push(...q.n); tan.push(...q.u); rect.push(q.w * i, q.h * j, q.w, q.h); sky.push(q.sky ? 1 : 0, cornerOf(q.w, q.h, Math.abs(q.n[1]) < 0.5)); }
+    for (const [i, j] of [[0, 0], [1, 0], [1, 1], [0, 1]]) { for (let k = 0; k < 3; k++) pos.push(q.o[k] + q.u[k] * q.w * i + q.v[k] * q.h * j); nor.push(...q.n); tan.push(...q.u); rect.push(q.w * i, q.h * j, q.w, q.h); sky.push(q.sky ? 1 : 0, of[i0]); }
   }
   const g = new BufferGeometry(), a = (n: string, v: number[], s: number) => g.setAttribute(n, new BufferAttribute(new Float32Array(v), s));
   a('position', pos, 3); a('normal', nor, 3); a('aTan', tan, 3); a('aRect', rect, 4); a('aSky', sky, 2); g.setIndex(idx); return g;
@@ -41,21 +42,14 @@ export function openingMaterial(def: LevelDef): ShaderMaterial {
         vDir = V; skyMain(); gl_FragColor.rgb = mix(gl_FragColor.rgb, vec3(0.010), 1.0 - above(d - 0.07, f));
       }
     #elif defined(STATION)
-      // nothing lies between the eye and space: no fog, no veil. Slim black uprights with a brass bead, ribs with two, 22 cm deep
-      vDir = V; skyMain(); vec3 sky = gl_FragColor.rgb, deep = vW + (T * s.x + B * s.y) * 0.22, mid = mix(vW, deep, 0.5); vec2 w = an.x > 0.5 ? w3.zy : an.y > 0.5 ? w3.xz : w3.xy;
-      vec2 q0 = an.x > 0.5 ? vW.zy : an.y > 0.5 ? vW.xz : vW.xy, q1 = an.x > 0.5 ? deep.zy : an.y > 0.5 ? deep.xz : deep.xy, qm = an.x > 0.5 ? mid.zy : an.y > 0.5 ? mid.xz : mid.xy;
-      float front = 1.0 - panes(q0, w), flank = 1.0 - panes(q1, w) * panes(qm, w), R = vSky.y, frame = 1.0 - above(d - 0.12, f), bead = 0.0;
-      vec2 g = vec2(abs(mod(q0.x + uMull.x * 0.5, uMull.x) - uMull.x * 0.5), abs(mod(q0.y + uMull.y * 0.5, uMull.y) - uMull.y * 0.5)); float g4 = abs(mod(q0.x + uMull.x, uMull.x * 2.0) - uMull.x), rib = 1.0 - above(g4 - uMull.w, w.x);
-      bead = max(max(band(g.x, 0.014, w.x) * (1.0 - rib), band(g.y, 0.014, w.y) * (1.0 - rib)), max(band(g4 - uMull.w + 0.035, 0.014, w.x), band(g4, 0.030, w.x)));
-      bead = max(bead * above(d - 0.12, f), max(band(d - 0.085, 0.016, f), band(d - 0.03, 0.007, f)));
-      vec2 o = max(vec2(0.12) - (p + s * 0.6), p + s * 0.6 - (vR.zw - 0.12)); float wall = clamp(max(o.x, o.y) / f + 0.5, 0.0, 1.0);
-      if (R > 0.0) { // corners cut at 45 degrees
-        vec2 k = p + s * 0.6; float c0 = (min(p.x, vR.z - p.x) + min(p.y, vR.w - p.y) - R) * 0.70711, c1 = (min(k.x, vR.z - k.x) + min(k.y, vR.w - k.y) - R) * 0.70711, out1 = 1.0 - above(c0 - 0.12, f);
-        wall = max(wall, 1.0 - above(c1 - 0.12, f)); bead = mix(bead, max(band(c0 - 0.085, 0.016, f), band(c0 - 0.03, 0.007, f)), out1 * above(d - 0.12, f)); frame = max(frame, out1);
-      }
+      // nothing lies between the eye and space: no fog, no veil. Few black ribs with brass beads, 22 cm deep, in a frame 60 cm deep
+      vDir = V; skyMain(); vec3 sky = gl_FragColor.rgb, deep = vW + (T * s.x + B * s.y) * 0.22; vec2 w = an.x > 0.5 ? w3.zy : an.y > 0.5 ? w3.xz : w3.xy; int id = int(vSky.y + 0.5);
+      vec2 q0 = an.x > 0.5 ? vW.zy : an.y > 0.5 ? vW.xz : vW.xy, q1 = an.x > 0.5 ? deep.zy : an.y > 0.5 ? deep.xz : deep.xy, r0 = winRib(q0, w, id);
+      float front = band(r0.x, 0.15, r0.y), flank = 1.0 - winPass(q1, w, id) * winPass((q0 + q1) * 0.5, w, id), e0 = winEdge(q0, id), frame = 1.0 - above(e0 - 0.14, f), wall = 1.0 - above(winEdge(q0 + (q1 - q0) * 2.7, id) - 0.14, f);
+      float bead = max(band(r0.x - 0.115, 0.014, r0.y), band(r0.x, 0.028, r0.y)); bead = mix(bead, max(band(e0 - 0.10, 0.018, f), band(e0 - 0.03, 0.007, f)), frame);
       vec3 edge = uSkyT * 0.5 + uSkyB * 0.5, steel = vec3(0.020, 0.018, 0.020), brass = vec3(0.60, 0.375, 0.145);
       vec3 c = mix(sky, steel * 0.9 + edge * 0.30 + brass * 0.03, wall); c = mix(c, steel * 0.8 + edge * 0.22 + brass * 0.02, flank * (1.0 - wall)); front = max(front, frame); c = mix(c, mix(steel, brass * 0.62 + edge * 0.10, bead), front);
-      gl_FragColor = vec4(c, 1.0);
+      gl_FragColor = vec4(c, 0.0); // alpha 0 keeps the sunbeams off the view, see shafts.ts
     #else
       vDir = V; skyMain(); vec3 sky = gl_FragColor.rgb; if (vSky.x > 0.5) sky = sky * 1.35 + 0.10;
       // bars 16 cm deep: the front edge, and the flank that shows when seen from the side

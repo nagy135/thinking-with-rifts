@@ -1,4 +1,5 @@
 // Surface materials: MeshStandardMaterial with procedural surfaces, baked light, traced reflections and rift openings.
+import { MAX_WIN } from './looks/openings';
 import { Color, DoubleSide, MeshStandardMaterial, ShaderMaterial, Vector2, Vector3, Vector4, Matrix3, type CubeTexture, type Data3DTexture, type DataTexture, type Texture } from 'three';
 import { RIFTABLE, type Look, type Mat } from '../../level/types';
 import { RIFT_H, RIFT_W } from '../../sim/state';
@@ -21,7 +22,8 @@ export const levelUniforms = {
   uVox: { value: null as Data3DTexture | null }, uGlowVox: { value: null as Data3DTexture | null }, uGrid: { value: new Vector3(1, 1, 1) }, uOpen: { value: 0 },
   /** what reflections see: rift-proof wall, riftable, rift-proof floor, structure */ uRoom: { value: [new Vector3(), new Vector3(), new Vector3(), new Vector3()] },
   /** window panes: width, height, half bar, half rib. Sunlight: map, travel direction, irradiance */ uMull: { value: new Vector4(1, 1, 0.05, 0) }, uSunTex: { value: null as DataTexture | null }, uSunDir: { value: new Vector3(0, -1, 0) }, uSunCol: { value: new Vector3() },
-  /** station: the painted outside, for reflections of windows */ uSpace: { value: null as CubeTexture | null }, uFrame: { value: new Matrix3() },
+  /** station: the painted outside, for reflections of windows */ uSpace: { value: null as CubeTexture | null }, /** steps a reflection may take: fewer in views through rifts */ uSteps: { value: 32 }, uFrame: { value: new Matrix3() },
+  /** station: per cell and axis the window it lies in front of, and the frames of all windows */ uWinVox: { value: null as Data3DTexture | null }, uWinA: { value: Array.from({ length: MAX_WIN }, () => new Vector4()) }, uWinB: { value: Array.from({ length: MAX_WIN }, () => new Vector4()) },
   uSkyT: { value: new Color() }, uSkyB: { value: new Color() },
   uRiftOn: { value: 0 }, uRiftP: { value: [new Vector3(), new Vector3()] }, uRiftN: { value: [new Vector3(0, 0, 1), new Vector3(0, 0, 1)] }, uRiftU: { value: [new Vector3(0, 1, 0), new Vector3(0, 1, 0)] },
   uRiftGlow: { value: [new Vector3(), new Vector3()] },
@@ -37,7 +39,7 @@ vec3 probeIrr(vec3 p, vec3 n) { vec4 l = probeL(p); vec3 c = probeC(p); return c
 #ifdef TRACE
 uniform highp sampler3D uVox; uniform highp sampler3D uGlowVox; uniform vec3 uGrid; uniform float uOpen; uniform vec3 uSkyT; uniform vec3 uSkyB; uniform vec3 uRoom[4];
 #ifdef STATION
-uniform samplerCube uSpace; uniform mat3 uFrame;
+uniform samplerCube uSpace; uniform mat3 uFrame; uniform float uSteps; float traceLeft;
 /** space as a mirror shows it: softer and darker than through the window */
 vec3 outside(vec3 rd, float spread) { vec3 c = textureLod(uSpace, uFrame * rd, 3.5 + 16.0 * spread).rgb; return c * 1.1 / (1.0 + 0.7 * dot(c, vec3(0.2126, 0.7152, 0.0722))); }
 /** only polished floors and glass mirror space, satin walls hardly do */
@@ -47,6 +49,9 @@ float keepSky(float spread) { return 1.0 - 0.94 * smoothstep(0.035, 0.115, sprea
 vec3 traceRoom(vec3 ro, vec3 rd, float spread) { float bars = 1.0, through = 0.0; vec3 last = vec3(0.0); float glowKeep = mix(1.0, 0.22, smoothstep(0.02, 0.26, spread));
   vec3 inv = 1.0 / (abs(rd) + 1e-6) * mix(vec3(-1.0), vec3(1.0), step(0.0, rd)), sg = mix(vec3(-1.0), vec3(1.0), step(0.0, rd)), up = step(0.0, rd); ivec3 c = ivec3(floor(ro)), N = ivec3(uGrid); float t = 0.0;
   for (int i = 0; i < STEPS; i++) {
+  #ifdef STATION
+    if (float(i) >= uSteps) break;
+  #endif
     if (any(lessThan(c, ivec3(0))) || any(greaterThanEqual(c, N))) break;
     float d = max(1.0, texelFetch(uVox, c, 0).r * 255.0); vec3 b = (vec3(c) + mix(vec3(1.0 - d), vec3(d), up) - ro) * inv;
     int a = b.x < b.y ? (b.x < b.z ? 0 : 2) : (b.y < b.z ? 1 : 2); t = max(b[a], 0.0); vec3 p = ro + rd * t; int D = int(d);
@@ -56,16 +61,23 @@ vec3 traceRoom(vec3 ro, vec3 rd, float spread) { float bars = 1.0, through = 0.0
     if (v.a > 0.5) {
       ivec3 e = q; e[a] -= int(sg[a]); vec4 w = texelFetch(uVox, e, 0); int f = a * 2 + (sg[a] > 0.0 ? 1 : 0); if (((int(w.a * 255.0 + 0.5) >> f) & 1) == 1) {
       #ifdef STATION
-        through = 1.0; last[a] = sg[a]; vec2 bw = vec2(0.03 + t * spread * 1.5); bars = a == 0 ? panes(p.zy, bw) : a == 1 ? panes(p.xz, bw) : panes(p.xy, bw);
+        through = 1.0; last[a] = sg[a]; int wi = winAt(e, a); if (wi >= 0) { vec2 bw = vec2(0.03 + t * spread * 1.5), wq = a == 0 ? p.zy : a == 1 ? p.xz : p.xy; bars = winPass(wq, bw, wi) * above(winEdge(wq, wi) - 0.14, bw.x); }
       #endif
         break; } int bits = f < 4 ? int(w.g * 255.0 + 0.5) >> (f * 2) : int(w.b * 255.0 + 0.5) >> ((f - 4) * 2), k = bits & 3;
       vec3 n = vec3(0.0); n[a] = -sg[a]; float r = t * spread, blur = smoothstep(0.08, 0.6, r), lod = log2(max(2.0 * r, 1.0));
       vec2 near2 = textureLod(uGlowVox, (p + n * 0.5) / uGrid, lod).rg; float gb = min(1.0, near2.r * exp2(lod)), g = mix(k == 2 ? 1.0 : 0.0, gb, blur);
       vec3 al = k == 1 ? uRoom[1] : k == 3 ? uRoom[3] : n.y > 0.5 ? uRoom[2] : uRoom[0]; al = mix(al, (uRoom[0] + uRoom[1]) * 0.42, min(1.0, blur * 0.7));
+    #ifndef STATION
       if (n.y < -0.5 && k == 2) g *= mix(panes(p.xz, vec2(0.02 + r * 1.5)), 0.85, blur) * 0.6;
+    #endif
     #ifdef STATION
+      // levels are built of cubes: far away their steps melt into one slope, a mirror never shows blocks
+      float melt = smoothstep(1.5, 9.0, t), ll = max(lod, 0.8); g = 0.45 * smoothstep(0.05, 1.0, textureLod(uGlowVox, (p + n * 0.5) / uGrid, ll).r * exp2(ll) * 0.8); // a lamp is a soft streak, not the whole cell it sits in
+      vec3 pn = normalize(mix(n, -rd, melt * 0.85)); al = mix(al, (uRoom[0] + uRoom[1]) * 0.42, melt * 0.35);
       // windows have soft edges: walls next to one take some of the sky, see below for the other side
-      float win = near2.g * exp2(lod) * keepSky(spread); vec3 c0 = mix(al * 0.3183 * probeIrr(p + n * 0.7, n), uGlow, g * glowKeep); return win < 0.02 ? c0 : mix(c0, outside(rd, spread), min(win, 1.0));
+      float win = near2.g * exp2(lod) * keepSky(spread); vec3 c0 = mix(al * 0.3183 * probeIrr(p + mix(n * 0.7, -rd * 1.6, melt), pn), uGlow, g * glowKeep); win = min(win, 1.0);
+      // fades by distance, never by the number of steps (that jumps from cell to cell): walls first, lamps and windows carry further
+      float reach = min(1.0, uSteps / 22.0); traceLeft = 1.0 - mix(mix(0.25, 1.0, smoothstep(0.5, 12.0 * reach, t)), smoothstep(16.0, 60.0, t), max(win, min(1.0, g * 2.2))); return mix(c0, outside(rd, spread), win);
     #else
       return mix(al * 0.3183 * probeIrr(p + n * 0.7, n), uGlow, g * glowKeep);
     #endif
@@ -74,7 +86,7 @@ vec3 traceRoom(vec3 ro, vec3 rd, float spread) { float bars = 1.0, through = 0.0
   }
 #ifdef STATION
   // out of steps: whatever is there, it is not a window
-  vec3 pe = ro + rd * t; if (through < 0.5) return probeIrr(pe, rd) * 0.27; vec3 dim = uRoom[0] * 0.3183 * probeIrr(pe - rd * 0.7, -rd);
+  vec3 pe = ro + rd * t; if (through < 0.5) { traceLeft = 0.0; return vec3(0.0); } traceLeft = 1.0 - smoothstep(16.0, 60.0, t); vec3 dim = uRoom[0] * 0.3183 * probeIrr(pe - rd * 0.7, -rd);
   float cov = through > 1.5 ? 1.0 : smoothstep(0.0, 0.9, textureLod(uGlowVox, (pe - last * 0.5) / uGrid, max(log2(max(2.0 * t * spread, 1.0)), 0.0)).g);
   return mix(dim, outside(rd, spread) * bars, cov * keepSky(spread));
 #else
@@ -107,9 +119,18 @@ const bicubic = /* glsl */`
 uniform sampler2D uSunTex; uniform vec3 uSunDir; uniform vec3 uSunCol;
 /** share of the sun that arrives: baked coverage of the opening, times the bars of that opening projected along the sun (x), and without the bars (y) */
 vec2 sunAt(vec2 uv, vec3 p, vec3 dx, vec3 dy) {
-  float c = smoothstep(0.22, 0.78, texture2D(uSunTex, uv).r); if (c < 0.004) return vec2(0.0);
+  #ifdef STATION
+  // smooth (quadratic B-spline) coverage, so that edges at an angle to the texels do not climb in steps
+  vec2 e = 0.5 / uLightSize; float c = smoothstep(0.24, 0.76, 0.25 * (texture2D(uSunTex, uv + e).r + texture2D(uSunTex, uv - e).r + texture2D(uSunTex, uv + vec2(e.x, -e.y)).r + texture2D(uSunTex, uv + vec2(-e.x, e.y)).r));
+#else
+  float c = smoothstep(0.22, 0.78, texture2D(uSunTex, uv).r);
+#endif
+  if (c < 0.004) return vec2(0.0);
   vec4 t = texelFetch(uSunTex, ivec2(uv * uLightSize), 0); int a = int(t.b * 2.55 + 0.5); float k = (p[a] - t.g * 127.5) / uSunDir[a];
   vec3 q = p - uSunDir * k, w = abs(dx - uSunDir * (dx[a] / uSunDir[a])) + abs(dy - uSunDir * (dy[a] / uSunDir[a])) + 0.0045 * abs(k);
+  #ifdef STATION
+  vec3 s = q; s[a] += uSunDir[a] > 0.0 ? 0.5 : -0.5; return vec2(c * winPass(a == 0 ? q.zy : a == 1 ? q.xz : q.xy, a == 0 ? w.zy : a == 1 ? w.xz : w.xy, winAt(ivec3(floor(s)), a)), c);
+#endif
   return vec2(c * (a == 0 ? panes(q.zy, w.zy) : a == 1 ? panes(q.xz, w.xz) : panes(q.xy, w.xy)), c);
 }
 #endif
@@ -130,14 +151,18 @@ vec4 lampRect() {
   vec2 z = floor(vec2(length(c) / length(a), length(d) / length(b)) * 20.0 + 0.5) / 20.0; z = max(z, vec2(0.02)); return vec4(vLm * z, z);
 }`;
 
-export type SurfaceKey = Exclude<Mat, 'void'> | 'trim';
+/** metres per plate, from how fast place and pattern change over the pixel */
+const PLATE_SIZE = /* glsl */`
+vec2 plateSize(vec2 q) { vec3 T = normalize(vTw), B = cross(normalize(vNw), T); vec2 a = vec2(dFdx(q.x), dFdy(q.x)), b = vec2(dFdx(q.y), dFdy(q.y)), c = vec2(dot(dFdx(vW), T), dot(dFdy(vW), T)), d = vec2(dot(dFdx(vW), B), dot(dFdy(vW), B)); return floor(vec2(length(c) / max(length(a), 1e-7), length(d) / max(length(b), 1e-7)) * 20.0 + 0.5) / 20.0; }`;
+
+export type SurfaceKey = Exclude<Mat, 'void'> | 'trim' | 'plate';
 /** sh given = movable object: pattern in object space, lit by per-object SH instead of the lightmap */
 export function surfaceMaterial(key: SurfaceKey, quality: Quality, sh?: { value: Vector3[] }): MeshStandardMaterial {
   const look = current.look;
   levelUniforms.uDetail.value = detailTexture();
   const m = new MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 }), emissive = key === 'glow' || key === 'spring', trace = quality !== 'low' && look !== 'ink';
   m.name = 'static-' + key; m.fog = false;
-  m.defines = { ...m.defines, ...(trace ? { TRACE: '', STEPS: quality === 'medium' ? 14 : 26 } : {}), ...(quality !== 'low' ? { BICUBIC: '' } : {}), ...(sh ? { OBJ_SH: '' } : emissive ? { SELF_LIT: '' } : look !== 'ink' ? { SUN: '' } : {}), ...(look === 'ink' ? { INK: '' } : look === 'meridian' ? { STATION: '', ...(key === 'brass' || key === 'trim' ? { METAL: '' } : {}) } : {}), ...(key !== 'trim' && RIFTABLE[key] ? { RIFTABLE_SURFACE: '' } : {}) };
+  m.defines = { ...m.defines, ...(trace ? { TRACE: '', STEPS: quality === 'medium' ? 16 : look === 'meridian' ? 32 : 26 } : {}), ...(quality !== 'low' ? { BICUBIC: '' } : {}), ...(sh ? { OBJ_SH: '' } : emissive ? { SELF_LIT: '' } : look !== 'ink' ? { SUN: '' } : {}), ...(look === 'ink' ? { INK: '' } : look === 'meridian' ? { STATION: '', ...(key === 'brass' || key === 'trim' ? { METAL: '' } : {}) } : {}), ...(key !== 'trim' && key !== 'plate' && RIFTABLE[key] ? { RIFTABLE_SURFACE: '' } : {}) };
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, levelUniforms, sh ? { uSH: sh } : {});
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
@@ -153,7 +178,7 @@ export function surfaceMaterial(key: SurfaceKey, quality: Quality, sh?: { value:
       #ifdef OBJ_SH
         uniform vec3 uSH[9];
       #endif
-      ${SURFACE_PARS}${FOG_PARS}${SH_IRR}${SH_SPEC}${LIGHT_PARS}${RIFT_PARS}${bicubic}${look === 'ink' ? INK_TONE : ''}${look === 'meridian' && key === 'glow' ? LAMP_RECT : ''}${SURFACES[look][key]}`)
+      ${SURFACE_PARS}${FOG_PARS}${SH_IRR}${SH_SPEC}${LIGHT_PARS}${RIFT_PARS}${bicubic}${look === 'ink' ? INK_TONE : ''}${look === 'meridian' && key === 'glow' ? LAMP_RECT : ''}${key === 'plate' ? PLATE_SIZE : ''}${SURFACES[look][key]}`)
       .replace('#include <map_fragment>', `
       #ifdef RIFTABLE_SURFACE
         cutRifts(vW);
@@ -198,9 +223,9 @@ export function surfaceMaterial(key: SurfaceKey, quality: Quality, sh?: { value:
       #endif
         irradiance += riftSpill(vW, Np);
         float le = lum3(E), occ = clamp(le / max(irrL(pl, Nw), 1e-4), 0.0, 1.15) * mix(lm.a * lm.a, 1.0, 0.25);
-        vec3 far = probeIrr(Pp + Rw * 0.8, Rw) * 0.3183; vec3 mirror = far; float rr = material.roughness;
+        vec3 far = probeIrr(Pp + Rw * 0.8, Rw) * 0.3183; float rr = material.roughness;${look === 'meridian' ? ' far *= mix(0.17, 1.0, smoothstep(0.20, 0.50, rr)); /* the mean light is mostly lamps, a polished floor mostly mirrors dark walls */' : ''} vec3 mirror = far;
       #ifdef TRACE
-        if (rr < ${look === 'meridian' ? '0.34 && dot(Rw, Nw) > 0.020' : '0.44'}) mirror = mix(traceRoom(vW + Nw * 0.01, dot(Rw, Nw) < 0.02 ? normalize(Rw + Nw * (0.03 - dot(Rw, Nw))) : Rw, rr * rr * 1.1), far, ${look === 'meridian' ? '1.0 - (1.0 - smoothstep(0.18, 0.34, rr)) * smoothstep(0.020, 0.095, dot(Rw, Nw))' : 'smoothstep(0.18, 0.44, rr)'});
+        if (rr < ${look === 'meridian' ? '0.34 && dot(Rw, Nw) > 0.020' : '0.44'}) mirror = ${look === 'meridian' ? `mix(far, traceRoom(vW + Nw * 0.01, dot(Rw, Nw) < 0.02 ? normalize(Rw + Nw * (0.03 - dot(Rw, Nw))) : Rw, rr * rr * 1.1), traceLeft * (1.0 - smoothstep(0.18, 0.34, rr)) * smoothstep(0.020, 0.070, dot(Rw, Nw)))` : `mix(traceRoom(vW + Nw * 0.01, dot(Rw, Nw) < 0.02 ? normalize(Rw + Nw * (0.03 - dot(Rw, Nw))) : Rw, rr * rr * 1.1), far, smoothstep(0.18, 0.44, rr))`};
       #elif defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )
         mirror = getIBLRadiance(geometryViewDir, geometryNormal, rr) * clamp(le / max(uMeanLight, 1e-3), 0.0, 1.6);
       #endif
@@ -231,7 +256,7 @@ void main() { vW = (modelMatrix * vec4(position, 1.0)).xyz; vN = mat3(modelMatri
 export function glassMaterial(quality: Quality): ShaderMaterial {
   levelUniforms.uDetail.value = detailTexture();
   return new ShaderMaterial({
-    name: 'static-glass', transparent: true, depthWrite: false, uniforms: levelUniforms, defines: { ...(quality !== 'low' ? { TRACE: '', STEPS: 20 } : {}), ...(current.look === 'meridian' ? { STATION: '' } : {}) }, vertexShader: GLASSY_VERT,
+    name: 'static-glass', transparent: true, depthWrite: false, uniforms: levelUniforms, defines: { ...(quality !== 'low' ? { TRACE: '', STEPS: current.look === 'meridian' ? 16 : 20 } : {}), ...(current.look === 'meridian' ? { STATION: '' } : {}) }, vertexShader: GLASSY_VERT,
     fragmentShader: /* glsl */`precision highp sampler3D; varying vec3 vW; varying vec3 vN; varying vec4 vR;
     ${SURFACE_PARS}${FOG_PARS}${LIGHT_PARS}
     void main() {
@@ -241,8 +266,16 @@ export function glassMaterial(quality: Quality): ShaderMaterial {
       #ifdef TRACE
         mir = traceRoom(vW + N * 0.02, R, 0.01 + 0.05 * n.r);
       #endif
+      #ifdef STATION
+        // the view outside comes first: lamps show only at grazing angles, and faintly
+        float graze = pow(1.0 - max(dot(N, V), 0.0), 5.0); fr = 0.012 + 0.50 * graze; mir *= mix(0.25, 0.8, graze) / (1.0 + 0.8 * dot(mir, vec3(0.2126, 0.7152, 0.0722)));
+      #endif
       float rim = exp(-d * 34.0) * 0.55 + band(d, 0.012, f) * 0.8, etch = band(d - 0.07, 0.0022, f) * 0.35, dust = smoothstep(0.55, 1.0, n.r) * 0.05 + exp(-vR.y * 2.5) * 0.04;
-      vec3 tint = vec3(0.62, 0.95, 0.88); float a = clamp(0.035 + dust + max(rim, etch) * 0.42 + thin * 0.55, 0.0, 0.85);
+      #ifdef STATION
+        dust *= 0.2;
+      #endif
+     
+      vec3 tint = vec3(0.62, 0.95, 0.88); float a = clamp(${current.look === 'meridian' ? '0.012' : '0.035'} + dust + max(rim, etch) * 0.42 + thin * 0.55, 0.0, 0.85);
       vec3 c = E * 0.3183 * mix(tint * 0.5, tint * 1.5, max(rim, thin)) * a + mir * fr * (1.0 - thin * 0.5); a = clamp(a + fr, 0.0, 1.0); float fg = fogAmount(vW); c = mix(c, uFogColor * a, fg);
       gl_FragColor = vec4(c / max(a, 1e-3), a);
       #include <tonemapping_fragment>

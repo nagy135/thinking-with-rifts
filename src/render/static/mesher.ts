@@ -5,7 +5,7 @@ import { RIFTABLE, type BrushDef, type Mat, type ThemeDef, type Vec3 } from '../
 /** bump to invalidate every bake */
 export const MESH_VERSION = 9;
 /** the same for the station alone */
-const STATION_VERSION = 4;
+const STATION_VERSION = 6;
 export const PAD = 2;
 /** drawn 1.5 mm.. above coplanar rock so that flush brushes do not z-fight */
 const FLUSH = 0.003;
@@ -213,7 +213,11 @@ export function buildMesh(level: LevelBuilder, theme: ThemeDef, density = 0): St
   return { quads, obbs, trims: buildTrims(level, quads, cellQuad), density, atlasW: w, atlasH: h, cellQuad, hash: hashOf(level, theme, density) };
 }
 
-export type GroupKey = Mat | 'trim';
+export type GroupKey = Mat | 'trim' | 'plate';
+/** station: brass on a face as big as this is black steel with brass laid in, full brass is for narrow members */
+export const isPlate = (q: Pick<Quad, 'mat' | 'w' | 'h'>) => q.mat === 'brass' && Math.min(q.w, q.h) > 1.25;
+/** how many plates of about 5 m a length is divided into */
+export const plateFields = (l: number) => Math.max(1, Math.round(l / 5));
 /** drawn as an opening to the outside instead of as a surface */
 export const isOpening = (q: Quad) => q.mat === 'void' || !!q.sky;
 export interface GroupData { pos: number[]; nor: number[]; tan: number[]; uv: number[]; lm: number[]; idx: number[] }
@@ -226,20 +230,21 @@ function pushQuad(g: GroupData, c: Vec3[], n: Vec3, t: Vec3, uv: [number, number
 }
 
 /** merged vertex data per material. uv = pattern metres, lm = normalised lightmap coordinates */
-export function buildGroups(m: StaticMesh): Map<GroupKey, GroupData> {
+export function buildGroups(m: StaticMesh, plates = false): Map<GroupKey, GroupData> {
   const out = new Map<GroupKey, GroupData>();
   const get = (k: GroupKey) => { let g = out.get(k); if (!g) out.set(k, g = group()); return g; };
   for (const q of m.quads) {
     if (isOpening(q)) continue;
     const lamp = q.mat === 'glow' && q.brush >= 0; // strips narrower than a lamp get a spot next to its middle, where no look has a bar
     const E = q.brush >= 0 ? FLUSH + 0.0005 : 0.0008; // tiny overlap hides T-junction cracks
+    const plate = plates && isPlate(q), su = plateFields(q.w) / q.w, sv = plateFields(q.h) / q.h; // plates: 0..1 per field, fields start and end at the edges of the face
     const c: Vec3[] = [], uv: [number, number][] = [], lm: [number, number][] = [];
     for (const [a, b] of [[0, 0], [1, 0], [1, 1], [0, 1]]) {
       const x = a ? q.w + E : -E, y = b ? q.h + E : -E;
-      c.push(mad(mad(q.o, q.u, x), q.v, y)); uv.push(lamp ? [q.w < 0.7 ? 0.6 : q.pu + x, q.h < 0.7 ? 0.6 : q.pv + y] : [q.pu + x, q.pv + y]);
+      c.push(mad(mad(q.o, q.u, x), q.v, y)); uv.push(plate ? [x * su, y * sv] : lamp ? [q.w < 0.7 ? 0.6 : q.pu + x, q.h < 0.7 ? 0.6 : q.pv + y] : [q.pu + x, q.pv + y]);
       lm.push(q.mat === 'glow' ? [x / q.w, y / q.h] : [(q.lx + x / q.w * q.lw) / m.atlasW, (q.ly + y / q.h * q.lh) / m.atlasH]);
     }
-    pushQuad(get(q.mat), c, q.n, q.u, uv, lm);
+    pushQuad(get(plate ? 'plate' : q.mat), c, q.n, q.u, uv, lm);
   }
   const W = 0.055, H = 0.014, S = 0.01;
   for (const t of m.trims) {

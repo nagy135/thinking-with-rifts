@@ -4,7 +4,7 @@ import type { Look } from '../../level/types';
 import { BUREAU } from './looks/bureau.glsl';
 import { INK } from './looks/ink.glsl';
 import { MERIDIAN } from './looks/meridian.glsl';
-import { BARS } from './looks/openings';
+import { BARS, WINDOWS } from './looks/openings';
 import { TIDAL } from './looks/tidal.glsl';
 
 export const SURFACE_PARS = /* glsl */`
@@ -30,6 +30,6 @@ vec2 chips(vec2 p, float f) {
   vec2 c = floor(p), r = h22(c), q = p - c - 0.32 - 0.36 * r; float a = r.x * 6.2832, k = h12(c + 17.3); q = vec2(q.x * cos(a) + q.y * sin(a), (q.y * cos(a) - q.x * sin(a)) * (1.2 + r.y)); vec2 e = abs(q);
   float R = 0.10 + 0.20 * k * k, d = R - max(e.x + e.y * 0.45, e.y + e.x * 0.35); return vec2(mix(above(d, max(f, 0.02)), 0.10, smoothstep(0.35, 0.9, f)), fract(k * 7.7));
 }
-${BARS}`;
+${BARS}${WINDOWS}`;
 
 export const SURFACES: Record<Look, Record<string, string>> = { bureau: BUREAU, tidal: TIDAL, ink: INK, meridian: MERIDIAN };

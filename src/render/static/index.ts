@@ -5,11 +5,11 @@ import { RIFTABLE, type LevelDef, type Mat, type Vec3 } from '../../level/types'
 import type { CreateStatic, Quality } from '../contracts';
 import { ALBEDO, QUALITY, bakeHere, inputOf, srgb, type BakeResult } from './bake/core';
 import { decodePlanes, readHeader } from './bake/format';
-import { MULLION } from './looks/openings';
+import { MAX_WIN, MULLION, packWin, windowsOf } from './looks/openings';
 import { current, glassMaterial, grateMaterial, levelUniforms as U, surfaceMaterial } from './materials';
 import { bakeFile } from '../../level/style';
 import { createShafts } from './shafts';
-import { buildGroups, buildMesh, isOpening, type Obb, type StaticMesh } from './mesher';
+import { plateFields, buildGroups, buildMesh, isOpening, type Obb, type StaticMesh } from './mesher';
 import { openingGeometry, openingMaterial } from './void';
 import { spaceOf } from '../view/space';
 import { ProbeGrid, fogUniforms } from './probe';
@@ -66,6 +66,14 @@ function roomVolumes(L: LevelBuilder, mesh: StaticMesh): [Data3DTexture, Data3DT
   for (let i = 0; i < n; i++) d[i * 4] = dist[i]; return [volume(d, nx, ny, nz, {}), volume(g, nx, ny, nz, { linear: true, mips: true, rg: true })];
 }
 
+/** station: tells the shaders which window lies next to a cell (xyz = axis, 0 = none), and what the frames look like */
+function windowVolume(L: LevelBuilder, mesh: StaticMesh): Data3DTexture {
+  const { nx, ny, nz } = L, d = new Uint8Array(nx * ny * nz * 4), { wins, of } = windowsOf(mesh.quads, isOpening); if (wins.length > MAX_WIN) console.warn(`[static] ${L.def.id}: ${wins.length} windows, only ${MAX_WIN} have frames`);
+  for (let y = 0; y < ny; y++) for (let z = 0; z < nz; z++) for (let x = 0; x < nx; x++) for (let f = 0; f < 6; f++) { const q = mesh.cellQuad[L.idx(x, y, z) * 6 + f], w = q >= 0 ? of[q] ?? -1 : -1; if (w >= 0 && w < MAX_WIN) d[(x + nx * (y + ny * z)) * 4 + (f >> 1)] = w + 1; }
+  wins.slice(0, MAX_WIN).forEach((w, i) => { const [a, b] = packWin(w); U.uWinA.value[i].fromArray(a); U.uWinB.value[i].fromArray(b); });
+  return volume(d, nx, ny, nz, {});
+}
+
 function boxGeometry(list: Obb[]): BufferGeometry {
   const pos: number[] = [], nor: number[] = [], rect: number[] = [], idx: number[] = [];
   for (const o of list) for (let f = 0; f < 6; f++) {
@@ -86,14 +94,15 @@ function boxGeometry(list: Obb[]): BufferGeometry {
  * Origin = box centre. Rift openings are cut out of riftable materials.
  */
 export function createSurfaceBox(size: Vec3, mat: Exclude<Mat, 'void'>, sh: { value: Vector3[] }, quality: Quality): Mesh<BufferGeometry, MeshStandardMaterial> {
+  const plate = mat === 'brass' && current.look === 'meridian' && [...size].sort((a, b) => a - b)[1] > 1.25;
   const g = new BoxGeometry(...size), p = g.getAttribute('position'), n = g.getAttribute('normal'), tan = new Float32Array(p.count * 3), pat = new Float32Array(p.count * 2);
   for (let i = 0; i < p.count; i++) {
     const N = [n.getX(i), n.getY(i), n.getZ(i)], T = Math.abs(N[1]) > 0.5 ? [1, 0, 0] : [N[2], 0, -N[0]], B = [N[1] * T[2] - N[2] * T[1], N[2] * T[0] - N[0] * T[2], N[0] * T[1] - N[1] * T[0]], P = [p.getX(i), p.getY(i), p.getZ(i)];
     const ext = (d: number[]) => (Math.abs(d[0]) * size[0] + Math.abs(d[1]) * size[1] + Math.abs(d[2]) * size[2]) / 2, dp = (d: number[]) => d[0] * P[0] + d[1] * P[1] + d[2] * P[2];
-    tan.set(T, i * 3); pat[i * 2] = dp(T) + ext(T); pat[i * 2 + 1] = dp(B) + ext(B);
+    tan.set(T, i * 3); const fit = (x: number, l: number) => (plate ? x / l * plateFields(l) : x); pat[i * 2] = fit(dp(T) + ext(T), ext(T) * 2); pat[i * 2 + 1] = fit(dp(B) + ext(B), ext(B) * 2);
   }
   g.setAttribute('aTan', new BufferAttribute(tan, 3)); g.setAttribute('aPat', new BufferAttribute(pat, 2)); g.setAttribute('aLm', new BufferAttribute(new Float32Array(p.count * 2), 2));
-  return new Mesh(g, surfaceMaterial(mat, quality, sh));
+  return new Mesh(g, surfaceMaterial(plate ? 'plate' : mat, quality, sh));
 }
 
 /** log-average exposure and partial white balance (warm light is neutralised more than cool), from every 7th texel */
@@ -101,7 +110,7 @@ function normalise(r: BakeResult): { level01: number; gain: Vec3 } {
   let log = 0, n = 0; const c = [0, 0, 0], station = current.look === 'meridian'; // the station is a dark place with pools of light
   for (let i = 0; i < r.rgb.length; i += 21) { const l = 0.2126 * r.rgb[i] + 0.7152 * r.rgb[i + 1] + 0.0722 * r.rgb[i + 2]; if (!(l > 1e-3)) continue; log += Math.log(l); n++; for (let k = 0; k < 3; k++) c[k] += r.rgb[i + k]; }
   if (!n) return { level01: 1, gain: [1, 1, 1] };
-  const lum = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2], level01 = Math.min(8, Math.max(0.12, (station ? 0.72 : 1.4) / Math.exp(log / n))), wb = station ? 0.5 : c[0] > c[2] ? 0.6 : 0.25;
+  const lum = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2], level01 = Math.min(8, Math.max(0.12, (station ? 0.72 : 1.4) / Math.exp(log / n))), wb = station ? 0.6 : c[0] > c[2] ? 0.6 : 0.25;
   return { level01, gain: c.map((v) => level01 * Math.max(v / lum, 0.2) ** -wb) as Vec3 };
 }
 
@@ -127,11 +136,11 @@ export const createStatic: CreateStatic = async (level, def, quality) => {
     const g: Vec3 = [1, 0.90, 0.76], y = (c: Color) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b, l = y(U.uGlow.value); U.uGlowShow.value.setRGB(...g).multiplyScalar(3.2); U.uGlow.value.setRGB(1, 0.86, 0.68); U.uGlow.value.multiplyScalar(l / y(U.uGlow.value)); const s = spaceOf(def).uniforms; U.uSpace.value = s.uSpace.value as CubeTexture; U.uFrame.value.copy(s.uFrame.value as Matrix3);
   }
   U.uSkyT.value.set(T.sky.top).multiplyScalar(T.sky.intensity); U.uSkyB.value.set(T.sky.bottom).multiplyScalar(T.sky.intensity); U.uRiftOn.value = 0;
-  const al = ALBEDO[current.look]; [al.graphite, al.ceramic, al.graphiteFloor, al.brass].forEach((c, i) => U.uRoom.value[i].set(...c)); U.uMull.value.set(...MULLION[current.look]); U.uSunTex.value = tex.sun;
-  if (T.sun) { U.uSunDir.value.set(...T.sun.dir).normalize(); U.uSunCol.value.set(...srgb(T.sun.color)).multiplyScalar(T.sun.intensity).multiply(new Vector3(...gain)); const c = U.uSunCol.value; c.multiplyScalar(Math.min(1, (current.look === 'meridian' ? 4.2 : 5.4) / Math.max(c.x, c.y, c.z))); } else U.uSunCol.value.set(0, 0, 0);
+  const al = ALBEDO[current.look]; [al.graphite, al.ceramic, al.graphiteFloor, al.brass].forEach((c, i) => U.uRoom.value[i].set(...c)); U.uMull.value.set(...MULLION[current.look]); U.uSunTex.value = tex.sun; const winVox = current.look === 'meridian' ? windowVolume(level, mesh) : null; U.uWinVox.value = winVox;
+  if (T.sun) { U.uSunDir.value.set(...T.sun.dir).normalize(); U.uSunCol.value.set(...srgb(T.sun.color)).multiplyScalar(T.sun.intensity).multiply(new Vector3(...gain)); const c = U.uSunCol.value; if (current.look === 'meridian') c.multiply(new Vector3(1, 0.88, 0.68)); /* gold where the sun falls, not in everything it bounces to */ c.multiplyScalar(Math.min(1, (current.look === 'meridian' ? 4.2 : 5.4) / Math.max(c.x, c.y, c.z))); } else U.uSunCol.value.set(0, 0, 0);
   const lit: MeshStandardMaterial[] = [];
   if (mesh.quads.some(isOpening)) { const o = new Mesh(openingGeometry(mesh), openingMaterial(def)); o.name = 'static-void'; o.matrixAutoUpdate = false; group.add(o); }
-  for (const [mat, g] of buildGroups(mesh)) {
+  for (const [mat, g] of buildGroups(mesh, current.look === 'meridian')) {
     if (mat === 'void') continue;
     const geo = new BufferGeometry(), a = (n: string, v: number[], s: number) => geo.setAttribute(n, new BufferAttribute(new Float32Array(v), s));
     a('position', g.pos, 3); a('normal', g.nor, 3); a('aTan', g.tan, 3); a('aPat', g.uv, 2); a('aLm', g.lm, 2); geo.setIndex(g.idx);
@@ -142,9 +151,12 @@ export const createStatic: CreateStatic = async (level, def, quality) => {
     const list = mesh.obbs.filter((o) => o.kind === kind); if (!list.length) continue;
     const o = new Mesh(boxGeometry(list), kind === 'glass' ? glassMaterial(quality) : grateMaterial()); o.name = 'static-' + kind; o.renderOrder = kind === 'glass' ? 2 : 3; /* neither writes depth: a bar in front of glass must win, one behind it only loses a faint tint */ o.matrixAutoUpdate = false; group.add(o);
   }
+  // the first camera of a frame is the player's, all others look through rifts: there reflections reach less far
+  let main: object | null = null; if (current.look === 'meridian') for (const o of group.children) o.onBeforeRender = (_r, _s, cam) => { main ??= cam; U.uSteps.value = cam === main ? 32 : 14; };
   return {
     group,
     update(time, rifts) {
+      main = null;
       U.uTime.value = time; U.uRiftOn.value = rifts.a.open && rifts.b.open ? 1 : 0;
       for (const [i, k] of (['a', 'b'] as const).entries()) {
         const s = rifts[k]; U.uRiftP.value[i].copy(s.pos); U.uRiftN.value[i].copy(s.normal); U.uRiftU.value[i].copy(s.up);
@@ -155,7 +167,7 @@ export const createStatic: CreateStatic = async (level, def, quality) => {
     setEnvironment(env) { for (const m of lit) if (m.envMap !== env) { m.envMap = env; m.needsUpdate = true; } },
     dispose() {
       group.traverse((o) => { if (o instanceof Mesh) { o.geometry.dispose(); (o.material as MeshStandardMaterial).dispose(); } });
-      for (const t of [tex.light, tex.sun, ...tex.probe, ...tex.room]) t.dispose();
+      for (const t of [tex.light, tex.sun, ...tex.probe, ...tex.room, ...(winVox ? [winVox] : [])]) t.dispose();
     },
   };
 };
