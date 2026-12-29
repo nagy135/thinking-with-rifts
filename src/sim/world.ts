@@ -228,7 +228,7 @@ export class World implements WorldView {
       }
     }
   }
-  private inLift(e: Ent, z: Vector3) { const y = Math.abs(z.y) > 0.5 ? X : Y; const x = B.crossVectors(y, z); const d = C.copy(this.player.pos).sub(e.pos); return Math.abs(d.dot(x)) < 0.9 && d.dot(y) > 0 && d.dot(y) < 3 && d.dot(z) < 0.55 && d.dot(z) > -1.1; }
+  private inLift(e: Ent, z: Vector3) { const y = Math.abs(z.y) > 0.5 ? X : Y; const x = B.crossVectors(y, z); const d = C.copy(this.player.pos).sub(e.pos); return Math.abs(d.dot(x)) < 0.9 && d.dot(y) > 0 && d.dot(y) < 3 && d.dot(z) < 0.8 && d.dot(z) > -1.1; }
   private hullIn(b: Box, grow = 0) { const p = this.player.pos, h = this.half; return p.x + h.x > b.min[0] - grow && p.x - h.x < b.max[0] + grow && p.y + h.y > b.min[1] - grow && p.y - h.y < b.max[1] + grow && p.z + h.z > b.min[2] - grow && p.z - h.z < b.max[2] + grow; }
 
   private moveMover(e: Ent, d: DefOf<'mover'>, w: boolean) {
@@ -331,8 +331,8 @@ export class World implements WorldView {
     const d = (Math.abs(n.x) > 0.5 ? (n.x > 0 ? '+x' : '-x') : Math.abs(n.y) > 0.5 ? (n.y > 0 ? '+y' : '-y') : n.z > 0 ? '+z' : '-z') as Dir;
     return this.level.matAt(x, y, z, d);
   }
-  private aimRay(res: RayHit): RayHit {
-    const p = this.player; const d = A.set(0, 0, -1).applyQuaternion(p.view).clone(), o = p.eye;
+  private aimRay(res: RayHit, dir?: Vector3): RayHit {
+    const p = this.player; const d = dir ?? A.set(0, 0, -1).applyQuaternion(p.view).clone(), o = p.eye;
     // when the eye is already across a rift, shoot from the mapped side
     this.solids.ray(o, d, 200, (s) => s.kind === 'grate' || s.kind === 'cube' || s.kind === 'bridge' || (s.kind === 'field' && !(this.entities.get(s.owner!)!.def as DefOf<'field'>).rifts), true, res);
     for (const e of this.ents) if (e.def.type === 'field' && e.def.rifts && e.on) { const t = rayBox(o, d, e.def.box); if (t < res.t) { res.t = t; res.solid = null; } }
@@ -401,10 +401,16 @@ export class World implements WorldView {
   private near2: Solid[] = [];
   private hitTmp: RayHit = { t: Infinity, solid: null, n: new Vector3() };
 
+  /** far shots that miss a patch by less than the crosshair's width still count */
+  private nearMiss(id: RiftId, t: number, o: Vector3, d: Vector3) {
+    if (t < 16 && this.hitTmp.solid) return null; const x = new Vector3(1, 0, 0).applyQuaternion(this.player.view), y = new Vector3(0, 1, 0).applyQuaternion(this.player.view), q = new Vector3(), hit: RayHit = { t: Infinity, solid: null, n: new Vector3() };
+    for (const r of [0.009, 0.018]) for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; q.copy(d).addScaledVector(x, r * Math.cos(a)).addScaledVector(y, r * Math.sin(a)).normalize(); this.aimRay(hit, q); if (hit.t < 16) continue; const f = this.fit(id, hit, o, q); if (f) return f; }
+    return null;
+  }
   shoot(id: RiftId) {
     if (this.gun === 'none' || (this.gun === 'a' && id === 'b') || this.def.fixedRifts?.[id]) return;
     const p = this.player, d = new Vector3(0, 0, -1).applyQuaternion(p.view), h = this.aimRay(this.hitTmp), to = p.eye.clone().addScaledVector(d, Math.min(h.t, 200));
-    const f = this.fit(id, h, p.eye, d);
+    const f = this.fit(id, h, p.eye, d) ?? this.nearMiss(id, h.t, p.eye, d);
     this.emit({ t: 'shoot', rift: id, from: p.eye.clone(), to, ok: !!f }); if (!f) return;
     const r = this.rifts[id]; this.evict(); if (r.open) this.emit({ t: 'riftClose', rift: id, pos: r.pos.clone() });
     r.open = true; r.pos.copy(f.pos); r.normal.copy(f.normal); r.up.copy(f.up); r.right.crossVectors(r.up, r.normal); r.bornAt = this.time; this.host[id] = f.host; this.stats.rifts++;
@@ -798,7 +804,7 @@ export class World implements WorldView {
     this.pBody.setNextKinematicTranslation(p.pos); if (this.lastPassTick === this.tickNo) this.pBody.setTranslation(p.pos, true); this.pCol.setEnabled(!p.dead);
     this.phys.step(); this.postCubes();
     if (this.tickNo % 2 === 0) this.updateBeams();
-    if (this.tickNo % 6 === 0) { p.useTarget = p.holding || p.dead ? null : this.findUse(); const h = this.aimRay(this.hitTmp); p.aimOk = this.gun !== 'none' && !!this.fit('a', h, p.eye, new Vector3(0, 0, -1).applyQuaternion(p.view)); }
+    if (this.tickNo % 6 === 0) { p.useTarget = p.holding || p.dead ? null : this.findUse(); const h = this.aimRay(this.hitTmp), d = new Vector3(0, 0, -1).applyQuaternion(p.view); p.aimOk = this.gun !== 'none' && !!(this.fit('a', h, p.eye, d) ?? this.nearMiss('a', h.t, p.eye, d)); }
   }
   private fa = false; private fb = false;
   drain(): SimEvent[] { const e = this.events; this.events = []; return e; }

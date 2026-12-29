@@ -95,6 +95,9 @@ export class LevelBuilder {
       hi[w] = min[w] + width;
       if (dir[0] === '+') { lo[ax] = min[ax] + a; hi[ax] = min[ax] + b; } else { lo[ax] = min[ax] - b; hi[ax] = min[ax] - a; }
       this.brushes.push({ kind: 'box', min: lo, max: hi, mat });
+      // a lit nosing on every tread, so that a way up can be found in the dark
+      const nl: Vec3 = [...lo], nh: Vec3 = [...hi], e = dir[0] === '+' ? lo[ax] : hi[ax]; nl[1] = hi[1] - 0.035; nh[1] = hi[1] + 0.01; nl[ax] = e - (dir[0] === '+' ? 0.012 : 0.05); nh[ax] = e + (dir[0] === '+' ? 0.05 : 0.012); nl[w] += 0.06; nh[w] -= 0.06;
+      this.brushes.push({ kind: 'box', min: nl, max: nh, mat: 'glow' });
     }
     return this;
   }

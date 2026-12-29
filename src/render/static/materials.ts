@@ -136,7 +136,7 @@ export function surfaceMaterial(key: SurfaceKey, quality: Quality, sh?: { value:
         float le = lum3(E), occ = clamp(le / max(irrL(pl, Nw), 1e-4), 0.0, 1.15) * mix(lm.a * lm.a, 1.0, 0.25);
         vec3 far = probeIrr(Pp + Rw * 0.8, Rw) * 0.3183; vec3 mirror = far; float rr = material.roughness;
       #ifdef TRACE
-        if (rr < 0.62) mirror = mix(traceRoom(vW + Nw * 0.01, dot(Rw, Nw) < 0.02 ? normalize(Rw + Nw * (0.03 - dot(Rw, Nw))) : Rw, rr * rr * 1.1), far, smoothstep(0.42, 0.62, rr));
+        if (rr < 0.62) mirror = mix(traceRoom(vW + Nw * 0.01, dot(Rw, Nw) < 0.02 ? normalize(Rw + Nw * (0.03 - dot(Rw, Nw))) : Rw, rr * rr * 1.1), far, smoothstep(0.24, 0.48, rr));
       #elif defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )
         mirror = getIBLRadiance(geometryViewDir, geometryNormal, rr) * clamp(le / max(uMeanLight, 1e-3), 0.0, 1.6);
       #endif

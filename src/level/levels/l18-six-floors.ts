@@ -1,0 +1,156 @@
+import type { Dir, LevelDef, Mat, Vec3 } from '../types';
+import { ACT4 } from '../themes';
+
+// The room is a die seen from inside. Every side is a floor and carries its number in light: ground 1 (its one pip is the white patch),
+// north 2, west 3, east 4, south 5, top 6. A twenty-metre plumb bob hangs in the middle, with a door in its tip.
+const all = 'be & bs & bw';
+const def: LevelDef = {
+  id: 'l18', index: 18, title: 'Six Floors', tagline: 'Down is down. Down is down. Down is... where are you going?',
+  theme: ACT4, size: [68, 68, 79], riftGravity: true, spawn: { pos: [34, 4, 73], yaw: 0 }, par: { time: 150, rifts: 8 },
+  hints: [
+    'Everything is lit and you are still on the ground. Which weight should have waited?',
+    'The west button closes your way off the floor. Be off the floor before you press it.',
+    'Take the third cube to the white patch on the north wall. Send it west from there, then move the other rift to the floor patch and follow through the same hole.',
+  ],
+  build(b) {
+    b.carve([4, 4, 4], [64, 64, 64], { floor: 'graphite', ceil: 'hull', '+z': 'concrete', '-z': 'void', '+x': 'hull', '-x': 'graphite' });
+    for (let i = 0; i < 6; i++) for (let j = 0; j < 6; j++) if ((i + j) % 2) b.paint('-x', [63, 4 + i * 10, 4 + j * 10], [64, 14 + i * 10, 14 + j * 10], 'concrete');
+    // white only where no wall-walker can reach it: a white ceiling next to a wall would be a way back off the ground
+    b.paint('-y', [13, 63, 13], [55, 64, 55], 'ceramic');
+    // the twelve edges of the die
+    for (const [d, lo, hi] of [['+x', [4, 9, 4], [5, 63, 5]], ['-x', [63, 4, 4], [64, 63, 5]], ['+x', [4, 4, 63], [5, 63, 64]], ['-x', [63, 4, 63], [64, 63, 64]],
+      ['+z', [5, 63, 4], [63, 64, 5]], ['-z', [5, 63, 63], [63, 64, 64]], ['+x', [4, 63, 5], [5, 64, 63]], ['-x', [63, 63, 5], [64, 64, 63]],
+      ['+y', [5, 4, 4], [63, 5, 5]], ['+y', [4, 4, 5], [5, 5, 50]], ['+y', [63, 4, 5], [64, 5, 63]], ['+y', [5, 4, 63], [28, 5, 64]], ['+y', [40, 4, 63], [63, 5, 64]]] as [Dir, Vec3, Vec3][]) b.paint(d, lo, hi, 'glow');
+    // entrance canyon, cut into the south side
+    b.carve([28, 4, 64], [40, 42, 77], { floor: 'graphite', ceil: 'glow', walls: 'hull', '-z': 'void' });
+    for (const y of [10, 20, 30]) for (const [x0, x1] of [[28, 28.3], [39.7, 40]]) b.box([x0, y, 64], [x1, y + 0.35, 77], 'brass');
+    b.paint('+x', [28, 4, 64], [29, 42, 65], 'glow').paint('-x', [39, 4, 64], [40, 42, 65], 'glow');
+
+    // the bob
+    b.fill([24, 30, 24], [44, 48, 44], 'hull').fill([27, 27, 27], [41, 30, 41], 'brass').fill([29, 25, 29], [39, 27, 39], 'brass').fill([28, 48, 28], [40, 51, 40], 'brass').fill([31, 51, 31], [37, 54, 37], 'brass');
+    b.box([33.4, 54, 33.4], [34.6, 64, 34.6], 'brass');
+    b.paint('-x', [23, 34, 26], [24, 46, 42], 'ceramic').paint('+z', [26, 31, 44], [42, 35, 45], 'ceramic').paint('-z', [26, 32, 23], [42, 46, 24], 'void').paint('+x', [44, 32, 26], [45, 46, 42], 'void');
+    for (const y of [30, 47.6]) b.box([23.8, y, 23.8], [44.2, y + 0.4, 24], 'brass').box([23.8, y, 44], [44.2, y + 0.4, 44.2], 'brass').box([23.8, y, 24], [24, y + 0.4, 44], 'brass').box([44, y, 24], [44.2, y + 0.4, 44], 'brass');
+    // shaft, with rings of light, and the last room with its window over everything
+    b.carve([31, 25, 31], [37, 46, 37], { walls: 'hull', floor: 'hull', ceil: 'brass' });
+    for (const y of [28, 32, 36, 40, 44]) for (const d of ['+x', '-x', '+z', '-z'] as const) b.paint(d, [31, y, 31], [37, y + 1, 37], 'glow');
+    b.carve([27, 36, 37], [41, 46, 43], { floor: 'graphite', ceil: 'brass', walls: 'concrete' }).paint('-y', [28, 45, 38], [40, 46, 39], 'glow');
+    b.carve([28, 37, 43], [40, 45, 44], { walls: 'brass', floor: 'brass', ceil: 'brass' }).glass([28, 37, 43.6], [40, 45, 43.75]);
+
+    // pips
+    const N = [16, 34, 52], pip = (d: '+x' | '-x' | '-y' | '+z' | '-z', u: number, v: number, m: Mat = 'glow') => {
+      const c = { '+x': [4, u, v], '-x': [63, u, v], '-y': [u, 63, v], '+z': [u, v, 4], '-z': [u, v, 63] }[d] as Vec3, k = 'xyz'.indexOf(d[1]);
+      const lo = c.map((q, i) => i === k ? q : q - 2) as Vec3, hi = c.map((q, i) => i === k ? q + 1 : q + 2) as Vec3; b.paint(d, lo, hi, m);
+    };
+    pip('+z', N[0], N[2]); pip('+z', N[2], N[0]);
+    for (const n of N) pip('+x', n, n);
+    for (const u of [N[0], N[2]]) for (const v of [N[0], N[2]]) { pip('-x', u, v); pip('-z', u, v); }
+    b.paint('-z', [32, 32, 76], [36, 36, 77], 'glow');
+    for (const u of [N[0], N[2]]) for (const v of N) pip('-y', u, v, 'brass');
+    // the one on the ground
+    for (const [x0, z0, x1, z1] of [[30, 30, 38, 31], [30, 36, 38, 37], [30, 31, 31, 36], [37, 31, 38, 36]]) b.paint('+y', [x0, 4, z0], [x1, 5, z1], 'glow');
+
+    // patches. Each takes exactly one rift; the L shapes take it standing or lying
+    const bar = (lo: Vec3, hi: Vec3) => b.box(lo, hi, 'brass');
+    b.paint('+y', [32, 4, 32], [35, 5, 35], 'ceramic').paint('+y', [32, 4, 34], [33, 5, 35], 'graphite');
+    bar([31.8, 4, 31.8], [35.2, 4.04, 32]); bar([35, 4, 32], [35.2, 4.04, 34.7]); bar([33.5, 4, 34.5], [35, 4.04, 34.7]); bar([33.3, 4, 33.5], [33.5, 4.04, 34.7]); bar([32.3, 4, 33.5], [33.3, 4.04, 33.7]); bar([32.3, 4, 32], [32.5, 4.04, 33.5]);
+    b.carve([2, 4, 55], [4, 8, 59], { walls: 'graphite', ceil: 'glow' }).carve([1, 4, 56], [2, 7, 58], { walls: 'graphite' });
+    bar([2, 4, 56], [2.2, 6.75, 56.25]); bar([2, 4, 57.75], [2.2, 6.75, 58]); bar([2, 6.5, 56.25], [2.2, 6.75, 57.75]);
+    b.paint('-x', [63, 30, 12], [64, 33, 15], 'ceramic').paint('-x', [63, 32, 12], [64, 33, 13], 'graphite');
+    bar([63.8, 29.8, 12.3], [64, 30, 15.2]); bar([63.8, 30, 15], [64, 32.7, 15.2]); bar([63.8, 32.5, 13.3], [64, 32.7, 15]); bar([63.8, 31.5, 13.3], [64, 32.5, 13.5]); bar([63.8, 31.5, 12.3], [64, 31.7, 13.3]); bar([63.8, 30, 12.3], [64, 31.5, 12.5]);
+    b.paint('+z', [12, 20, 4], [14, 23, 5], 'ceramic');
+    bar([12, 20, 4], [14, 20.25, 4.04]); bar([12, 22.75, 4], [14, 23, 4.04]); bar([12, 20.25, 4], [12.25, 22.75, 4.04]); bar([13.75, 20.25, 4], [14, 22.75, 4.04]);
+    // the approach: Z is only as wide as a rift, so it has to be fired at from its short end
+    for (const x of [11.8, 14]) b.box([x, 23, 4], [x + 0.2, 31, 4.06], 'brass').box([x, 12, 4], [x + 0.2, 20, 4.06], 'brass');
+    b.fill([4, 4, 50], [20, 10, 52], { top: 'brass', sides: 'graphite' });
+    // sockets facing the patches
+    b.paint('-x', [63, 4, 55], [64, 8, 59], 'glow').paint('+x', [4, 29, 11], [5, 34, 16], 'glow').paint('-z', [10, 19, 63], [16, 24, 64], 'glow');
+
+    // Mesh chutes from each patch to its socket. Shots pass, weights do not: a careless drop still arrives, sixty metres later.
+    // Wide all the way, then a brass funnel, then a throat. Its first metres are closed to calm the weight down, the last ones open so that whoever flies along can climb out.
+    const W = 2.6, N1 = 1.35, g = 0.1;
+    const chute = (axis: 'x' | 'z', s: 1 | -1, end: number, y: number, v: number, from: { top: number; low: number | null; side: number }, gap?: [number, number]) => {
+      const B = (kind: 'grate' | 'brass', a0: number, a1: number, y0: number, y1: number, v0: number, v1: number) => {
+        const lo = Math.min(a0, a1), hi = Math.max(a0, a1); const mn: Vec3 = axis === 'x' ? [lo, y0, v0] : [v0, y0, lo], mx: Vec3 = axis === 'x' ? [hi, y1, v1] : [v1, y1, hi];
+        if (kind === 'grate') b.grate(mn, mx); else b.box(mn, mx, 'brass');
+      };
+      const floor = from.low === null, lowW = floor ? N1 : W, k = end - s * 9, t = end - s * 7.75;
+      const run = (a0: number, f: (a: number, c: number) => void) => { if (gap && (gap[0] - a0) * s > 0) { f(a0, gap[0]); f(gap[1], k); } else f(a0, k); };
+      run(from.top, (a, c) => B('grate', a, c, y + W, y + W + g, v - W, v + W)); if (!floor) run(from.low!, (a, c) => B('grate', a, c, y - W - g, y - W, v - W, v + W));
+      for (const q of [-1, 1]) run(from.side, (a, c) => B('grate', a, c, y - lowW, y + W, q < 0 ? v - W - g : v + W, q < 0 ? v - W : v + W + g));
+      // funnel
+      const m = (W + N1) / 2, mid = (k + t) / 2, at = (yy: number, vv: number): Vec3 => axis === 'x' ? [mid, yy, vv] : [vv, yy, mid], yaw = (na: number, nv: number) => (axis === 'x' ? Math.atan2(na, nv) : Math.atan2(nv, na)) * 180 / Math.PI;
+      b.panel(at(y + m, v), yaw(-s, 0), -45, 2 * W, 1.85, 'brass', 0.1); if (!floor) b.panel(at(y - m, v), yaw(-s, 0), 45, 2 * W, 1.85, 'brass', 0.1);
+      for (const q of [-1, 1]) b.panel(at(floor ? y + (W - N1) / 2 : y, v + q * m), yaw(-s, -q), 0, 1.85, floor ? W + N1 : 2 * W, 'brass', 0.1);
+      // throat; the high side is open above a sill
+      B('grate', t, end, y + N1, y + N1 + g, v - N1, v + N1); if (!floor) B('grate', t, end, y - N1 - g, y - N1, v - N1, v + N1);
+      B('grate', t, end, y - N1, y + N1, v - N1 - g, v - N1); for (const [a, c] of [[t, end - s * 2.9], [end - s * 0.9, end]]) B('grate', a, c, y - N1, y + N1, v + N1, v + N1 + g);
+      // rings
+      const r = W + 0.12, r2 = r + 0.2, low = floor ? y - N1 : y - r2;
+      for (let a = from.side; (k - a) * s > -0.3; a += s * 8.4) { if (gap && (a - gap[0]) * s > -0.3 && (a - gap[1]) * s < 0) continue; const c = a + s * 0.25; B('brass', a, c, y + r, y + r2, v - r2, v + r2); if (!floor) B('brass', a, c, y - r2, y - r, v - r2, v + r2); B('brass', a, c, low, y + r, v - r2, v - r); B('brass', a, c, low, y + r, v + r, v + r2); }
+    };
+    chute('x', 1, 64, 5.35, 57, { top: 4, low: null, side: 7.4 }, [30, 37]); // J to the east, with a passage in front of the entrance
+    chute('x', -1, 4, 31.25, 13.7, { top: 63.8, low: 63.8, side: 63.8 });      // X to the west
+    chute('z', 1, 64, 21.5, 13, { top: 6.4, low: 6.4, side: 4 });              // Z to the south; its gateway shows from which side the patch takes a shot
+    // floor lines on every side (not in the corner fields, where they would catch somebody falling): the same grid for whoever stands on it
+    for (const q of [25, 43]) {
+      b.box([4, q, 4], [59.5, q + 0.2, 4.08], 'brass').box([q, 4, 4], [q + 0.2, 64, 4.08], 'brass');
+      b.box([4, 4, q], [4.08, 64, q + 0.2], 'brass').box([4, q, 4], [4.08, q + 0.2, 59.5], 'brass');
+      b.box([63.92, 4, q], [64, 64, q + 0.2], 'graphite').box([63.92, q, 8.5], [64, q + 0.2, 64], 'graphite');
+      b.box([4, 63.92, q], [64, 64, q + 0.2], 'brass').box([q, 63.92, 4], [q + 0.2, 64, 64], 'brass');
+    }
+    for (const x of [14, 54]) for (const z of [14, 54]) for (const y of [15, 53]) b.light({ kind: 'point', pos: [x, y, z], color: '#e8ecff', intensity: 160, radius: 1 });
+    b.light({ kind: 'spot', pos: [34, 24.5, 34], dir: [0, -1, 0], angle: 24, color: '#fff2dc', intensity: 300 });
+
+    b.add(
+      { type: 'cube', id: 'c1', kind: 'weighted', pos: [31, 4.4, 52] }, { type: 'cube', id: 'c2', kind: 'weighted', pos: [37, 4.4, 52] },
+      { type: 'cube', id: 'c3', kind: 'weighted', pos: [44, 20, 4.4], down: '-z' },
+      { type: 'button', id: 'be', pos: [64, 5.35, 57], dir: '-x', accepts: 'cube' }, { type: 'button', id: 'bs', pos: [13, 21.5, 64], dir: '-z', accepts: 'cube' }, { type: 'button', id: 'bw', pos: [4, 31.25, 13.7], dir: '+x', accepts: 'cube' },
+      { type: 'door', id: 'hatch', box: { min: [31, 25.2, 31], max: [37, 25.6, 37] }, through: 'y', when: all },
+      { type: 'door', id: 'gate', box: { min: [3.6, 4, 55], max: [4, 8, 59] }, through: 'x', when: '!bw' },
+      // the patch behind the gate is a plate that shifts when the gate shuts, so no rift can stay open in there and trap anyone
+      { type: 'mover', id: 'plate', size: [1, 3, 2], from: [1, 4, 56], to: [1.2, 4, 56], speed: 1, mat: 'ceramic', when: 'bw' },
+      { type: 'plumb', id: 'plNE', box: { min: [60, 4, 4], max: [64, 64, 8] }, down: '-y' }, { type: 'plumb', id: 'plSW', box: { min: [4, 4, 60], max: [8, 64, 64] }, down: '-y' },
+      { type: 'plumb', id: 'plS', box: { min: [28, 4, 74], max: [40, 42, 77] }, down: '-y' },
+      { type: 'plumb', id: 'plX', box: { min: [27, 36, 38.5], max: [41, 46, 43] }, down: '-y' },
+      // when the third weight lands the bob lights up: dust falls upwards in the shaft, four beams reach for the four walls
+      { type: 'plumb', id: 'rise', box: { min: [31, 30, 31], max: [37, 45, 37] }, down: '+y', when: all },
+      { type: 'bridge', id: 'rayW', pos: [24, 39, 34], dir: '-x', side: 'z', when: all }, { type: 'bridge', id: 'rayE', pos: [44, 39, 34], dir: '+x', side: 'z', when: all },
+      { type: 'bridge', id: 'rayN', pos: [34, 39, 24], dir: '-z', side: 'x', when: all }, { type: 'bridge', id: 'rayS', pos: [34, 31, 44], dir: '+z', side: 'x', when: all },
+      { type: 'exit', id: 'exit', pos: [29, 36, 40.6], dir: '+x' },
+      { type: 'trigger', id: 'say1', when: 'bs & be', say: 'l18_mid2' }, { type: 'trigger', id: 'say2', box: { min: [4, 8, 4], max: [60, 60, 6] }, say: 'l18_mid' },
+      { type: 'trigger', id: 'say3', when: all, say: 'l18_open' }, { type: 'trigger', id: 'say4', box: { min: [27, 36, 37], max: [41, 39, 43] }, say: 'l18_top' },
+      { type: 'sign', id: 'num', pos: [28, 7.5, 71], dir: '+x', icon: 'number', size: 3 },
+      { type: 'sign', id: 's_c', pos: [40, 7, 70], dir: '-x', icon: 'cube', size: 1.6 }, { type: 'sign', id: 's_b', pos: [40, 7, 67.6], dir: '-x', icon: 'button', size: 1.6 },
+      { type: 'sign', id: 's_j', pos: [4, 9.4, 57], dir: '+x', icon: 'gravity', size: 1.8 }, { type: 'sign', id: 's_ne', pos: [64, 6.5, 10], dir: '-x', icon: 'plumb', size: 1.8 }, { type: 'sign', id: 's_sw', pos: [4, 14, 62], dir: '+x', icon: 'plumb', size: 1.8 },
+      { type: 'sign', id: 's_w', pos: [4, 35.4, 13.7], dir: '+x', icon: 'button', size: 1.6 }, { type: 'sign', id: 's_e', pos: [64, 9, 57], dir: '-x', icon: 'button', size: 1.6 }, { type: 'sign', id: 's_s', pos: [17, 21.5, 64], dir: '-z', icon: 'button', size: 1.6 },
+      { type: 'sign', id: 's_z', pos: [16, 21.5, 4], dir: '+z', icon: 'gravity', size: 1.6 },
+      // each floor is lived in
+      { type: 'prop', id: 'p1', model: 'bench', pos: [46, 4, 40], yaw: -90 }, { type: 'prop', id: 'p2', model: 'planter', pos: [46, 4, 37], yaw: -90 },
+      { type: 'prop', id: 'p3', model: 'arch', pos: [34, 14, 4], dir: '+z' }, { type: 'prop', id: 'p4', model: 'bench', pos: [40, 32, 4], dir: '+z' }, { type: 'prop', id: 'p5', model: 'plant', pos: [24, 30, 4], dir: '+z' },
+      { type: 'prop', id: 'p6', model: 'arch', pos: [4, 34, 24], dir: '+x' }, { type: 'prop', id: 'p7', model: 'desk', pos: [4, 40, 40], dir: '+x' }, { type: 'prop', id: 'p8', model: 'planter', pos: [4, 26, 48], dir: '+x' },
+      { type: 'prop', id: 'p9', model: 'arch', pos: [64, 34, 40], dir: '-x' }, { type: 'prop', id: 'p10', model: 'bench', pos: [64, 28, 30], dir: '-x' }, { type: 'prop', id: 'p11', model: 'planter', pos: [64, 44, 30], dir: '-x' },
+      { type: 'prop', id: 'p12', model: 'arch', pos: [22, 40, 64], dir: '-z' }, { type: 'prop', id: 'p13', model: 'bench', pos: [48, 34, 64], dir: '-z' },
+      { type: 'prop', id: 'p14', model: 'arch', pos: [46, 64, 26], dir: '-y' }, { type: 'prop', id: 'p15', model: 'bench', pos: [22, 64, 26], dir: '-y' },
+      { type: 'prop', id: 'bob', model: 'plumbbob', pos: [38, 46, 41.6], dir: '-y' }, { type: 'prop', id: 'chair', model: 'chair', pos: [39.6, 36, 40], yaw: -30 },
+    );
+  },
+  *solution(b) {
+    const Y: Vec3 = [34.2, 4, 33.2], J: Vec3 = [2, 5.2, 57], X: Vec3 = [64, 30.8, 14], Z: Vec3 = [13, 21.5, 4];
+    // two weights from the ground: one south, one east
+    yield* b.walk([32.2, 4, 53.6]); yield* b.grab('c1'); yield* b.walk([34.2, 4, 40]);
+    yield* b.shoot('a', Y, 0.6); yield* b.shoot('b', Z, 0.4);
+    yield* b.walk([34.2, 4, 35.05]); yield* b.look([34.2, 4, 33.2]); yield* b.wait(0.4); yield* b.drop(); yield* b.until(() => b.on('bs'), 'south button', 8);
+    yield* b.walk([37, 4, 50.4]); yield* b.grab('c2'); yield* b.walk([34, 4, 58]); yield* b.shoot('b', J, 0.5);
+    yield* b.walk([34.2, 4, 35.05]); yield* b.look([34.2, 4, 33.2]); yield* b.wait(0.4); yield* b.drop(); yield* b.until(() => b.on('be'), 'east button', 8);
+    // north floor
+    yield* b.walk([37.5, 4, 34]); yield* b.walk([34.2, 4, 28]); yield* b.shoot('a', Y, 0.6);
+    yield* b.walk([28, 4, 36]); yield* b.walk([23, 4, 50]); yield* b.walk([21, 4, 53.2]); yield* b.walk([5.8, 4, 53.4]); yield* b.walk([5.8, 4, 57]); yield* b.enter('b'); yield* b.land();
+    yield* b.walk([42, 20, 4]); yield* b.grab('c3'); yield* b.walk([20, 27, 4]); yield* b.walk([13, 27, 4]);
+    yield* b.shoot('a', Z, 0.4); yield* b.shoot('b', X, 0.6);
+    yield* b.walk([13, 23, 4]); yield* b.look([13, 21.5, 4]); yield* b.wait(0.4); yield* b.drop(); yield* b.until(() => b.on('bw'), 'west button', 8); yield* b.wait(1.5);
+    yield* b.shoot('b', Y, 0.8); yield* b.enter('a'); yield* b.land();
+    yield* b.walk([34, 46, 40], { run: true }); yield* b.land(); yield* b.exit();
+  },
+};
+export default def;
