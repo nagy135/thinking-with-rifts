@@ -94,8 +94,8 @@ export interface LatchDef extends Base { type: 'latch'; set: Expr; reset?: Expr;
 /** speed = fires instead when the player or a cube passes the box at least this fast. */
 /** Fires once when the player is in the box and `when` holds. say = voice line id. hint = unlocks nothing, only shows a toast. Signal stays true afterwards. */
 export interface TriggerDef extends Base { type: 'trigger'; box?: Box; when?: Expr; speed?: number; say?: string; toast?: string; }
-/** Pure decoration, no collision unless a brush is added too. model = name from public/models. */
-export interface PropDef extends Base { type: 'prop'; model: string; pos: Vec3; yaw?: number; scale?: number; dir?: Dir; }
+/** Pure decoration, no collision unless a brush is added too. model = name from public/models. when = the model `clockhand` runs only while this holds. */
+export interface PropDef extends Base { type: 'prop'; model: string; pos: Vec3; yaw?: number; scale?: number; dir?: Dir; when?: Expr; }
 /** Wall sign/pictogram: icon name drawn by the renderer. */
 export interface SignDef extends Base { type: 'sign'; pos: Vec3; dir: Dir; icon: string; size?: number; text?: string; }
 

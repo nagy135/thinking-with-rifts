@@ -47,13 +47,15 @@ const ICONS: Record<string, (c: C) => void> = {
   arrow_down: (c) => { c.translate(100, 0); c.rotate(Math.PI / 2); ICONS.arrow(c); },
   jump: (c) => { line(c, 8, 86, 34, 86); line(c, 66, 86, 92, 86); man(c, 50, 42, .9, .15); c.beginPath(); c.arc(50, 90, 34, -2.4, -.75); c.stroke(); },
   timer: (c) => { circ(c, 50, 54, 32, -1.2, 4.6); line(c, 50, 54, 50, 34); line(c, 50, 54, 64, 62); line(c, 42, 10, 58, 10); },
+  cutbeam: (c) => { c.fillRect(4, 36, 12, 28); line(c, 16, 50, 34, 50); cube(c, 56, 50, 17); c.setLineDash([2, 11]); c.lineWidth = 4; line(c, 82, 50, 98, 50); },
+  reverse: (c) => { line(c, 12, 34, 74, 34); arrow(c, 80, 34, 0, 13); line(c, 26, 68, 88, 68); arrow(c, 20, 68, Math.PI, 13); },
   relay: (c) => { circ(c, 50, 50, 24); line(c, 4, 50, 96, 50); dot(c, 50, 50, 9); },
   receiver: (c) => { circ(c, 72, 50, 22); dot(c, 72, 50, 8); line(c, 6, 50, 44, 50); arrow(c, 44, 50, 0, 7); },
   bodkin: (c) => { line(c, 88, 12, 38, 62); circ(c, 28, 72, 13); line(c, 10, 90, 18, 82); circ(c, 80, 20, 2); },
   danger: (c) => { c.lineJoin = 'round'; line(c, 50, 14, 90, 84, 10, 84, 46, 20); line(c, 50, 40, 50, 60); dot(c, 50, 72, 5); },
   logo: (c) => { circ(c, 50, 50, 38, -1.3, 4.7); line(c, 50, 4, 50, 58); poly(c, 40, 56, 60, 56, 60, 64, 50, 84, 40, 64); line(c, 22, 50, 34, 50); line(c, 66, 50, 78, 50); },
 };
-const ALIAS: [RegExp, string][] = [[/^no.?rift/, 'norift'], [/^no.?cube/, 'nocube'], [/portal|pair|link/, 'rift'], [/weight|box/, 'cube'], [/plate|press/, 'button'], [/momentum|speed|launch/, 'fling'], [/drop/, 'fall'], [/water|goo|toxic/, 'acid'], [/beam/, 'laser'], [/tractor|flow/, 'funnel'], [/bounce/, 'spring'], [/turret|theodolite/, 'sentry'], [/grav|turn|flip/, 'gravity'], [/curtain|null/, 'field'], [/lift|door/, 'exit'], [/clock|time|hold/, 'timer'], [/orthos|crest/, 'logo'], [/gun|tool|needle/, 'bodkin'], [/warn|hazard|caution/, 'danger'], [/up/, 'arrow_up'], [/left/, 'arrow_left'], [/right|forward/, 'arrow_right']];
+const ALIAS: [RegExp, string][] = [[/cut|block.*beam|beam.*block|shade/, 'cutbeam'], [/revers|swap|opposite/, 'reverse'], [/^no.?rift/, 'norift'], [/^no.?cube/, 'nocube'], [/portal|pair|link/, 'rift'], [/weight|box/, 'cube'], [/plate|press/, 'button'], [/momentum|speed|launch/, 'fling'], [/drop/, 'fall'], [/water|goo|toxic/, 'acid'], [/beam/, 'laser'], [/tractor|flow/, 'funnel'], [/bounce/, 'spring'], [/turret|theodolite/, 'sentry'], [/grav|turn|flip/, 'gravity'], [/curtain|null/, 'field'], [/lift|door/, 'exit'], [/clock|time|hold/, 'timer'], [/orthos|crest/, 'logo'], [/gun|tool|needle/, 'bodkin'], [/warn|hazard|caution/, 'danger'], [/up/, 'arrow_up'], [/left/, 'arrow_left'], [/right|forward/, 'arrow_right']];
 export const SIGN_ICONS = Object.keys(ICONS);
 const resolve = (n: string) => { const k = n.toLowerCase().replace(/[- ]/g, '_'); return ICONS[k] ? k : ALIAS.find(([r]) => r.test(k))?.[1] ?? null; };
 

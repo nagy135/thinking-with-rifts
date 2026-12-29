@@ -134,4 +134,54 @@ for s in (1, -1): c.box((1.7, .04, .07), 'graphite', at=(0, .03, s * .34), r=.01
 # ---- clock: a dial of light
 c = P('clock', ao=.1); c.prism(oct8(.45, .45, .15), 0, .045, 'graphite', r=.008, n=1); rim(c, oct8(.462, .462, .155), oct8(.435, .435, .145), .01, .060, 'brass', .003, 1); c.prism(oct8(.415, .415, .137), .045, .048, 'm_screen', r=0); c.ticks(.340, .365, 60, .005, .050, 'm_holo', h=.002, big=5, bigr=.315); nd = P('clock.plumb', ao=0); nd.box((.004, .15, .002), 'm_holo', at=(0, -.075, .0505), r=0); nd.prism([(0, -.235), (.022, -.175), (0, -.145), (-.022, -.175)], .050, .053, 'm_holo', r=0)
 h = P('clock.hour', ao=0); h.prism([(-.009, .03), (.009, .03), (.006, .20), (-.006, .20)], .054, .057, 'glowband', r=0); h = P('clock.minute', ao=0); h.prism([(-.006, .03), (.006, .03), (.004, .30), (-.004, .30)], .059, .062, 'glowband', r=0)
+# ---- clockhand (all looks): great hand of light in front of a dial. Origin = centre, wall behind z = 0. The hub is an open ring of 1.8 m, so a patch in the middle stays free
+c = P('clockhand', own=True, ao=.1, angle=20); circ = lambda r: ngon(r, 96); rim(c, circ(1.80), circ(1.70), .02, .07, 'graphite', .008, 1); rim(c, circ(1.83), circ(1.795), .015, .080, 'brass', .004, 1)
+for k in range(12): c.xf = T(rot=(0, 0, 30 * k)); c.box((.05, .10, .06), 'brass', at=(0, 1.75, .05), r=.008, n=1)
+c.xf = I; h = P('clockhand.hand', own=True, ao=0, angle=20)
+rim(h, circ(1.86), circ(1.66), .10, .16, 'graphite', .010, 1); rim(h, circ(1.775), circ(1.735), .155, .168, 'signal', 0); rim(h, circ(1.88), circ(1.855), .095, .170, 'brass', .004, 1)
+h.prism([(-.125, 1.84), (.125, 1.84), (.095, 6.70), (0, 7.20), (-.095, 6.70)], .10, .16, 'graphite', r=.010, n=1); h.prism([(-.094, 2.16), (.094, 2.16), (.072, 6.68), (0, 7.06), (-.072, 6.68)], .155, .172, 'signal', r=0)
+for s in (1, -1): h.prism([(s * .106, 2.02), (s * .124, 2.02), (s * .094, 6.68), (s * .080, 6.68)][::s], .155, .170, 'brass', r=0)
+h.prism([(-.24, 1.80), (.24, 1.80), (.125, 2.16), (-.125, 2.16)], .09, .175, 'brass', r=.012, n=1)
+h.prism([(-.10, -1.84), (-.10, -2.70), (.10, -2.70), (.10, -1.84)], .10, .16, 'graphite', r=.010, n=1); h.prism([(-.060, -2.0), (-.060, -2.62), (.060, -2.62), (.060, -2.0)], .155, .172, 'signal', r=0)
+h.prism([(-.13, -2.66), (-.33, -2.92), (-.33, -3.30), (0, -3.80), (.33, -3.30), (.33, -2.92), (.13, -2.66)], .08, .18, 'brass', r=.014, n=1); h.prism([(-.24, -2.96), (-.24, -3.27), (0, -3.63), (.24, -3.27), (.24, -2.96)], .17, .188, 'graphite', r=.004, n=1); h.prism([(-.17, -3.01), (-.17, -3.24), (0, -3.50), (.17, -3.24), (.17, -3.01)], .18, .196, 'signal', r=0)
+# ---- services: vent, fan, conduits, cable tray
+O8 = lambda r: ngon(r, 8, pi / 8)
+c = P('vent', ao=.2); rim(c, oct8(.5, .5, .09), oct8(.41, .41, .06), 0, .055, 'graphite', .010, 1); rim(c, oct8(.418, .418, .063), oct8(.400, .400, .056), .020, .060, 'brass', .003, 1); c.prism(oct8(.41, .41, .06), 0, .012, 'rubber', r=0); c.box((.70, .016, .006), 'lamp', at=(0, .335, .015), r=0); c.box((.70, .016, .006), 'lamp', at=(0, -.335, .015), r=0)
+for i in range(6): c.box((.80, .105, .014), 'enamel', at=(0, -.275 + i * .11, .040), rot=(38, 0, 0), r=.004, n=1)
+for x in (-.455, .455): c.box((.022, .16, .008), 'brass', at=(x, 0, .056), r=.003, n=1)
+c = P('fan', ao=.3); rim(c, ngon(1.06, 16, pi / 16), ngon(.90, 16, pi / 16), 0, .24, 'graphite', .022, 1); rim(c, ngon(.925, 16, pi / 16), ngon(.888, 16, pi / 16), .10, .252, 'brass', .005, 1); c.cyl(.92, .92, 0, .012, 'rubber', seg=48, b=0); c.ring(.80, .83, .012, .020, 'lamp', seg=64)
+for k in range(3): c.xf = T(rot=(0, 0, 90 + 120 * k)); c.prism([(.12, -.045), (.90, -.022), (.90, .022), (.12, .045)], .205, .235, 'graphite', r=.006, n=1); c.box((.50, .010, .004), 'brass', at=(.50, 0, .2365), r=0)
+c.xf = I; c.prism(ngon(.17, 12), .20, .255, 'enamel2', r=.012, n=1); c.ring(.085, .105, .254, .260, 'brass', seg=32); c.cyl(.03, .03, .25, .262, 'lamp', seg=16, b=0)
+for k in range(8): c.xf = T(rot=(0, 0, 45 * k)); c.box((.05, .16, .10), 'enamel', at=(.985, 0, .235), r=.012, n=1)
+c.xf = I; f = P('fan.spin', ao=.15); f.cyl(.15, .15, .06, .17, 'graphite', seg=32, b=.012)
+for k in range(8): f.xf = T(rot=(0, 0, 45 * k)) @ T((0, 0, .11), (26, 0, 0)); f.prism([(.12, -.06), (.50, -.15), (.84, -.13), (.86, .02), (.52, .07), (.12, .05)], -.006, .006, 'enamel', r=.003, n=1); f.prism([(.845, -.128), (.862, .018), (.872, .016), (.857, -.128)], -.007, .007, 'brass', r=0)
+f.xf = I
+def conduit(c, x, z, r, mat, joints=(), seam=None):
+    """eight-sided pipe, 2 m up a wall, with sleeves and an optional line of light"""
+    c.xf = T((x, 0, z), Y); c.prism(O8(r), 0, 2, mat, r=0)
+    for y in (.03, 1.97, *joints): rim(c, O8(r * 1.22), O8(r * .96), y - .03, y + .03, 'graphite', .006, 1); rim(c, O8(r * 1.26), O8(r * 1.1), y - .008, y + .008, 'brass', .002, 1)
+    c.xf = I
+    for y in (.5, 1.5): c.box((r * 1.3, .05, z), 'graphite', at=(x, y, z / 2), r=.008, n=1); c.xf = T((x, y, z), Y); rim(c, O8(r * 1.12), O8(r * .96), -.02, .02, 'brass', .003, 1); c.xf = I
+    if seam: c.box((.014, seam[1] - seam[0], .006), 'lamp', at=(x, (seam[0] + seam[1]) / 2, z + r * cos(pi / 8)), r=0)
+c = P('pipe', ao=.2); conduit(c, 0, .22, .11, 'enamel', (1.0,), (1.12, 1.42))
+c = P('pipes', ao=.2); c.lift = {'enamel2': .7}; conduit(c, -.42, .20, .11, 'enamel', (1.0,)); conduit(c, -.12, .15, .07, 'brass'); conduit(c, .10, .15, .07, 'graphite2'); conduit(c, .38, .22, .13, 'enamel2', (1.0,), (1.12, 1.42))
+c.box((.40, .24, .07), 'graphite', at=(-.01, 1.0, .235), r=.014, n=1); c.prism(oct8(.17, .09, .025, -.01, 1.0), .268, .273, 'm_screen', r=0); [c.box((.018, h, .002), 'm_holo', at=(-.13 + i * .035, .945 + h / 2, .274), r=0) for i, h in enumerate((.04, .07, .05, .09, .10, .06, .08))]
+def cat(x, s, n=9): return [(-1.5 + 3 * i / (n - 1), -s * (1 - (2 * i / (n - 1) - 1) ** 2), x) for i in range(n)]
+c = P('cable', ao=0); c.tube(cat(0, .42), .030, 'rubber', smooth=3, seg=10); c.tube(cat(.045, .36), .009, 'brass', smooth=3, seg=6)
+for i in range(1, 12): u = i / 6 - 1; c.xf = T((1.5 * u, -.42 * (1 - u * u), 0), (0, 0, math.degrees(math.atan(.84 * u / 1.5)))) @ T(rot=(0, 90, 0)); c.ring(.026, .038, -.020, .020, 'brass' if i % 3 == 0 else 'graphite', seg=16, b=.003)
+c.xf = I; [(c.box((.10, .05, .16), 'graphite', at=(x, -.025, 0), r=.012, n=1), c.box((.106, .010, .166), 'brass', at=(x, -.030, 0), r=.002, n=1)) for x in (-1.45, 1.45)]
+c = P('cables', ao=.15); c.prism([(-.21, 0), (.21, 0), (.21, .085), (.185, .085), (.165, .022), (-.165, .022), (-.185, .085), (-.21, .085)], 0, 2, 'graphite', at=(0, 2, 0), rot=(90, 0, 0), r=.004, n=1)
+for x, r, m in ((-.125, .024, 'rubber'), (-.070, .018, 'rubber'), (-.028, .013, 'brassdark'), (.070, .026, 'rubber'), (.125, .016, 'enamel2')): c.cyl(r, r, 0, 2, m, at=(x, 0, .024 + r), rot=Y, seg=10, b=0)
+c.box((.012, 1.94, .010), 'lamp', at=(.018, 1, .030), r=0); [c.box((s * 0 + .010, 1.98, .006), 'brass', at=(s * .197, 1, .086), r=0) for s in (1, -1)]
+for y in (.25, 1, 1.75): c.prism([(-.225, 0), (.225, 0), (.225, .075), (.195, .105), (-.195, .105), (-.225, .075)], -.035, .035, 'graphite', at=(0, y, 0), rot=(90, 0, 0), r=.005, n=1); c.box((.26, .010, .004), 'brass', at=(0, y, .106), r=0)
+# ---- globe: a ball of light in two orbits, on a slim stem from the ceiling
+c = P('globe', ao=.1); c.xf = T(rot=(90, 0, 0)); c.prism(O8(.11), 0, .035, 'graphite', r=.008, n=1); rim(c, O8(.115), O8(.09), .022, .042, 'brass', .003, 1); c.xf = I; c.cyl(.009, .009, -1.30, -.03, 'brass', rot=Y, seg=12, b=0)
+c.xf = T((0, -1.30, 0), (90, 0, 0)); c.prism(O8(.075), -.05, .035, 'graphite', r=.010, n=1); rim(c, O8(.082), O8(.06), -.005, .010, 'brass', .003, 1); c.xf = T((0, -1.635, 0)); c.ball(.235, 'globe', seg=40, n=22)
+c.xf = T((0, -1.635, 0), (0, 0, 0)); c.ring(.300, .318, -.012, .012, 'brass', seg=72, b=.004); c.xf = T((0, -1.635, 0), (72, 0, 24)); c.ring(.272, .286, -.009, .009, 'graphite2', seg=72, b=.003); c.xf = T((0, -1.955, 0), Y); c.prism(O8(.030), -.02, .03, 'brass', r=.006, n=1); c.xf = I
+# ---- lantern: a column of light between two caps, held off the wall
+c = P('lantern', ao=.12); c.prism(oct8(.07, .19, .03), 0, .022, 'graphite', r=.005, n=1); rim(c, oct8(.075, .195, .032), oct8(.060, .180, .026), .008, .027, 'brass', .002, 1)
+for y in (.155, -.155): c.box((.035, .028, .20), 'graphite', at=(0, y, .11), r=.006, n=1); c.xf = T((0, y, .20), Y); s = 1 if y > 0 else -1; c.prism(O8(.082), -.020, .020, 'graphite', r=.008, n=1); rim(c, O8(.087), O8(.070), -.006, .006, 'brass', .002, 1); c.prism(O8(.050), min(s * .015, s * .045), max(s * .015, s * .045), 'brass', r=.006, n=1); c.xf = I
+c.xf = T((0, 0, .20), Y); c.prism(O8(.052), -.138, .138, 'lamp', r=0); c.xf = I
+for k in range(4): c.xf = T((0, 0, .20), (0, 45 + 90 * k, 0)); c.box((.008, .29, .010), 'brass', at=(0, 0, .072), r=.002, n=1)
+c.xf = I
 export('kit-halls.glb')

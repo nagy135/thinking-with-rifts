@@ -2,13 +2,14 @@
 // so a level's props cost about ten draw calls per view however many entities it has.
 import { Group, type Mesh, type MeshStandardMaterial, SphericalHarmonics3, type BufferGeometry, Matrix4, Euler, Object3D, Plane, Quaternion, Vector3, type Color, type PerspectiveCamera, type Texture } from 'three';
 import type { DefOf, EntityType, RiftId, SignDef } from '../../level/types';
+import { compile } from '../../sim/logic';
 import { CUBE, RIFT_H, RIFT_W, type EntityState, type SimEvent, type WorldView } from '../../sim/state';
 import type { CreateProps, PropsWorld, Quality, StaticWorld } from '../contracts';
 import { createSurfaceBox } from '../static';
 import { Avatar, Viewmodel } from './actors';
 import { type Part, PartSet } from './batch';
 import { COL, Fx } from './fx';
-import { clock, peek } from './material';
+import { clock, heldAt, peek } from './material';
 import { currentLook, define, variant, has, loadKit, part, setLook } from './kit';
 import { doorLeaf, moverTrim, GLYPHS, glyph } from './built';
 import { PROP_MODELS, resolveModel } from './models';
@@ -262,6 +263,7 @@ class Props implements PropsWorld {
     for (const [i, k] of ['pulse', 'pulse0', 'pulse1', 'pulse2'].entries()) if (own(k)) { const p = mk(`prop.${n}.${k}`); this.on((_, t) => { p.glow(EMBER, 2.2 + .75 * Math.sin(t * .55 + ph - i * 1.4)); }); }
     for (const i of [0, 1, 2]) if (own(`blink${i}`)) { const p = mk(`prop.${n}.blink${i}`), T = 3.5 + i * 1.7 + ph * .3, c = i === 1 ? CREAM : EMBER; this.on((_, t) => { const f = (t / T + ph + i * .37) % 1; p.glow(c, .35 + 2 * Math.min(1, Math.max(0, Math.min(f, .62 - f) * 9))); }); }
     if (own('plumb')) { const k = variant(`prop.${n}.plumb`), p = mk(k), b = at2(k) && part(k).boundingBox!, x = (b.min.x + b.max.x) / 2, y = b.max.y; this.on((_, t) => { p.set(M.copy(m).multiply(tr(x, y, 0)).multiply(L.makeRotationZ(Math.sin(t * .7 + ph) * .16 * (.6 + .4 * Math.sin(t * .11 + ph)))).multiply(M2.makeTranslation(-x, -y, 0))); }); }
+    if (n === 'clockhand') this.clockhand(e, mk(`prop.${n}.hand`), m);
     if (has(`prop.${n}.hour`)) { const h = mk(`prop.${n}.hour`), mi = mk(`prop.${n}.minute`); this.on((_, t) => { h.set(M.copy(m).multiply(L.makeRotationZ(-(1.1 + t / 600)))); mi.set(M.copy(m).multiply(L.makeRotationZ(-Math.floor(t) * .105))); }); }
   }
 
@@ -311,7 +313,23 @@ class Props implements PropsWorld {
       const o = LOCAL[e.type]!; mark(src, this.mount(e).multiply(tr(o[0] + dx, o[1], o[2]))); });
   }
 
+  /** a great hand of light: one step of six degrees per second of game time, with a tiny bounce; holds still while its `when` is false */
+  private clockhand(e: EntityState<DefOf<'prop'>>, p: Part, m: Matrix4) {
+    const runs = compile(e.def.when), on = (id: string) => !!this.world.entities.get(id)?.on; let last = this.world.time, run = 0, n = 0, since = 9;
+    this.on(() => {
+      const t = this.world.time, dt = Math.max(0, t - last); last = t; since += dt; if (runs(on)) run += dt; if (run >= 1) { run %= 1; n = (n + 1) % 60; since = 0; }
+      p.set(M.copy(m).multiply(L.makeRotationZ(-(n - Math.exp(-11 * since) * Math.cos(24 * since)) * Math.PI / 30))).glow(CREAM, 2.6);
+    });
+  }
+
   // ---- frame
+  /** where the carried cube sits in the player's own eye, also when it is held through a rift: only that sight of it turns see-through */
+  private carried(camera: PerspectiveCamera) {
+    const id = this.world.player.holding, g = id && currentLook() === 'meridian' && this.world.entities.get(id)?.type === 'cube' ? this.ghosts.get(id) : null; if (!g) { if (peek.value === 0) heldAt.value.w = 0; return; }
+    let best = Infinity; const at = v.setFromMatrixPosition(g), eye = camera.matrixWorldInverse.copy(camera.matrixWorld).invert();
+    for (const r of ['', 'a', 'b'] as const) { if (r && !(this.world.rifts.a.open && this.world.rifts.b.open)) break;
+      w3.copy(r ? this.world.mapPoint(r, at) : at).applyMatrix4(eye); const off = w3.z < 0 ? Math.hypot(w3.x, w3.y) + Math.max(0, -w3.z - 2.6) * 9 : Infinity; if (off < best) { best = off; heldAt.value.set(w3.x, w3.y, w3.z, 1); } }
+  }
   update(dt: number, camera: PerspectiveCamera) {
     this.time += dt; clock.value = this.time; peek.value = damp(peek.value, this.world.player.holding ? 1 : 0, 8, dt); if (peek.value < .01) peek.value = 0; this.fx.begin();
     for (const f of this.upd) f(dt, this.time);
@@ -319,7 +337,7 @@ class Props implements PropsWorld {
     for (let i = this.tracers.length - 1; i >= 0; i--) { const s = this.tracers[i]; s.t -= dt; if (s.t <= 0) { this.tracers.splice(i, 1); continue; } this.fx.laser(s.a, s.b, COL.amber, .07 * s.t / .08); this.fx.glow(s.b, COL.amber, .25, 2); this.fx.glow(s.a, COL.amber, .35, 1); }
     let key = ''; for (const p of this.plumbs) key += (p.e.def as DefOf<'plumb'>).when && !p.e.on ? '0' : '1';
     if (key !== this.plumbKey) { this.plumbKey = key; this.fx.setPlumbs(() => this.plumbs.forEach((p, i) => { if (key[i] === '1') this.fx.plumb(p.min, p.size, p.down, p.n, i); })); }
-    this.avatar.update(dt, this.fx, this.straddle, this.ground); this.fx.end(); this.vm.update(dt, camera);
+    this.carried(camera); this.avatar.update(dt, this.fx, this.straddle, this.ground); this.fx.end(); this.vm.update(dt, camera);
   }
   private free: Part[][] = [];
   onEvents(ev: SimEvent[]) {

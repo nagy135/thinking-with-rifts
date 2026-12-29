@@ -106,4 +106,12 @@ for a in range(7):
     ex = bmesh.ops.extrude_face_region(b, geom=b.faces[:]); bmesh.ops.translate(b, verts=[v for v in ex['geom'] if isinstance(v, bmesh.types.BMVert)], vec=(0, 0, .012)); bmesh.ops.recalc_face_normals(b, faces=b.faces); c.absorb(b, 'enamel')
 c.xf = I
 c = P('vent', ao=.15); c.box((1, 1, .04), 'enamel2', at=(0, 0, .02), r=.02, n=3); c.box((.84, .84, .02), 'rubber', at=(0, 0, .036), r=.004); [c.box((.84, .075, .012), 'enamel', at=(0, -.37 + i * .0925, .058), rot=(-32, 0, 0), r=.005) for i in range(9)]; [c.cyl(.02, .02, .035, .05, 'brass', at=(x, y, 0), seg=12, b=.003) for x in (-.46, .46) for y in (-.46, .46)]
+# ---- the station's pots: eight-sided black tubs that stand on a line of light (same plants)
+rnd = random.Random(7); O8 = lambda r: ngon(r, 8, pi / 8)
+def tub(c, o, h, i, foot):
+    c.xf = T(rot=Y); c.prism(foot, 0, .035, 'graphite', r=.006, n=1); c.prism([(x * 1.02, y * 1.02) for x, y in foot], .035, .047, 'lamp', r=0); loops(c, [(o, .047), (o, h), (i, h), (i, h - .06)], 'enamel', .010, 1, closed=False); rim(c, [(x * 1.012, y * 1.012) for x, y in o], [(x * .97, y * .97) for x, y in o], h - .055, h - .040, 'brass', .002, 1); c.xf = I
+c = P('plant@meridian', ao=.4, angle=30, weighted=False); tub(c, O8(.24), .36, O8(.205), O8(.19)); c.cyl(.20, .20, .29, .325, 'soil', rot=Y, seg=16, b=.01)
+for k in range(5): a = k * 1.256; top = Vector((cos(a) * .12, .75 + k * .09, sin(a) * .12)); c.tube([(cos(a) * .04, .32, sin(a) * .04), (cos(a) * .07, .55, sin(a) * .05), top], [.012, .009, .006], 'stem', seg=7); bush(c, top, 7, .42, .17, 95, up=.18)
+c = P('planter@meridian', ao=.4, angle=30, weighted=False); tub(c, oct8(.80, .25, .07), .46, oct8(.755, .205, .052), oct8(.72, .17, .05)); soil(c, 1.49, .39, .415)
+for i in range(7): x = -.66 + i * .22; bush(c, (x, .42, rnd.uniform(-.08, .08)), 9, rnd.uniform(.35, .62), .12, 62, mats=[('leaf', 'leaf2'), ('leaf3', 'leaf')][i % 2], up=.22)
 export('kit-dressing.glb')
