@@ -91,14 +91,14 @@ export class Game {
     this.ui.finale('Look at the side you want for a floor, and click.');
     await new Promise<void>((done) => { this.choose = () => { if (w.chooseDown()) { this.choose = null; done(); } }; }); if (!live()) return;
     this.ui.finale(null); this.audio.endingMusic(true); await wait(2.6); await line(13, 3.5); if (!live()) return;
-    this.progress.done = true; this.save(); document.exitPointerLock?.(); this.mode = 'ending'; this.ui.ending(this.progress); await wait(6); await line(14);
+    this.progress.done = true; this.save(); document.exitPointerLock?.(); this.mode = 'ending'; this.view.hideTool = true; this.ui.ending(this.progress); await wait(6); await line(14);
   }
   /** the weight hangs from the ceiling of the last chamber: everything between x, z 23..45 above y 24 belongs to it */
   private sway(dt: number) {
     const s = this.swing; if (!s.on) return; s.t += dt; s.k += (1 - s.k) * (1 - Math.exp(-dt / 5)); const u = fogUniforms.uSwing.value;
     u.set(0.042 * s.k * Math.sin(s.t * 0.56), 0.021 * s.k * Math.sin(s.t * 0.56 + 1.1) , 1); fogUniforms.uSwingMin.value.set(22.9, 24, 22.9); fogUniforms.uSwingMax.value.set(45.1, 63.98, 45.1); fogUniforms.uSwingPivot.value.set(34, 64, 34);
   }
-  private still() { this.swing = { on: false, t: 0, k: 0 }; fogUniforms.uSwing.value.set(0, 0, 0); }
+  private still() { this.settle = 0; this.swing = { on: false, t: 0, k: 0 }; fogUniforms.uSwing.value.set(0, 0, 0); }
   /** the game plays the real solution; any key or button hands the controls over in exactly that state */
   private async demo() {
     await this.play(this.index); if (this.mode !== 'play') return; const w = this.world!; this.demoing = true; this.autoplay(); this.ui.demo(true); this.hush(); this.say(pick('demo'), 2);
@@ -115,7 +115,7 @@ export class Game {
   private say(line: string, pri = 1) { if (!line || !(line in LINES)) return; if (pri < 2 && (this.speaking || this.queue.length)) return; this.queue.push({ line, pri }); void this.pump(); }
   private async speak(line: string) { const l = LINES[line]; if (!l) return; await this.audio.say(line, (s) => this.ui.subtitle(l, s)); }
   private async pump() { if (this.speaking) return; this.speaking = true; const token = this.token; while (this.queue.length && token === this.token) { await this.speak(this.queue.shift()!.line); this.quiet = 0; await new Promise((r) => setTimeout(r, 350)); } this.speaking = false; if (this.queue.length) void this.pump(); }
-  private idle = 0;
+  private idle = 0; private settle = 0;
   private direct(dt: number, ev: SimEvent[]) {
     const w = this.world!, id = w.def.id; this.quiet += dt; this.stuckT += dt; this.idle += dt; if (this.keys.size || this.driver || this.look[0] || this.look[1]) this.idle = 0;
     for (const e of ev) {
@@ -173,8 +173,10 @@ export class Game {
       if (ev.length) { this.view.onEvents(ev); this.audio.onEvents(ev); this.ui.onEvents(ev); }
       this.direct(dt, ev); this.onFrame?.(dt, w); this.view.render(dt); this.audio.update(dt); if (w.complete) { if (this.demoing) this.demoDone(); else this.finish(w); }
     } else if (w && (this.mode === 'finale' || this.mode === 'ending')) {
-      this.acc = Math.min(this.acc + dt, 0.1); let first = true; while (this.acc >= TICK) { this.acc -= TICK; const i = this.mode === 'ending' ? noInput() : this.input(first); i.fireA = i.fireB = i.use = i.closeRifts = false; w.step(i); first = false; }
+      this.idle = this.look[0] || this.look[1] ? 0 : this.idle + dt; this.acc = Math.min(this.acc + dt, 0.1); let first = true; while (this.acc >= TICK) { this.acc -= TICK; const i = this.mode === 'ending' ? noInput() : this.input(first); i.fireA = i.fireB = i.use = i.closeRifts = false; w.step(i); first = false; }
       w.alpha = this.acc / TICK; const ev = w.drain().filter((e) => e.t !== 'say' && e.t !== 'complete'); if (ev.length) { this.view.onEvents(ev); this.audio.onEvents(ev); }
+      // after the fall the head turns back to the weight, unless the player is looking around
+      if (w.adrift === 2) { this.settle = Math.min(1, this.settle + dt * 0.5); if (this.mode === 'ending' || this.idle > 0.8 || this.settle < 1) w.lookTowards(new Vector3(34, 38, 34), (1 - Math.exp(-dt * 2.2)) * this.settle, this.mode === 'ending' ? 0.5 : 0); }
       this.sway(dt); this.view.render(dt); this.audio.update(dt);
     } else if (w && (this.mode === 'pause' || this.mode === 'results')) { w.alpha = 1; this.view.render(dt); }
     else if (w && this.mode === 'menu') { this.acc = Math.min(this.acc + dt, 0.05); while (this.acc >= TICK) { this.acc -= TICK; w.step(noInput()); } w.alpha = this.acc / TICK; w.drain(); this.view.render(dt); }

@@ -753,6 +753,11 @@ export class World implements WorldView {
   }
   private hurt(a: number, by: string) { const p = this.player; if (p.dead) return; if (this.hurtT <= 0.75) this.emit({ t: 'hurt', by }); this.hurtT = 1; p.health -= a; if (p.health <= 0) this.kill(by); }
   kill(by: string) { const p = this.player; if (p.dead || this.complete) return; p.dead = true; p.health = 0; this.deadT = 1.1; this.stats.deaths++; this.release(); this.emit({ t: 'death', by }); }
+  /** turn the player's head towards a point by the fraction k of the way; `aside` looks past it to the left */
+  lookTowards(q: Vector3, k: number, aside = 0) {
+    const p = this.player, d = q.clone().sub(p.eye).applyQuaternion(this.gq.clone().invert()), yaw = Math.atan2(-d.x, -d.z) + aside, pitch = clamp(Math.atan2(d.y, Math.hypot(d.x, d.z)), -MAXPITCH, MAXPITCH);
+    let a = yaw - p.yaw; a = Math.atan2(Math.sin(a), Math.cos(a)); p.yaw += a * k; p.pitch += (pitch - p.pitch) * k;
+  }
   /** put the player somewhere, standing under the usual Down (ending) */
   place(pos: Vector3, yaw: number) { const keep = this.spawn; this.spawn = { pos: pos.clone(), yaw }; this.respawn(); this.spawn = keep; this.updateView(); }
   private respawn() {
