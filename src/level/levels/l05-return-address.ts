@@ -1,0 +1,78 @@
+import type { LevelDef } from '../types';
+import { ACT2 } from '../themes';
+
+const def: LevelDef = {
+  id: 'l05', index: 5, title: 'Return Address', tagline: 'Both replies are due at once.',
+  theme: { ...ACT2, exposure: 1.15 }, size: [70, 30, 60], spawn: { pos: [8, 6, 27], yaw: 270 }, par: { time: 60, rifts: 2 },
+  hints: ['Count the sockets on the wall behind you.', 'One opening can be an entrance and an exit at once.', 'Put both centres on the same brass line, halfway between the two beam heights.'],
+  build(b) {
+    b.carve([4, 2, 4], [60, 22, 44]);
+    // three decks across a dry basin
+    const deck = { top: 'graphite', sides: 'graphite' } as const;
+    b.fill([4, 2, 18], [14, 6, 36], deck).fill([26, 2, 18], [34, 6, 36], deck).fill([48, 2, 18], [60, 6, 36], deck);
+    b.fill([31, 6, 22], [33, 8, 26], 'brass').fill([27, 6, 28], [29, 8, 32], 'brass');
+    b.stairs([7, 2, 13.2], 4, 4, '+z');
+    for (const x of [13, 26, 33, 48]) b.paint('+y', [x, 6, 18], [x + 1, 7, 36], 'brass');
+    // light under the deck edges, so the basin reads as a floor and not as a hole
+    b.paint('+x', [14, 2, 19], [15, 3, 35], 'glow').paint('-x', [25, 2, 19], [26, 3, 35], 'glow').paint('+x', [34, 2, 19], [35, 3, 35], 'glow').paint('-x', [47, 2, 19], [48, 3, 35], 'glow');
+
+    // One lantern over each deck. White stays west of x=36: a rift further east would drop you beside the lift.
+    b.paint('-y', [4, 21, 4], [36, 22, 44], 'ceramic');
+    for (const [x0, x1, m] of [[5, 15, 'ceramic'], [25, 35, 'ceramic'], [47, 59, 'brass']] as const) {
+      b.carve([x0, 22, 13], [x1, 27, 39], { walls: m, ceil: m });
+      for (const z of [15, 22, 29, 34]) b.paint('-y', [x0 + 1, 26, z], [x1 - 1, 27, z + 3], 'glow');
+    }
+    // White upper hall, out of jumping reach: rifts here move light, never the player.
+    b.paint('+x', [4, 9, 4], [5, 22, 44], 'ceramic');
+    b.paint('+z', [4, 16, 4], [60, 22, 5], 'ceramic').paint('-z', [4, 16, 43], [36, 22, 44], 'ceramic');
+
+    // loom gallery between the two laser posts, bright room behind the lift
+    b.carve([22, 4, 44], [38, 15, 56], { walls: 'ceramic', ceil: 'ceramic', floor: 'ceramic' }).paint('-y', [24, 14, 46], [36, 15, 47], 'glow').paint('-y', [24, 14, 53], [36, 15, 54], 'glow').glass([22, 4, 44], [38, 15, 44.15]);
+    b.carve([60, 11, 8], [66, 20, 40], { walls: 'ceramic', ceil: 'ceramic', floor: 'ceramic' }).paint('-y', [62, 19, 10], [63, 20, 38], 'glow').glass([60, 11, 8], [60.15, 20, 40]);
+    for (const x of [22, 27.2, 32.6, 37.8]) b.box([x, 4, 43.85], [x + 0.2, 15, 44.2], 'brass');
+    for (const z of [8, 15.9, 23.9, 31.9, 39.8]) b.box([59.85, 11, z], [60.2, 20, z + 0.2], 'brass');
+    b.paint('-x', [59, 6, 18], [60, 10, 36], 'brass');
+
+    // Two tuning forks hold the white strips. The strips are barely wider than a rift, so only the height is left to choose.
+    for (const x of [18, 42]) {
+      b.box([x - 0.8, 6, 4], [x + 0.8, 15, 4.1], 'ceramic');
+      for (const s of [-1.35, 1.0]) b.box([x + s, 4.6, 4], [x + s + 0.35, 15.6, 4.25], 'brass');
+      b.box([x - 1.35, 4.2, 4], [x + 1.35, 4.8, 4.25], 'brass').box([x - 0.25, 2, 4], [x + 0.25, 4.2, 4.25], 'brass');
+    }
+    // the common half-height, one line along the whole wall
+    for (const [x0, x1] of [[4, 16.65], [19.35, 40.65], [43.35, 60]]) b.box([x0, 10.95, 4], [x1, 11.05, 4.07], 'brass');
+    // ribs on the dark east half
+    for (const x of [46.5, 55.5]) b.box([x, 2, 43.4], [x + 0.5, 22, 44], 'brass');
+    // posts that carry the emitter and socket pairs
+    for (const x of [18, 42]) for (const s of [-1.6, 1.3]) b.box([x + s, 2, 43.6], [x + s + 0.3, 16, 44], 'brass');
+
+    b.light({ kind: 'spot', pos: [54, 20, 27], dir: [0, -1, 0], angle: 38, color: '#fff4e0', intensity: 260 });
+    for (const x of [18, 42]) b.light({ kind: 'spot', pos: [x, 19, 14], dir: [0, -0.62, -0.78], angle: 26, color: '#fff4e0', intensity: 160 });
+
+    b.add(
+      { type: 'laser', id: 'send', pos: [18, 10.5, 44], dir: '-z' }, { type: 'laser', id: 'reply', pos: [42, 11.5, 44], dir: '-z' },
+      { type: 'receiver', id: 'low', pos: [42, 10.5, 44], dir: '-z' }, { type: 'receiver', id: 'high', pos: [18, 11.5, 44], dir: '-z' },
+      { type: 'bridge', id: 'out', pos: [4, 6.12, 24], dir: '+x', side: 'z', when: 'low' }, { type: 'bridge', id: 'back', pos: [60, 6.12, 30], dir: '-x', side: 'z', when: 'high' },
+      { type: 'exit', id: 'exit', pos: [56, 6, 27], dir: '-x', when: 'low & high' },
+      { type: 'trigger', id: 'say_floor', box: { min: [14, 6, 22], max: [22, 9, 26] }, when: 'low', say: 'l05_mid' },
+      { type: 'trigger', id: 'say_staff', box: { min: [26, 6, 27], max: [34, 9, 36] }, when: 'high', say: 'l05_mid2' },
+      { type: 'sign', id: 'num', pos: [26, 4.3, 27], dir: '-x', icon: 'number', size: 2.6 },
+      { type: 'sign', id: 's_out', pos: [4, 8.2, 24], dir: '+x', icon: 'bridge', size: 1.2 },
+      { type: 'sign', id: 's_back', pos: [60, 8.2, 30], dir: '-x', icon: 'bridge', size: 1.2 },
+      { type: 'sign', id: 's_send', pos: [20.4, 10.5, 44], dir: '-z', icon: 'laser', size: 1 }, { type: 'sign', id: 's_high', pos: [20.4, 11.7, 44], dir: '-z', icon: 'receiver', size: 1 },
+      { type: 'sign', id: 's_reply', pos: [44.4, 11.7, 44], dir: '-z', icon: 'laser', size: 1 }, { type: 'sign', id: 's_low', pos: [44.4, 10.5, 44], dir: '-z', icon: 'receiver', size: 1 },
+      { type: 'prop', id: 'loom', model: 'loom', pos: [30, 4, 50.5], yaw: 180 },
+      { type: 'prop', id: 'wheel', model: 'loom_wheel', pos: [51, 12, 44], dir: '-z' },
+      { type: 'prop', id: 'wheel2', model: 'loom_wheel', pos: [30, 7.2, 4], dir: '+z' },
+      { type: 'prop', id: 'sp1', model: 'spool', pos: [63, 11, 14] }, { type: 'prop', id: 'sp2', model: 'spool', pos: [63, 11, 34.5] }, { type: 'prop', id: 'bob1', model: 'bobbins', pos: [64, 11, 24], yaw: -90 },
+      { type: 'prop', id: 'cab1', model: 'pipes', pos: [15.4, 2, 44], dir: '-z' }, { type: 'prop', id: 'cab2', model: 'pipes', pos: [39.6, 2, 44], dir: '-z' },
+    );
+  },
+  *solution(b) {
+    yield* b.walk([12, 6, 22]);
+    yield* b.shoot('a', [18, 11, 4.1], 0.25); yield* b.shoot('b', [42, 11, 4.1], 0.25);
+    yield* b.until(() => b.on('low') && b.on('high'), 'both sockets'); yield* b.wait(2);
+    yield* b.walk([12, 6, 24]); yield* b.walk([30, 6, 24]); yield* b.walk([30, 6, 30]); yield* b.walk([51, 6, 30]); yield* b.walk([51, 6, 27]); yield* b.exit();
+  },
+};
+export default def;
