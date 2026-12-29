@@ -511,15 +511,15 @@ export class World implements WorldView {
     } else { p.onGround = false; this.ground = null; }
     if (p.onGround) { this.stepAcc += p.pos.distanceTo(before); if (this.stepAcc > 2.1) { this.stepAcc = 0; this.emit({ t: 'step', mat: this.ground ? (this.ground.kind === 'bridge' ? 'bridge' : this.ground.kind === 'grate' ? 'grate' : this.ground.kind === 'glass' ? 'glass' : this.matAt(this.ground, A.copy(p.pos).addScaledVector(up, -this.h / 2), up)) : 'graphite' }); } }
   }
-  /** gently steer a fast faller into a rift it is about to hit */
-  private assist(up: Vector3) {
-    if (!this.linked) return; const p = this.player;
+  /** steer a fast faller onto the axis of the rift below: a damped spring, weaker than air control so a held key still wins */
+  private assist(up: Vector3, p: { pos: Vector3; vel: Vector3 } = this.player, strength = 1) {
+    if (!this.linked) return;
     for (const id of ['a', 'b'] as RiftId[]) {
       const r = this.rifts[id]; if (r.normal.dot(up) < 0.5) continue; const vn = -p.vel.dot(r.normal); if (vn < 5) continue;
-      const l = local(r, p.pos, D); if (l.z <= 0.05 || l.z > 25) continue; const t = l.z / vn;
-      const vr = p.vel.dot(r.right), vu = p.vel.dot(r.up), er = l.x + vr * t, eu = l.y + vu * t;
-      if (Math.abs(er) > 1.3 || Math.abs(eu) > 1.8) continue;
-      const k = Math.min(1, TICK / Math.max(t, TICK) * 3), lim = 0.25; p.vel.addScaledVector(r.right, clamp(-er / Math.max(t, 0.05) * k, -lim, lim)).addScaledVector(r.up, clamp(-eu / Math.max(t, 0.05) * k, -lim, lim));
+      const l = local(r, p.pos, D); if (l.z <= 0.05 || l.z > 90) continue; const t = l.z / vn, vr = p.vel.dot(r.right), vu = p.vel.dot(r.up);
+      const near = l.z < 25 && Math.abs(l.x + vr * t) < 1.3 && Math.abs(l.y + vu * t) < 1.8, onAxis = vn > 12 && Math.abs(l.x) < 1.3 && Math.abs(l.y) < 1.8 && Math.abs(vr) < 3 && Math.abs(vu) < 3; if (!near && !onAxis) continue;
+      const w = Math.max(5, Math.min(12, 3 / Math.max(t, 0.05))), am = (near ? 24 : 11) * strength, c = (x: number) => clamp(x, -am, am) * TICK;
+      p.vel.addScaledVector(r.right, c(-w * w * l.x - 2 * w * vr)).addScaledVector(r.up, c(-w * w * l.y - 2 * w * vu)); return;
     }
   }
   /** move with sliding, step-up, spring bounces and cube pushing */
@@ -675,7 +675,7 @@ export class World implements WorldView {
       if (e.held) continue;
       const lv = b.linvel(); const v = A.set(lv.x, lv.y, lv.z).clone(); const f = this.funnelAt(e.pos);
       if (f) { v.lerp(f.flow.clone().multiplyScalar(4).addScaledVector(f.radial, -2.5), 1 - Math.exp(-9 * TICK)); const w = b.angvel(); b.setAngvel({ x: w.x * 0.98, y: w.y * 0.98, z: w.z * 0.98 }, true); }
-      else v.addScaledVector(e.down, G * TICK);
+      else { v.addScaledVector(e.down, G * TICK); this.assist(B.copy(e.down).negate().clone(), { pos: e.pos, vel: v }, 0.4); }
       if (v.length() > VMAX) v.setLength(VMAX);
       // springs
       if (v.length() > 3) {

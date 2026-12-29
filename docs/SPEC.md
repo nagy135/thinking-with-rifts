@@ -70,11 +70,17 @@ illumination, light panels as real light sources, fog for depth, bloom only on t
 - Report briefly: what exists, its API, what you verified and how, and what is unfinished.
 
 ## Chamber list
-| # | Chamber | Act | Source |
-|---|---|---|---|
-| 1-3 | momentum and space | I | docs/design/A.md |
-| 4 | The Opposite Wall (first gravity "incident", PLUMB denies it happened) | I | C.md 1 |
-| 5-8 | Return Address, Leave of Absence, The Return Service, The Falling Second | II | B.md 1-4 |
-| 9 | hard momentum chamber | III | A.md |
-| 10-12 | Selvedge, The Pilot Light, Load Bearing | III | B.md 5-7 |
-| 13-18 | Toward Me, Let Go, Keepsake, The Tower Is Lying Down, On Edge, Six Floors (finale) | IV | C.md 2-7 |
+`id` (file name, voice line ids) is stable; `index` is the position in the campaign.
+| index | id | Chamber | Act | Source |
+|---|---|---|---|---|
+| 1 | l01 | Charge Table | I | A.md 1 |
+| 2 | l02 | Backstop | I | A.md 2 |
+| 3 | l03 | The Juggler | I | A.md 4 |
+| 4 | l04 | The Opposite Wall (first gravity "incident", PLUMB denies it happened) | I | C.md 1 |
+| 5-8 | l05-l08 | Return Address, Leave of Absence, The Return Service, The Falling Second | II | B.md 1-4 |
+| 9 | l19 | Cyclotron | II | A.md 6 |
+| 10 | l09 | Compound Interest | III | A.md 3 |
+| 11 | l10 | Selvedge | III | B.md 5 |
+| 12 | l20 | Wavelength | III | A.md 5 |
+| 13-14 | l11-l12 | The Pilot Light, Load Bearing | III | B.md 6-7 |
+| 15-20 | l13-l18 | Toward Me, Let Go, Keepsake, The Tower Is Lying Down, On Edge, Six Floors (finale) | IV | C.md 2-7 |
