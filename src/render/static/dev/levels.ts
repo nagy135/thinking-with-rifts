@@ -4,7 +4,7 @@ const base = { index: 0, tagline: '', hints: [], par: { time: 1, rifts: 1 }, *so
 
 export const gallery: LevelDef = {
   ...base, id: 'dev-gallery', title: 'Gallery', size: [64, 26, 48],
-  theme: { act: 1, fog: { color: '#9fb4c4', density: 0.006 }, sky: { top: '#bcd4e8', bottom: '#5a6470', intensity: 1 }, glow: { color: '#eaf4ff', intensity: 7 } },
+  theme: { act: 1, look: 'bureau', fog: { color: '#9fb4c4', density: 0.006 }, sky: { top: '#bcd4e8', bottom: '#5a6470', intensity: 1 }, glow: { color: '#eaf4ff', intensity: 7 } },
   spawn: { pos: [10, 2, 40], yaw: 0 },
   build(b) {
     // big hall
@@ -35,7 +35,7 @@ export const gallery: LevelDef = {
 };
 export const drift: LevelDef = {
   ...base, id: 'dev-void', title: 'Void', size: [60, 40, 60], openWorld: true,
-  theme: { act: 4, fog: { color: '#0b0a1a', density: 0.008 }, sky: { top: '#2a2350', bottom: '#0a1a2a', intensity: 1 }, glow: { color: '#cfe0ff', intensity: 9 } },
+  theme: { act: 4, look: 'ink', fog: { color: '#0b0a1a', density: 0.008 }, sky: { top: '#2a2350', bottom: '#0a1a2a', intensity: 1 }, glow: { color: '#cfe0ff', intensity: 9 } },
   spawn: { pos: [30, 12, 40], yaw: 0 },
   build(b) {
     b.fill([20, 8, 34], [40, 11, 46], { top: 'hull', sides: 'hull', bottom: 'hull' }); b.fill([24, 14, 14], [36, 24, 17], { sides: 'ceramic', top: 'hull', bottom: 'hull' });

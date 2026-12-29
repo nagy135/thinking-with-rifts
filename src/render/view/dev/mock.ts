@@ -13,7 +13,7 @@ export function mockDef(act: 1 | 2 | 3 | 4): LevelDef {
   const open = act === 4;
   return {
     id: 'mock', index: 1, title: 'Mock', tagline: '', size: [30, 14, 24], openWorld: open, spawn: { pos: [8, 2, 14], yaw: 0 }, hints: [], par: { time: 1, rifts: 1 },
-    theme: { act, fog: { color: open ? '#070a16' : '#b8c8d4', density: open ? 0.006 : 0.008 }, sky: open ? { top: '#0b1430', bottom: '#1a0a24', intensity: 0.6 } : { top: '#c8d8e8', bottom: '#8090a0', intensity: 1 }, glow: { color: '#dff0ff', intensity: 4 } },
+    theme: { act, look: open ? 'ink' : 'bureau', fog: { color: open ? '#070a16' : '#b8c8d4', density: open ? 0.006 : 0.008 }, sky: open ? { top: '#0b1430', bottom: '#1a0a24', intensity: 0.6 } : { top: '#c8d8e8', bottom: '#8090a0', intensity: 1 }, glow: { color: '#dff0ff', intensity: 4 } },
     build(b) {
       if (open) { b.fill([4, 1, 4], [14, 2, 18], 'ceramic'); b.fill([4, 2, 4], [14, 8, 5], 'ceramic'); b.fill([18, 3, 6], [26, 4, 16], 'graphite'); b.fill([25, 4, 6], [26, 10, 16], 'ceramic'); b.fill([18, 9, 8], [22, 10, 12], 'ceramic'); return; }
       b.carve([2, 2, 2], [14, 9, 20], { walls: 'ceramic', floor: 'graphite', ceil: 'ceramic' });

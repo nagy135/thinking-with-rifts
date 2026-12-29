@@ -1,6 +1,6 @@
 // Movement, fling, cube, laser, bridge, funnel and gravity checks used by scripts/test-sim.ts
 import type { LevelDef, ThemeDef } from '../../level/types';
-const theme: ThemeDef = { act: 1, fog: { color: '#cfd8dc', density: 0.01 }, sky: { top: '#fff', bottom: '#fff', intensity: 1 }, glow: { color: '#fff', intensity: 3 } };
+const theme: ThemeDef = { act: 1, look: 'bureau', fog: { color: '#cfd8dc', density: 0.01 }, sky: { top: '#fff', bottom: '#fff', intensity: 1 }, glow: { color: '#fff', intensity: 3 } };
 const base = { index: 0, tagline: '', theme, hints: [], par: { time: 60, rifts: 4 } };
 export const TESTS: LevelDef[] = [
   { ...base, id: 't_walls', title: 'wall to wall, step, jump, exit', size: [30, 14, 30], spawn: { pos: [5, 2, 25], yaw: 0 },
