@@ -521,7 +521,9 @@ export class World implements WorldView {
     const vn = p.vel.dot(up);
     if (vn < 0.5) {
       const reach = wasGround ? STEP : 0.03; traceBox(this.near, p.pos, A.copy(up).multiplyScalar(-reach), this.half, this.skipPlayer, t1);
-      if (t1.t < 1 && t1.n.dot(up) > 0.72) {
+      // a fast fall onto a spring is not a landing: the next tick bounces
+      const spring = !wasGround && vn < -3 && t1.t < 1 && this.matAt(t1.solid!, B.copy(p.pos).addScaledVector(up, -this.h / 2 - reach * t1.t), t1.n) === 'spring';
+      if (t1.t < 1 && !spring && t1.n.dot(up) > 0.72) {
         const drop = reach * t1.t; if (drop > 0.002) { p.pos.addScaledVector(up, -drop); if (drop > 0.05) this.eyeOff.addScaledVector(up, drop); }
         this.ground = t1.solid;
         if (!wasGround) { if (this.fallSpeed > 1.5) this.emit({ t: 'land', speed: this.fallSpeed }); this.launched = false; this.fallSpeed = 0; }

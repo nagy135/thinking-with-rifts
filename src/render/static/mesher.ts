@@ -166,7 +166,7 @@ function hashOf(level: LevelBuilder, theme: unknown, density: number): string {
   let a = 0x811c9dc5, b = 0x1b873593;
   const mix = (x: number) => { a = Math.imul(a ^ x, 0x01000193); b = Math.imul((b << 5 | b >>> 27) ^ x, 0x5bd1e995); };
   const str = (s: string) => { for (let i = 0; i < s.length; i++) mix(s.charCodeAt(i)); };
-  str(JSON.stringify([MESH_VERSION, density, level.def.size, !!level.def.openWorld, level.brushes, level.lights, theme]));
+  str(JSON.stringify([MESH_VERSION, density, level.def.size, !!level.def.openWorld, level.brushes, level.lights, theme], (_, v) => typeof v === 'number' ? Math.round(v * 1e4) / 1e4 : v)); // sin and tan differ in the last digits between engines
   for (let i = 0; i < level.solid.length; i++) if (level.solid[i]) mix(i); else for (let d = 0; d < 6; d++) mix(level.faceMat[i * 6 + d]);
   return (a >>> 0).toString(16).padStart(8, '0') + (b >>> 0).toString(16).padStart(8, '0');
 }

@@ -30,6 +30,20 @@ const domeFrag = /* glsl */`
       vec3 g = d * 46.0, i = floor(g), f = fract(g) - 0.5; float r = hash1(dot(i, vec3(1.0, 57.0, 113.0)));
       c += vec3(0.75, 0.85, 1.0) * smoothstep(0.16, 0.0, length(f)) * step(0.985, r) * (0.35 + 0.35 * sin(uTime * (0.4 + r * 40.0 - 39.0) + r * 900.0));
     }
+    else {
+      // high thin cloud on a plane overhead, and the rest of the Institute standing in the haze: two rows of blocks, further than anybody walked
+      if (d.y > 0.015) {
+        vec2 p = d.xz / (d.y + 0.16); float a = fbm(p * 0.9 + uTime * 0.004), b = fbm(p * vec2(2.4, 1.7) + a * 1.6 - uTime * 0.006), k = smoothstep(0.42, 0.78, a * 0.6 + b * 0.5) * smoothstep(0.015, 0.22, d.y);
+        c = mix(c * vec3(0.86, 0.94, 1.02), c * 1.32 + 0.02, k); c *= 1.0 - 0.10 * smoothstep(0.7, 0.95, b) * k;
+      }
+      float az = atan(d.x, d.z);
+      for (int i = 0; i < 2; i++) {
+        float n = i == 0 ? 41.0 : 23.0, u = az * n / 6.2831853 + float(i) * 3.3, id = floor(u), r = hash1(id * 7.31 + float(i) * 91.0), x = fract(u), top = (i == 0 ? 0.05 : 0.02) + r * r * (i == 0 ? 0.20 : 0.26), w = 0.12 + 0.2 * fract(r * 17.0);
+        float in1 = smoothstep(0.0, 0.01, x - w) * smoothstep(0.0, 0.01, 1.0 - w - x) * smoothstep(0.0, 0.0015, top - d.y), in2 = smoothstep(0.0, 0.01, x - 0.44) * smoothstep(0.0, 0.01, 0.56 - x) * smoothstep(0.0, 0.0015, top * 1.18 - d.y) * step(0.5, r);
+        float s = max(in1, in2), fl = 1.0 - 0.10 * smoothstep(0.42, 0.5, abs(fract(d.y * 95.0) - 0.5));
+        vec3 wall = mix(c, uBottom * vec3(0.62, 0.68, 0.76), i == 0 ? 0.20 : 0.38) * fl; c = mix(c, wall, s * smoothstep(-0.32, 0.02, d.y));
+      }
+    }
     gl_FragColor = vec4(c, 1.0);
   }`;
 
