@@ -66,8 +66,10 @@ const def: LevelDef = {
       { type: 'relay', id: 'ring', pos: [51.4, 8.45, 28] },
       { type: 'laser', id: 'main', pos: [48, 8.5, 4], dir: '+z', when: 'ring & socket' },
       { type: 'receiver', id: 'load', pos: [24, 13.4, 40], dir: '+x' },
-      { type: 'bridge', id: 'dividend', pos: [56, 8.12, 34], dir: '-x', side: 'z', when: 'ring & socket & load & !crank' },
-      { type: 'exit', id: 'exit', pos: [8, 8, 34], dir: '+x', when: 'ring & socket & load & !crank' },
+      { type: 'bridge', id: 'dividend', pos: [56, 8.12, 34], dir: '-x', side: 'z', when: 'ring & socket & load & held' },
+      { type: 'exit', id: 'exit', pos: [8, 8, 34], dir: '+x', when: 'ring & socket & load & held' },
+      // out of sight in the rock: arrives when the generator has run for a second without the pilot. The ring stays lit for a moment after its light is gone, so "no pilot" alone would be true too early
+      { type: 'mover', id: 'held', size: [0.2, 0.2, 0.2], from: [1, 0.5, 1], to: [1.5, 0.5, 1], speed: 0.5, mat: 'graphite', when: 'main & !crank' },
     );
     b.box([39.6, 14, 23.6], [40.4, 30, 24.4], 'brass');
     // brass nosings on the edges you can fall from
@@ -76,6 +78,9 @@ const def: LevelDef = {
     b.box([51.3, 7.7, 4], [51.5, 7.9, 18], 'brass').box([51.3, 8, 18], [51.5, 8.03, 27.6], 'brass').box([47.9, 7.7, 4], [51.3, 7.9, 4.2], 'brass').box([47.9, 7.9, 4], [48.1, 8.15, 4.2], 'brass').box([47.9, 3.4, 4], [48.1, 7.7, 4.2], 'brass').box([31.9, 3.4, 4], [47.9, 3.6, 4.2], 'brass').box([31.9, 2, 4], [32.1, 3.4, 4.2], 'brass').box([31.9, 2, 4.2], [32.1, 2.1, 13], 'brass').box([49, 8, 27.96], [51.1, 8.03, 28.04], 'brass');
     // index marks: centre ticks of the pilot's opening and the low mouth
     for (const [y0, y1, z0, z1] of [[14.85, 15.6, 11.96, 12.04], [11.4, 12.15, 11.96, 12.04], [13.46, 13.54, 10.4, 11.15], [13.46, 13.54, 12.85, 13.6], [9.85, 10.6, 27.96, 28.04], [6.4, 7.15, 27.96, 28.04], [8.46, 8.54, 26.4, 27.15], [8.46, 8.54, 28.85, 29.6]]) b.box([55.94, y0, z0], [56, y1, z1], 'brass');
+    // two small diamonds on the long rail, straight across from the hanging socket
+    for (const y of [15.25, 11.75]) b.panel([55.96, y, 40], 0, 45, 0.08, 0.3, 'brass', 0.3);
+    b.box([9.12, 11.22, 32.92], [9.2, 11.78, 33.48], 'graphite').panel([9.23, 11.5, 33.2], 0, 45, 0.03, 0.56, 'brass', 0.03).panel([55.97, 8.58, 34.9], 0, 45, 0.03, 0.7, 'glow', 0.025);
     b.light({ kind: 'spot', pos: [49.5, 29, 28], dir: [0, -1, 0], angle: 22, color: '#fff1d2', intensity: 260, radius: 0.5 }).light({ kind: 'spot', pos: [14, 28, 30], dir: [-0.3, -1, 0.2], angle: 26, color: '#fff1d2', intensity: 260, radius: 0.5 })
       .light({ kind: 'spot', pos: [38, 20, 28], dir: [1, -0.5, 0], angle: 40, color: '#fff4e0', intensity: 160, radius: 0.5 });
     b.add(
@@ -83,8 +88,10 @@ const def: LevelDef = {
       { type: 'sign', id: 's_load', pos: [24, 15.7, 40], dir: '+x', icon: 'receiver', size: 1.3 },
       { type: 'sign', id: 's_ring', pos: [56, 12, 28], dir: '-x', icon: 'relay', size: 1.4 },
       { type: 'sign', id: 's_time', pos: [46, 11, 48], dir: '-z', icon: 'timer', size: 1.4 },
-      { type: 'trigger', id: 't_mid', when: 'main & !crank', say: 'l11_mid' },
-      { type: 'trigger', id: 't_mid2', when: 'load & !crank', say: 'l11_mid2' },
+      // beside the marks of lift and walkway: the clock, struck out. The pilot has to be off
+      { type: 'sign', id: 's_off', pos: [9.2, 11.5, 33.2], dir: '+x', icon: 'timer', size: 0.54 }, { type: 'sign', id: 's_off2', pos: [56, 8.58, 34.9], dir: '-x', icon: 'timer', size: 0.68 },
+      { type: 'trigger', id: 't_mid', when: 'held', say: 'l11_mid' },
+      { type: 'trigger', id: 't_mid2', when: 'load & held', say: 'l11_mid2' },
       { type: 'prop', id: 'wheel', model: 'loom_wheel', pos: [30, 8, 22], dir: '+x', scale: 4.3 },
     );
     let n = 0; const prop = (model: string, pos: [number, number, number], yaw = 0, dir?: '+x' | '-x' | '+z' | '-z' | '-y', scale = 1) => b.add({ type: 'prop', id: `d${n++}`, model, pos, yaw, scale, ...(dir ? { dir } : {}) });
