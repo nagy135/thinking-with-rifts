@@ -244,7 +244,7 @@ export class World implements WorldView {
     e.on = s >= 1; e.t = s;
     if (!moving) { e.vel.set(0, 0, 0); return; }
     const was = e.s; e.s = s;
-    for (const r of ['a', 'b'] as RiftId[]) if (this.host[r] === e.id) this.closeRift(r);
+    for (const r of ['a', 'b'] as RiftId[]) if (this.host[r] === e.id) this.closeRift(r, true);
     const delta = new Vector3(d.from[0] + (d.to[0] - d.from[0]) * s + d.size[0] / 2, d.from[1] + (d.to[1] - d.from[1]) * s + d.size[1] / 2, d.from[2] + (d.to[2] - d.from[2]) * s + d.size[2] / 2).sub(e.pos);
     const S = e.solid!, p = this.player, old = S.base, oldPieces = S.pieces;
     e.pos.add(delta); S.base = this.moverBrush(e); S.pieces = [S.base];
@@ -324,7 +324,7 @@ export class World implements WorldView {
       for (const c of this.ents) if (c.type === 'cube' && c.alive) { const kc = inHole(c.pos, HC + 0.12); if (kc > 0) { c.pos.addScaledVector(r.normal, kc); c.body!.setTranslation(c.pos, true); this.setCubeBrush(c); } }
     }
   }
-  closeRift(id: RiftId) { const r = this.rifts[id]; if (!r.open || this.def.fixedRifts?.[id]) return; this.evict(); r.open = false; this.host[id] = null; this.emit({ t: 'riftClose', rift: id, pos: r.pos.clone() }); this.recarve(); }
+  closeRift(id: RiftId, moved = false) { const r = this.rifts[id]; if (!r.open || this.def.fixedRifts?.[id]) return; this.evict(); r.open = false; this.host[id] = null; this.emit({ t: 'riftClose', rift: id, pos: r.pos.clone(), moved }); this.recarve(); }
   closeRifts() { this.closeRift('a'); this.closeRift('b'); }
 
   private matAt(s: Solid, p: Vector3, n: Vector3): Mat {
@@ -413,7 +413,8 @@ export class World implements WorldView {
   /** would a shot open this rift, and if not, why */
   private aimFor(id: RiftId, h: RayHit, d: Vector3): Aim {
     const eye = this.player.eye; if (this.fit(id, h, eye, d) ?? this.nearMiss(id, h.t, eye, d)) return 'ok';
-    const s = h.solid; return s && ['grid', 'box', 'panel', 'mover'].includes(s.kind) && RIFTABLE[this.matAt(s, eye.clone().addScaledVector(d, h.t), h.n.clone())] ? 'room' : 'wall';
+    const s = h.solid; if (!s) return h.t < 200 ? 'field' : 'wall'; if (s.kind === 'glass' || s.kind === 'field') return s.kind; if (!['grid', 'box', 'panel', 'mover'].includes(s.kind)) return 'wall';
+    const m = this.matAt(s, eye.clone().addScaledVector(d, h.t), h.n.clone()); return RIFTABLE[m] ? 'room' : m === 'void' ? 'glass' : 'wall';
   }
   shoot(id: RiftId) {
     if (this.gun === 'none' || (this.gun === 'a' && id === 'b') || this.def.fixedRifts?.[id]) return;

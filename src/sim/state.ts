@@ -64,12 +64,13 @@ export interface PlayerState {
   aim: Record<RiftId, Aim>;
 }
 
-export type Aim = 'ok' | 'wall' | 'room';
+/** `glass` includes windows, `field` is a barrier */
+export type Aim = 'ok' | 'wall' | 'room' | 'glass' | 'field';
 
 export type SimEvent =
   | { t: 'shoot'; rift: RiftId; from: Vector3; to: Vector3; ok: boolean; why?: Aim }   // fired; ok=false → fizzled on a rift-proof surface
   | { t: 'riftOpen'; rift: RiftId; pos: Vector3; normal: Vector3 }
-  | { t: 'riftClose'; rift: RiftId; pos: Vector3 }
+  | { t: 'riftClose'; rift: RiftId; pos: Vector3; moved?: boolean }                // moved: the surface under it set off
   | { t: 'riftPass'; who: string; from: RiftId; speed: number; pos: Vector3 }     // who = 'player' | entity id
   | { t: 'jump' } | { t: 'land'; speed: number } | { t: 'step'; mat: string }
   | { t: 'gravity'; down: Vector3; by?: 'field' }                                   // the player's down changed (by a plumb field or a rift)

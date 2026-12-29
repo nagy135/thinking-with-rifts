@@ -7,6 +7,8 @@ import { ACTS } from './text';
 
 const USE: Partial<Record<string, string>> = { cube: 'Pick up', sentry: 'Pick up', pedestal: 'Press', button: 'Press' };
 
+const WHY = { wall: 'This surface takes no rift', room: 'No room for a rift here', glass: 'Glass takes no rift', field: 'The barrier stopped the shot' };
+
 export class Hud {
   readonly el: HTMLElement;
   private world: WorldView | null = null;
@@ -127,14 +129,17 @@ export class Hud {
   events(ev: SimEvent[]): void {
     for (const e of ev) {
       if (e.t === 'shoot') { this.kick(e.rift === 'a' ? 0 : 1, e.ok); if (e.why) this.explain(e.why); }
+      else if (e.t === 'riftClose' && e.moved) this.tell('The surface moved. That rift is closed');
       else if (e.t === 'toast') this.toast(e.text);
       else if (e.t === 'checkpoint' || (e.t === 'signal' && e.on && e.type !== 'trigger')) { if (!this.seen.has(e.id)) { this.seen.add(e.id); this.progress(); } }
     }
   }
   private explain(why: Aim): void {
-    this.why.getAnimations().forEach(a => a.cancel()); if (why === 'ok') return;
-    this.why.textContent = why === 'room' ? 'No room for a rift here' : 'This surface takes no rift';
-    this.why.animate([{ opacity: 1 }, { opacity: 1, offset: 0.7 }, { opacity: 0 }], { duration: 1300 });
+    this.why.getAnimations().forEach(a => a.cancel()); if (why !== 'ok') this.tell(WHY[why]);
+  }
+  private tell(text: string): void {
+    this.why.getAnimations().forEach(a => a.cancel()); this.why.textContent = text;
+    this.why.animate([{ opacity: 1 }, { opacity: 1, offset: 0.7 }, { opacity: 0 }], { duration: 900 + text.length * 22 });
   }
   private kick(i: number, ok: boolean): void {
     const s = i ? 1 : -1;
