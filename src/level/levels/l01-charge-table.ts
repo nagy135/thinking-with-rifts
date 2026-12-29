@@ -1,6 +1,7 @@
 import type { Bot } from '../../sim/bot';
 import type { LevelDef, Vec3 } from '../types';
 import { ACT1 } from '../themes';
+import { frame, gate } from '../parts';
 
 /** walk onto a pad and wait for the landing */
 function* pad(b: Bot, p: Vec3) { const w = b.walk(p, { timeout: 8 }); while (b.p.vel.y < 5) { if (w.next().done) break; yield; } b.stop(); yield* b.until(() => b.p.vel.y > 5, 'the pad'); yield* b.land(); }
@@ -36,7 +37,7 @@ const def: LevelDef = {
     b.stairs([45, 6, 9], 3, 5, '-x', 'brass').stairs([29.8, 6, 30], 3, 4, '-x', 'brass');
     const slab = { top: 'graphite', bottom: 'glow', sides: 'brass' } as const;
     b.fill([27, 10, 9], [39, 11, 14], slab).fill([27, 15, 9], [35, 16, 14], slab).fill([31, 20, 9], [34, 21, 14], slab);
-    b.paint('+y', [31, 6, 14], [35, 7, 23], 'ceramic').box([31, 6, 22.7], [35, 7, 23], 'brass').glass([31, 7, 22.75], [35, 11.8, 22.95]).box([34.8, 6, 19], [35, 6.4, 22.7], 'brass').box([31, 6, 19], [31.2, 6.4, 22.7], 'brass'); // the breech, long enough for a running start from 15
+    b.paint('+y', [31, 6, 14], [35, 7, 23], 'ceramic').box([31, 6, 22.7], [35, 7, 23], 'brass').glass([31, 7, 22.75], [35, 11.8, 22.95]).glass([34.82, 6.4, 19], [34.98, 11.8, 22.75]).box([34.8, 6, 19], [35, 6.4, 22.7], 'brass').box([31, 6, 19], [31.2, 6.4, 22.7], 'brass'); // the breech, long enough for a running start from 15
     b.fill([27, 6, 24], [31, 7, 28], 'brass').panel([29, 8, 26], 90, 45, 3, 3, 'ceramic', 2.2); // the barrel
     b.fill([54, 3, 9], [56, 27, 33]).carve([54, 5, 22], [56, 17, 30], { walls: 'brass', floor: 'brass', ceil: 'brass' });
     b.fill([51, 3, 22], [54, 5, 30], 'brass').box([55.4, 5, 22], [56, 5.5, 30], 'brass'); // a doorstep: a running start costs height, and must not end in the goo
@@ -46,18 +47,19 @@ const def: LevelDef = {
     b.fill([39, 3, 24], [43, 7, 28]).fill([43, 3, 24], [45, 6, 28]).fill([45, 3, 24], [46, 10, 28]);
     b.box([39, 7, 24], [45, 8.2, 24.7], 'brass').box([39, 7, 27.3], [45, 8.2, 28], 'brass').box([43, 6, 24], [45, 7, 24.7], 'brass').box([43, 6, 27.3], [45, 7, 28], 'brass');
     // skylights, offices behind glass, daylight behind the lift
-    for (const z of [10, 16, 22, 28]) for (const [x0, x1] of [[27, 39], [41, 53], [58, 72]]) b.carve([x0, 27, z], [x1, 28, z + 4], { ceil: 'glow', walls: 'brass' });
-    b.paint('-x', [53, 19, 9], [54, 26, 33], 'void').paint('+x', [25, 21, 9], [26, 26, 33], 'void').paint('-z', [25, 24, 32], [54, 26, 33], 'glow').paint('-z', [56, 7, 32], [74, 20, 33], 'void');
-    for (const z of [9, 14.9, 20.9, 26.9, 32.8]) b.box([53.7, 19, z], [54, 26, z + 0.2], 'brass').box([25, 21, z], [25.3, 26, z + 0.2], 'brass');
-    for (const x of [56, 60.4, 64.9, 69.4, 73.8]) b.box([x, 7, 32.7], [x + 0.2, 20, 33], 'brass');
+    for (const [x0, x1] of [[27, 39], [41, 53], [58, 72]]) b.carve([x0, 27, 15], [x1, 28, 27], { ceil: 'void', walls: 'brass' });
+    for (const z of [10, 30]) for (const [x0, x1] of [[27, 53], [58, 72]]) b.paint('-y', [x0, 26, z], [x1, 27, z + 1], 'glow');
+    b.paint('-z', [25, 25, 32], [54, 26, 33], 'glow');
+    // the one great window: above the far wall, over the whole width of the range, and behind the lift down to the floor
+    b.paint('-x', [53, 18, 10], [54, 27, 32], 'void'); frame(b, '-x', 54, [10, 32], [18, 27], { cut: 3, low: true });
+    b.paint('-x', [73, 7, 10], [74, 26, 32], 'void'); frame(b, '-x', 74, [10, 32], [7, 26], { cut: 4 }); b.box([73.6, 6.8, 10], [74, 7, 32], 'brass');
     b.paint('+z', [27, 25, 9], [54, 26, 10], 'glow');
-    b.carve([40, 12, 2], [54, 24, 8], { walls: 'ceramic', ceil: 'glow', floor: 'ceramic' }).carve([40, 12, 8], [54, 24, 9], { walls: 'brass', floor: 'brass', ceil: 'brass' }).glass([40, 12, 8.4], [54, 24, 8.6]);
-    b.fill([40, 16, 2], [54, 18, 7], { top: 'ceramic', bottom: 'glow', sides: 'brass' });
+    b.carve([40, 12, 2], [54, 24, 8], { walls: 'graphite', ceil: 'glow', floor: 'graphite' }).carve([40, 12, 8], [54, 24, 9], { walls: 'brass', floor: 'brass', ceil: 'brass' }).glass([40, 12, 8.4], [54, 24, 8.6]);
+    b.fill([40, 16, 2], [54, 18, 7], { top: 'graphite', bottom: 'glow', sides: 'brass' });
     for (const x of [40, 44.6, 49.2, 53.8]) b.box([x, 12, 8.3], [x + 0.2, 24, 8.7], 'brass');
-    b.carve([58, 6, 3], [72, 20, 8], { walls: 'ceramic', ceil: 'glow', floor: 'ceramic' }).carve([58, 6, 8], [72, 20, 9], { walls: 'brass', floor: 'brass', ceil: 'brass' }).glass([58, 6, 8.4], [72, 20, 8.6]);
-    b.paint('-x', [73, 6, 9], [74, 27, 20], 'void');
-    for (const z of [9, 12.6, 16.2, 19.8]) b.box([73.7, 6, z], [74, 27, z + 0.2], 'brass');
-    for (const y of [12, 19]) b.box([73.7, y, 9], [74, y + 0.2, 20], 'brass');
+    b.carve([58, 6, 3], [72, 20, 8], { walls: 'graphite', ceil: 'glow', floor: 'graphite' }).carve([58, 6, 8], [72, 20, 9], { walls: 'brass', floor: 'brass', ceil: 'brass' }).glass([58, 6, 8.4], [72, 20, 8.6]);
+    // frames round the shutter and the lift
+    gate(b, '-x', 54, 26, 5, 4, 12, 0.7); gate(b, '-x', 72.2, 14, 6, 1.75, 3.7, 2);
 
     // ---- the charge table itself: three arcs, full size, in points of light on the south wall
     for (const [h, end] of [[6.3, 7], [11.3, 4.4], [15.9, 7]]) {

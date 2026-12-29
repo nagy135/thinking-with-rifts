@@ -1,7 +1,8 @@
 import type { LevelDef } from '../types';
 import { ACT4 } from '../themes';
+import { greatWindow } from '../window';
 
-// A court whose walls are mostly windows into nothing. In its middle stands one white pillar, the compass needle of the room:
+// A court with one wall of glass. In its middle stands one white pillar, the compass needle of the room:
 // walk into the south wall and you fall off the pillar toward wherever you stood when you fired at it.
 const def: LevelDef = {
   id: 'l13', index: 13, title: 'Toward Me', tagline: 'It is not falling after you. It is falling toward where you were.',
@@ -27,20 +28,9 @@ const def: LevelDef = {
     b.paint('+z', [8, 24, 2], [14, 30, 3], 'brass').paint('+x', [8, 25, 5], [9, 29, 13], 'glow');
     b.paint('-z', [12, 10, 57], [15, 14, 58], 'ceramic');
 
-    // windows: panes of nothing between hull ribs, so that each wall still reads as a floor with a grid on it
-    const panes = (dir: '+x' | '-x' | '+z' | '-z' | '-y', at: number, us: number[], vs: number[]) => {
-      for (let i = 0; i + 1 < us.length; i++) for (let j = 0; j + 1 < vs.length; j++) {
-        const [u0, u1, v0, v1] = [us[i], us[i + 1] - 1, vs[j], vs[j + 1] - 1];
-        if (dir[1] === 'x') b.paint(dir, [at, v0, u0], [at + 1, v1, u1], 'void');
-        else if (dir[1] === 'z') b.paint(dir, [u0, v0, at], [u1, v1, at + 1], 'void');
-        else b.paint(dir, [u0, at, v0], [u1, at + 1, v1], 'void');
-      }
-    };
-    panes('+z', 14, [16, 26, 36, 46], [5, 13, 22, 31, 36]);
-    panes('+x', 2, [15, 26, 37, 48, 58], [12, 20, 28, 36]);
-    panes('-x', 45, [21, 32, 43, 54], [12, 20, 28, 36]);
-    panes('-z', 57, [17, 27, 37, 46], [12, 20, 28, 36]);
-    panes('-y', 35, [3, 14, 25, 36, 46], [15, 26, 37, 48, 58]);
+    // one great window from the pit floor to the ceiling, right ahead from the start, and a glazed roof over the pillar. The other walls are calm
+    greatWindow(b, '+z', 14, [17, 45], [5, 35], { corner: 5 });
+    for (const [x0, x1] of [[4, 32], [33, 45]]) b.paint('-y', [x0, 35, 17], [x1, 36, 36], 'void').paint('-y', [x0, 35, 39], [x1, 36, 55], 'void');
 
     // structural ribs: portal frames that carry the panes (never white: they take no rift; low enough to step over)
     for (const z of [25.5, 47.5]) b.box([2, 10, z - 0.25], [2.3, 36, z + 0.25], 'brass').box([2.3, 35.7, z - 0.25], [45.7, 36, z + 0.25], 'brass');

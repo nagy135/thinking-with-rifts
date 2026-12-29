@@ -1,5 +1,6 @@
 import type { LevelDef } from '../types';
 import { ACT4 } from '../themes';
+import { greatWindow } from '../window';
 
 // Three shrines on three different floors: west wall, ceiling, and the lift door in the east wall. At the end two cubes and you each
 // stand upright on one of them. Every patch faces the shrine a fall out of it should reach.
@@ -20,19 +21,9 @@ const def: LevelDef = {
     b.carve([58, 27, 13], [64, 31, 24], { walls: 'graphite', floor: 'brass', ceil: 'graphite' });
     b.paint('-y', [55, 30, 10], [62, 31, 12], 'glow').paint('-y', [60, 30, 15], [61, 31, 23], 'glow').paint('-x', [63, 27, 9], [64, 31, 24], 'brass');
 
-    // windows into nothing, hull grid between them
-    const panes = (dir: '+x' | '-x' | '+z' | '-z' | '-y' | '+y', at: number, us: number[], vs: number[], skip: string[] = []) => {
-      for (let i = 0; i + 1 < us.length; i++) for (let j = 0; j + 1 < vs.length; j++) {
-        if (skip.includes(`${i}${j}`)) continue; const [u0, u1, v0, v1] = [us[i], us[i + 1] - 1, vs[j], vs[j + 1] - 1];
-        if (dir[1] === 'x') b.paint(dir, [at, v0, u0], [at + 1, v1, u1], 'void');
-        else if (dir[1] === 'z') b.paint(dir, [u0, v0, at], [u1, v1, at + 1], 'void');
-        else b.paint(dir, [u0, at, v0], [u1, at + 1, v1], 'void');
-      }
-    };
-    panes('+z', 2, [7, 19, 31, 43, 54], [4, 15, 26, 36]);
-    panes('-z', 39, [7, 19, 31, 43, 54], [4, 15, 26, 36]);
-    panes('-y', 35, [7, 19, 31, 43, 54], [3, 13, 27, 40], ['11']);
-    panes('+y', 2, [31, 43, 54], [23, 32, 40]);
+    // one great window along the whole left side, and a glazed roof round the ceiling shrine
+    greatWindow(b, '+z', 2, [13, 53], [5, 27], { ribs: [26, 40], corner: 5 });
+    b.paint('-y', [7, 35, 3], [19, 36, 39], 'void').paint('-y', [37, 35, 13], [53, 36, 39], 'void');
 
     // patches: one rift each, any roll (3x3 with one brass corner)
     b.paint('+y', [26, 2, 18], [29, 3, 21], 'ceramic').paint('+y', [26, 2, 20], [27, 3, 21], 'brass');

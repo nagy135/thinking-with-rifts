@@ -1,5 +1,6 @@
 import type { LevelDef } from '../types';
 import { ACT1 } from '../themes';
+import { frame, gate } from '../parts';
 
 // The hall is 60 m long when you arrive and 60 m high once you stand on its far wall, so everything along it is drawn for both readings:
 // ribbon windows that become tower windows, and a street with kerbs, benches and lamp posts that grows out of the east wall.
@@ -9,7 +10,7 @@ const def: LevelDef = {
   hints: [
     'Notice where you land, not where you come out.',
     'Fall into a rift, and whatever faces the exit becomes your floor. The lift is above the ceiling, so you want to land up there.',
-    'One rift on a white floor patch, the other on the tall white strip in its red frame, on the wall next to where you started. Drop in. You land on the street with the lamp posts.',
+    'One rift on a white floor patch, the other on the tall white strip in its frame, on the wall next to where you started. Drop in. You land on the street with the lamp posts.',
   ],
   hintsLater: { when: 'say_street', hints: [
     'The street is a floor now. The lift is up a shaft in the ceiling, and nobody has asked the ceiling yet.',
@@ -22,6 +23,7 @@ const def: LevelDef = {
     b.carve([41, 28, 21], [48, 42, 29], { walls: 'glow', ceil: 'brass' });
     b.paint('+x', [41, 28, 21], [42, 42, 29], 'graphite').paint('-x', [47, 28, 21], [48, 31, 29], 'graphite');
     b.carve([48, 31, 21], [62, 42, 29], { floor: 'brass', walls: 'graphite', ceil: 'graphite' });
+    b.paint('-x', [61, 33, 22], [62, 41, 28], 'void'); frame(b, '-x', 62, [22, 28], [33, 41], { cut: 1.5 }); gate(b, '-x', 61, 25, 31, 1.75, 3.7, 2);
     b.paint('-y', [51, 41, 23], [60, 42, 27], 'glow').paint('+z', [50, 33, 21], [61, 38, 22], 'glow').paint('-z', [50, 33, 28], [61, 38, 29], 'glow');
 
     // a halo hangs under the shaft, low enough to be seen from the start and high enough for ceiling walkers to pass beneath
@@ -33,8 +35,11 @@ const def: LevelDef = {
     for (const x of [9, 17, 25, 33, 57]) b.paint('-y', [x, 27, 13], [x + 2, 28, 37], 'glow');
     b.paint('-y', [40, 27, 20], [49, 28, 30], 'brass');
 
-    // galleries behind glass, north and south. Long panes: ribbons now, tower windows later.
-    for (const s of [0, 1]) {
+    // galleries behind glass. Long panes: ribbons now, tower windows later.
+    // Beside the start's first look: one window as long as the hall. Opposite: two decks of dark rooms.
+    b.carve([5, 5, 6], [59, 25, 11], { walls: 'graphite', floor: 'graphite', ceil: 'graphite', '+z': 'void' }).glass([5, 5, 10.75], [59, 25, 10.95]); frame(b, '+z', 11, [5, 59], [5, 25], { cut: 4, low: true, bar: 0.3, corner: 5 });
+    for (const x of [18.5, 32, 45.5]) b.box([x - 0.25, 5, 10.6], [x + 0.25, 25, 11.15], 'graphite').box([x - 0.05, 6, 11.15], [x + 0.05, 24, 11.2], 'glow');
+    for (const s of [1]) {
       const z0 = s ? 39 : 6, z1 = s ? 44 : 11, face = s ? '-z' : '+z', back = s ? 43 : 6, g0 = s ? 39 : 10.8;
       for (const [y0, y1] of [[5, 13], [16, 25]]) {
         b.carve([5, y0, z0], [59, y1, z1], { walls: 'graphite', floor: 'graphite', ceil: 'glow' });

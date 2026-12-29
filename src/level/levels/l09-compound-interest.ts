@@ -2,22 +2,21 @@ import type { LevelDef, Vec3 } from '../types';
 import type { LevelBuilder } from '../builder';
 import type { Bot } from '../../sim/bot';
 import { ACT3 } from '../themes';
+import { cutCorners, liftFrame } from '../frames';
 
 /** Undercroft daylight, as in l11 */
 const THEME = { ...ACT3, exposure: 1.15 };
 
-/** glazed garden behind a wall of the well. The glass is flush with the wall, so there is no sill to stand on. */
-function garden(b: LevelBuilder, wall: 'n' | 'e' | 's' | 'w', u: number, y: number, w = 4, h = 5) {
-  const room = { walls: 'plaster', ceil: 'glow', floor: 'concrete' } as const, Y = y + h, U = u + w;
-  if (wall === 'n') b.carve([u, y, 4], [U, Y, 8], room).glass([u, y, 7.85], [U, Y, 8]);
-  if (wall === 's') b.carve([u, y, 32], [U, Y, 36], room).glass([u, y, 32], [U, Y, 32.15]);
-  if (wall === 'w') b.carve([4, y, u], [8, Y, U], room).glass([7.85, y, u], [8, Y, U]);
-  if (wall === 'e') b.carve([32, y, u], [36, Y, U], room).glass([32, y, u], [32.15, Y, U]);
-  const c = u + w / 2, at = (d: number, h: number): Vec3 => wall === 'n' ? [c, h, 8 - d] : wall === 's' ? [c, h, 32 + d] : wall === 'w' ? [8 - d, h, c] : [32 + d, h, c], id = `${wall}${u}_${y}`;
-  b.add({ type: 'prop', id: `gb_${id}`, model: (u + y) % 3 ? 'bush' : 'fern', pos: at(2, y), yaw: u * 40, scale: (u + y) % 3 ? 1.9 : 2.6 }, { type: 'prop', id: `gv_${id}`, model: 'vines', pos: at(2.4, Y), dir: '-y', yaw: wall === 'n' || wall === 's' ? 0 : 90, scale: 1.1 });
+/** winter garden: one huge window with a planted sill, 20 m wide. The inner glass is flush with the wall of the well, so there is no sill to stand on. */
+function garden(b: LevelBuilder, wall: 'e' | 's', y: number, Y: number) {
+  const U0 = 10, U1 = 30, sides = { walls: 'brass', ceil: 'brass', floor: 'concrete' } as const;
+  if (wall === 's') b.carve([U0, y, 32], [U1, Y, 34], { ...sides, '-z': 'void' }).glass([U0, y, 32], [U1, Y, 32.15]);
+  if (wall === 'e') b.carve([32, y, U0], [34, Y, U1], { ...sides, '-x': 'void' }).glass([32, y, U0], [32.15, Y, U1]);
+  if (wall === 's') cutCorners(b, 'z', 33.7, U0, U1, y, Y, 5); else cutCorners(b, 'x', 33.7, U0, U1, y, Y, 5);
+  for (const [i, c] of [12, 16.4, 20.6, 24.2, 28].entries()) b.add({ type: 'prop', id: `g${wall}${i}`, model: (i + y) % 2 ? 'bush' : 'fern', pos: wall === 's' ? [c, y, 33] : [33, y, c], yaw: i * 77 + y, scale: (i + y) % 2 ? 1.1 : 1.6 });
 }
 /** one 1 m thick disc of a round room */
-function disc(b: LevelBuilder, y0: number, y1: number, r: number, ceil: 'concrete' | 'glow' | 'plaster' = 'concrete') {
+function disc(b: LevelBuilder, y0: number, y1: number, r: number, ceil: 'concrete' | 'glow' | 'void' = 'concrete') {
   for (let z = 8; z < 32; z++) { const q = r * r - (z + 0.5 - 20) ** 2; if (q <= 0) continue; const e = Math.min(12, Math.round(Math.sqrt(q))); if (e > 0) b.carve([20 - e, y0, z], [20 + e, y1, z + 1], { walls: 'concrete', ceil }); }
 }
 
@@ -47,7 +46,7 @@ const def: LevelDef = {
     b.carve([8, 3, 8], [32, 60, 32], { floor: 'plaster' });
     // corbelled dome and oculus. Out of reach: the highest jet ends at y=55
     for (const [y0, y1, r] of [[60, 62, 15.5], [62, 64, 13.5], [64, 66, 12], [66, 68, 11], [68, 70, 9.5], [70, 72, 7.5]] as const) disc(b, y0, y1, r, r === 13.5 || r === 9.5 ? 'glow' : 'concrete');
-    disc(b, 72, 79, 5.3, 'glow');
+    disc(b, 72, 79, 5.3, 'void');
     // whitewash below the old water line. A wall rift down here can only throw you flat across the pit
     for (const [d, lo, hi] of [['+x', [8, 3, 8], [9, 7, 32]], ['-x', [31, 3, 8], [32, 7, 32]], ['+z', [8, 3, 8], [32, 7, 9]], ['-z', [8, 3, 31], [32, 7, 32]]] as const) b.paint(d, [...lo], [...hi], 'plaster');
 
@@ -65,11 +64,14 @@ const def: LevelDef = {
     b.carve([36, 46, 9], [61, 60, 31], { ceil: 'concrete' });
     for (let y = 44; y < 60; y++) for (let z = 11; z < 29; z++) { const r = Math.hypot(y + 0.5 - 51.6, z + 0.5 - 20); if (r < 8 && !b.isSolid(31, y, z) && b.isSolid(32, y, z)) b.paint('-x', [31, y, z], [32, y + 1, z + 1], 'brass'); }
     for (const x of [38, 44, 50, 56]) b.paint('-y', [x, 59, 11], [x + 3, 60, 29], 'glow');
-    for (const z of [11, 14, 24, 27]) b.paint('-x', [60, 48, z], [61, 57, z + 2], 'glow');
-    for (const x of [42, 48, 54]) b.fill([x, 46, 9], [x + 1, 60, 11], 'concrete').fill([x, 46, 29], [x + 1, 60, 31], 'concrete');
+    b.paint('-x', [60, 47, 11], [61, 59, 29], 'void');
+    for (const x of [42, 48, 54]) b.fill([x, 46, 9], [x + 1, 60, 11], 'concrete').fill([x, 46, 29], [x + 1, 60, 31], 'concrete').box([x + 0.4, 46, 11], [x + 0.6, 60, 11.1], 'brass').box([x + 0.4, 46, 28.9], [x + 0.6, 60, 29], 'brass');
+    cutCorners(b, 'x', 60.8, 11, 29, 47, 59, 4); liftFrame(b, 57.4, 46, 20);
 
-    // the gardens climb with the ledges, in ever larger steps
-    for (const [w, u, y, h] of [['n', 10, 13, 5], ['n', 16, 14, 5], ['n', 22, 15, 5], ['e', 9, 19, 5], ['e', 15, 20, 5], ['e', 21, 22, 5], ['s', 26, 31, 6], ['s', 20, 33, 6], ['s', 14, 36, 6], ['w', 26, 33, 7], ['w', 20, 37, 7], ['w', 14, 41, 7], ['n', 10, 44, 8], ['n', 17, 48, 8], ['n', 24, 52, 7]] as const) garden(b, w, u, y, 4, h);
+    // two great windows meet across the corner you look into when you arrive. The other two walls stay dark, with long seams of light that climb with the ledges
+    garden(b, 'e', 22, 44); garden(b, 's', 35, 58);
+    for (const [x, y0, y1] of [[12, 17, 34], [16, 24, 46], [20, 34, 58]]) b.paint('+z', [x, y0, 8], [x + 1, y1, 9], 'glow');
+    for (const [z, y0, y1] of [[25, 15, 30], [21, 21, 38], [17, 28, 47]]) b.paint('+x', [8, y0, z], [9, y1, z + 1], 'glow');
     // corner lights run the full height
     for (const [d, x, z] of [['+z', 31, 8], ['-x', 31, 31], ['-z', 8, 31], ['+x', 8, 8]] as const) b.paint(d, [x, 3, z], [x + 1, 60, z + 1], 'glow');
     // light under the ledges
@@ -89,7 +91,6 @@ const def: LevelDef = {
       { type: 'sign', id: 'm8', pos: [18, 9.5, 12], dir: '+z', icon: '8', size: 2.8 }, { type: 'sign', id: 'm14', pos: [28, 15.5, 18], dir: '-x', icon: '14', size: 2.8 },
       { type: 'sign', id: 'm26', pos: [22, 27.5, 28], dir: '-z', icon: '26', size: 2.8 }, { type: 'sign', id: 'm50', pos: [12, 51.5, 20], dir: '+x', icon: '50', size: 2.8 },
       { type: 'prop', id: 'v1', model: 'vines', pos: [29, 26, 29.2], dir: '-y' }, { type: 'prop', id: 'v2', model: 'vines', pos: [14.5, 26, 29.2], dir: '-y' }, { type: 'prop', id: 'v3', model: 'vines', pos: [30.6, 14, 12], dir: '-y' }, { type: 'prop', id: 'v4', model: 'vines', pos: [9.4, 50, 26], dir: '-y' },
-      { type: 'prop', id: 'c1', model: 'vine', pos: [8, 30, 11], dir: '+x', scale: 2.6 }, { type: 'prop', id: 'c2', model: 'vine', pos: [32, 44, 11.5], dir: '-x', scale: 3 }, { type: 'prop', id: 'c3', model: 'vine', pos: [27, 38, 8], dir: '+z', scale: 3 },
       { type: 'prop', id: 'f1', model: 'fern', pos: [31, 3, 9.2] }, { type: 'prop', id: 'f2', model: 'bush', pos: [30.6, 3, 30.6] }, { type: 'prop', id: 'f3', model: 'rubble', pos: [9.6, 3, 30] }, { type: 'prop', id: 'bench', model: 'bench', pos: [25, 29, 31.4], yaw: 180 },
       { type: 'prop', id: 'x1', model: 'bush', pos: [40, 46, 10.6] }, { type: 'prop', id: 'x2', model: 'bush', pos: [45.6, 46, 29.4] }, { type: 'prop', id: 'x3', model: 'fern', pos: [51.5, 46, 10.6] }, { type: 'prop', id: 'x4', model: 'bush', pos: [57, 46, 29] },
     );

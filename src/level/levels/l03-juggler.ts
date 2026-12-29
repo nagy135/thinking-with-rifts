@@ -1,6 +1,7 @@
 import type { LevelBuilder } from '../builder';
 import type { LevelDef, Mat, Vec3 } from '../types';
 import { ACT1 } from '../themes';
+import { frame } from '../parts';
 
 // The cube flies from pad to pad along z = 27, 44 m each way, 10 m high. The hoops mark its path.
 const PATH = 27, V = 19.7;
@@ -11,7 +12,7 @@ function hoop(b: LevelBuilder, x: number, y: number, z: number, r: number, n: nu
   for (let i = 0; i < n; i++) { const a = (i + 0.5) / n * 360 - 90, south = a <= 90, t = a * Math.PI / 180; b.panel([x, f(y + r * Math.sin(t)), f(z + r * Math.cos(t))], south ? 0 : 180, south ? a : 180 - a, deep, seg, mat, thick); }
 }
 
-/** a tilted white plate in a red frame, the same on both sides of the hall: this is what throws. s = +1 throws along +x */
+/** a tilted white plate in a frame, the same on both sides of the hall: this is what throws. s = +1 throws along +x */
 function thrower(b: LevelBuilder, [x, y, z]: Vec3, s: 1 | -1) {
   const yaw = s * 90, c = Math.SQRT1_2, f = (v: number) => Math.round(v * 1000) / 1000;
   b.panel([x, y, z], yaw, 45, 2, 3, 'ceramic', 2.2);
@@ -25,29 +26,25 @@ const def: LevelDef = {
   hints: [
     'The cube already has all the speed it needs. It only lacks direction.',
     'You do not have to stop it. The tablet is white, and white takes a rift. Give the cube somewhere else to come out.',
-    'One rift on the raised tablet, the other on the tilted plate in the red frame on your own deck. The next time the cube meets the tablet, it lands in the tray.',
+    'One rift on the raised tablet, the other on the tilted plate in the frame on your own deck. The next time the cube meets the tablet, it lands in the tray.',
   ],
   hintsLater: { when: 'tray', hints: [
     'The lift is open, and it does not face you. The cube left a place free in the act.',
-    'The pad throws you exactly where it threw the cube: into the tablet. The cube\'s plate would only bring you to the cube. There is a second plate in a red frame, across the hall, and it faces the lift.',
-    'Put one rift on the red framed plate across the hall. Raise the tablet, put the other rift on it, and step onto the pad before it sinks.',
+    'The pad throws you exactly where it threw the cube: into the tablet. The cube\'s plate would only bring you to the cube. There is a second plate in such a frame, across the hall, and it faces the lift.',
+    'Put one rift on the framed plate across the hall. Raise the tablet, put the other rift on it, and step onto the pad before it sinks.',
   ] },
   build(b) {
     // the hall, a tall entrance bay behind the deck, and the visitors' gallery
     b.carve([11, 3, 3], [65, 33, 33], { floor: 'concrete', walls: 'ceramic', ceil: 'graphite' });
     b.carve([3, 12, 11], [11, 26, 27], { floor: 'tile', walls: 'ceramic', ceil: 'ceramic' });
-    b.carve([31, 13, 33], [57, 22, 44], { floor: 'tile', walls: 'ceramic', ceil: 'ceramic' });
+    b.carve([31, 13, 33], [57, 22, 44], { floor: 'graphite', walls: 'graphite', ceil: 'graphite' });
     b.fill([11, 3, 3], [21, 12, 33], { top: 'graphite', sides: 'ceramic' });                       // the deck
     b.paint('+y', [11, 12, 11], [16, 13, 25], 'tile');
-    // daylight: everything past the deck is window from y = 13 up
-    b.paint('+z', [23, 13, 3], [65, 32, 4], 'void').paint('-z', [23, 13, 32], [65, 32, 33], 'void').paint('-x', [64, 13, 3], [65, 32, 33], 'void');
-    b.paint('-y', [23, 32, 4], [64, 33, 32], 'void');
-    for (const x of [22, 30, 38, 46, 54, 62]) { b.box([x, 5, 3], [x + 1, 33, 3.9], 'ceramic').box([x, 32.3, 3.9], [x + 1, 33, 33], 'ceramic'); if (x < 31 || x > 57) b.box([x, 5, 32.1], [x + 1, 33, 33], 'ceramic'); }
-    for (const z of [11, 22]) b.box([64.1, 5, z], [65, 33, z + 1], 'ceramic');
-    b.box([21, 32.2, 17.5], [65, 33, 18.5], 'ceramic');
-    for (const y of [19, 26]) b.box([22, y, 3], [65, y + 0.3, 3.35], 'ceramic').box([64.65, y, 3], [65, y + 0.3, 33], 'ceramic'); // transoms
-    b.box([22, 26, 32.65], [65, 26.3, 33], 'ceramic');
-    b.paint('+z', [23, 11, 3], [65, 13, 4], 'brass').paint('-z', [21, 11, 32], [65, 13, 33], 'brass').paint('-x', [64, 11, 3], [65, 13, 33], 'brass');
+    // one window as large as the end of the hall, and a glazed roof. The long sides are dark, with a seam of light on every pier
+    b.paint('+z', [23, 11, 3], [65, 33, 4], 'graphite').paint('-z', [21, 11, 32], [65, 33, 33], 'graphite').paint('-x', [64, 11, 4], [65, 32, 32], 'void'); frame(b, '-x', 65, [4, 32], [11, 32], { cut: 5, low: true, bar: 0.3, deep: 0.5 });
+    b.paint('-y', [23, 32, 9], [64, 33, 27], 'void');
+    for (const x of [22, 30, 38, 46, 54, 62]) { b.box([x, 5, 3], [x + 1, 33, 3.9], 'graphite').box([x + 0.42, 13, 3.9], [x + 0.58, 30, 3.95], 'glow').box([x, 32.3, 3.9], [x + 1, 33, 33], 'graphite'); if (x < 31 || x > 57) b.box([x, 5, 32.1], [x + 1, 33, 33], 'graphite').box([x + 0.42, 13, 32.05], [x + 0.58, 30, 32.1], 'glow'); }
+    b.box([21, 12.8, 3], [65, 13, 3.3], 'brass').box([21, 12.8, 32.7], [65, 13, 33], 'brass').box([23, 32, 8.8], [64, 32.35, 9], 'brass').box([23, 32, 27], [64, 32.35, 27.2], 'brass');
     // light
     for (const z of [6, 14, 25]) b.paint('-y', [12, 32, z], [20, 33, z + 3], 'glow');
     b.paint('-y', [5, 25, 13], [9, 26, 25], 'glow').paint('+x', [3, 13, 11], [4, 25, 12], 'glow').paint('+x', [3, 13, 26], [4, 25, 27], 'glow');
@@ -87,7 +84,7 @@ const def: LevelDef = {
     for (const z of [25.6, 28.05]) b.box([38.7, 3, z], [39.3, 33, z + 0.35], 'brass');
     // hoops on rods. The one before the tablet is wide, so that no shot from the deck meets its rim
     for (const [x, r] of [[32, 4.2], [46, 2.55], [53, 2.55]]) { const y = arc(x); hoop(b, x, y, PATH, r, 36, 0.5, 0.16, 'brass'); b.box([x - 0.06, y + r - 0.05, PATH - 0.06], [x + 0.06, 33, PATH + 0.06], 'brass'); }
-    // two pedestals that cannot be taken for one another: the lift on a red square at the edge, the new cube in a dark booth at the other end
+    // two pedestals that cannot be taken for one another: the lift on a coloured square at the edge, the new cube in a dark booth at the other end
     b.box([18.2, 12, 29.2], [20.8, 12.05, 32.9], 'brass');
     b.box([17.6, 12, 3], [20.4, 12.08, 5.6], 'hull').box([17.4, 12, 3], [17.6, 15.4, 5], 'hull').box([20.4, 12, 3], [20.6, 15.4, 5], 'hull').box([17.4, 15.4, 3], [20.6, 15.6, 5], 'hull');
     // trims

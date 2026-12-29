@@ -1,5 +1,6 @@
 import type { LevelDef } from '../types';
 import { ACT3 } from '../themes';
+import { greatWindow, liftFrame } from '../frames';
 
 const THEME = { ...ACT3, exposure: 1.1 };
 const TOP = 32;
@@ -8,7 +9,7 @@ const def: LevelDef = {
   theme: THEME, size: [84, 40, 62], spawn: { pos: [12.5, 8, 17], yaw: 262 }, par: { time: 120, rifts: 3 },
   hints: [
     'A bridge and a beam leave the wall as a pair. Send them through the framed white plates and they arrive as a pair. Upstairs there is a test pedestal: fire a pulse and see which ring stays dark.',
-    'Put the lens on the round plate once, and the upper white plate is unlocked for good. Then the lens is wanted upstairs, inside the four posts, where there is no stone to put it on. It needs something beneath it. It need not be stone.',
+    'Put the lens on the round plate once, and the upper white plate is unlocked for good. Then the lens is wanted upstairs, inside the four posts, where there is no floor to put it on. It needs something beneath it. It need not be a floor.',
     'One rift on the framed plate at the far end of the bridge, the other on the low plate behind the first deck. Cross, and set the lens on the round plate. Pick it up, climb the stairs, and move the second rift to the upper plate, above the low one. Set the lens on the bridge between the four posts, facing the ring behind the glass. Step onto the bridge on the lift side of the lens, walk to the lift, and stand on the plate there.',
   ],
   build(b) {
@@ -18,13 +19,15 @@ const def: LevelDef = {
     // great ribs, half ellipses that carry the roof
     for (const [x0, x1] of [[21, 24], [49, 52], [61, 64]]) for (let z = 4; z < 56; z++) { const y = 19 + Math.round(10 * Math.sqrt(1 - ((z + 0.5 - 30) / 26) ** 2)); b.fill([x0, y, z], [x1, TOP, z + 1], 'concrete'); }
     // roof lights
-    for (const [x0, x1, z0, z1] of [[7, 19, 9, 27], [26, 47, 9, 27], [26, 47, 37, 47], [66, 75, 24, 46]]) b.carve([x0, TOP, z0], [x1, TOP + 4, z1], { walls: 'plaster', ceil: 'glow' });
-    // the great east window: graded lancets behind the lift
-    for (const [i, h] of [4, 8, 11, 12, 11, 8, 4].entries()) { const z = 21 + i * 4; b.carve([76, 16, z], [78, 16 + h, z + 3], { '-x': 'glow', walls: 'concrete', ceil: 'concrete' }); }
+    for (const [x0, x1, z0, z1] of [[7, 19, 9, 27], [26, 47, 9, 27], [26, 47, 37, 47], [66, 75, 24, 46]]) b.carve([x0, TOP, z0], [x1, TOP + 4, z1], { walls: 'plaster', ceil: z0 === 37 || x0 === 7 ? 'glow' : 'void' });
+    // the great window: the whole end of the hall behind the lift
+    greatWindow(b, '-x', 75, 14, 55, 3, 18, 28);
+    b.box([74.7, 12, 36], [74.9, 15.2, 38.8], 'graphite'); // stand for the sign beside the lift
     // west window over the high mouth, clerestories north and south
     for (const [i, h] of [6, 9, 11, 11, 9, 6].entries()) { const z = 16 + i * 5; b.carve([2, 18, z], [4, 18 + h, z + 3], { '+x': 'glow', walls: 'concrete', ceil: 'concrete' }); }
     for (const x of [7, 12, 17, 27, 32, 37, 42, 54, 67, 71]) b.carve([x, 22, 2], [x + 3, 29, 4], { '+z': 'glow', walls: 'concrete', ceil: 'concrete' }).carve([x, 22, 56], [x + 3, 29, 58], { '-z': 'glow', walls: 'concrete', ceil: 'concrete' });
     // blind bays and light under the water line
+    liftFrame(b, 72.4, 12, 30);
     for (const x of [6, 13, 20, 33, 40, 47, 54, 61, 68]) { b.carve([x, 4, 3], [x + 5, 14, 4], { walls: 'concrete' }).carve([x, 4, 56], [x + 5, 14, 57], { walls: 'concrete' }); b.carve([x, 2, 3], [x + 5, 3, 4], { '+z': 'glow' }).carve([x, 2, 56], [x + 5, 3, 57], { '-z': 'glow' }); }
     // start deck, middle tower (two storeys), far deck, needle
     b.fill([10, 2, 10], [20, 8, 24], 'concrete').stairs([27.2, 2, 11], 4, 6, '-x', 'concrete');
@@ -62,7 +65,7 @@ const def: LevelDef = {
       { type: 'sign', id: 'num', pos: [34, 10, 30.5], dir: '-x', icon: 'number', size: 3 },
       { type: 'sign', id: 's_read', pos: [40, 14.9, 42], dir: '-z', icon: 'receiver', size: 1.8 },
       { type: 'sign', id: 's_lens', pos: [40, 12.02, 30.6], dir: '+y', icon: 'lens', size: 1.6 },
-      { type: 'sign', id: 's_fire', pos: [76, 14.3, 34], dir: '-x', icon: 'laser', text: 'stand to fire', size: 2.6 },
+      { type: 'sign', id: 's_fire', pos: [74.7, 13.7, 37.4], dir: '-x', icon: 'laser', text: 'stand to fire', size: 2.6 },
       { type: 'sign', id: 's_test', pos: [34.2, 12.66, 28.9], dir: '+x', icon: 'laser', text: 'test pulse', size: 1.2 },
       { type: 'sign', id: 's_emit', pos: [28, 18.6, 56], dir: '-z', icon: 'laser', size: 1.8 },
       { type: 'sign', id: 's_low', pos: [4, 11.4, 25], dir: '+x', icon: 'bridge', size: 1.8 },

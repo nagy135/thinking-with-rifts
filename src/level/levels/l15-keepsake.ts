@@ -1,6 +1,7 @@
 import type { LevelBuilder } from '../builder';
 import type { LevelDef, Mat, Vec3 } from '../types';
 import { ACT4 } from '../themes';
+import { greatWindow } from '../window';
 
 /** The same sitting room twice: once on the floor of the west hall, once on the wall that has to become a floor in the east hall. */
 function sittingRoom(b: LevelBuilder, at: (h: number, a: number, d: number) => Vec3) {
@@ -46,9 +47,9 @@ const def: LevelDef = {
     b.paint('+y', [3, 10, 21], [7, 11, 26], 'brass').paint('+y', [4, 10, 22], [6, 11, 25], 'ceramic');
     b.paint('+x', [2, 10, 28], [3, 14, 32], 'brass').paint('+x', [2, 10, 29], [3, 13, 31], 'ceramic');
     b.paint('+z', [51, 22, 10], [56, 27, 11], 'brass').paint('+z', [52, 23, 10], [55, 26, 11], 'ceramic').paint('+z', [52, 25, 10], [53, 26, 11], 'brass');
-    // framed like every other patch here, and no taller than a wall in a room: the storeys above are windows
+    // framed like every other patch here, and no taller than a wall in a room
     for (const [x0, x1] of [[4, 11], [12, 19], [20, 27], [28, 35], [35, 41], [46, 53], [54, 61], [62, 69]]) {
-      b.paint('-z', [x0, 10, 39], [x1, 20, 40], 'brass').paint('-z', [x0 + 1, 10, 39], [x1 - 1, 19, 40], 'ceramic').paint('-z', [x0 + 1, 22, 39], [x1 - 1, 35, 40], 'void');
+      b.paint('-z', [x0, 10, 39], [x1, 20, 40], 'brass').paint('-z', [x0 + 1, 10, 39], [x1 - 1, 19, 40], 'ceramic');
     }
     // the edge of the plumb curtains, all the way round: a line on the floor, on both end walls and overhead, whichever of them is your floor
     for (const [x0, x1] of [[2, 42], [44, 82]]) {
@@ -57,12 +58,11 @@ const def: LevelDef = {
     }
 
     // the void on the north side and overhead, light in the ribs
-    for (const x of [10, 18, 26, 34]) b.paint('+z', [x, 12, 10], [x + 7, 36, 11], 'void').paint('-y', [x, 37, 14], [x + 7, 38, 34], 'void');
-    b.paint('+z', [57, 12, 10], [64, 36, 11], 'void').paint('+z', [65, 12, 10], [72, 36, 11], 'void').paint('+z', [73, 12, 10], [80, 36, 11], 'void');
-    for (const x of [46, 54, 62, 70]) b.paint('-y', [x, 37, 14], [x + 7, 38, 34], 'void');
-    for (const x of [9, 17, 25, 33, 41]) b.paint('-y', [x, 37, 10], [x + 1, 38, 40], 'glow').paint('+z', [x, 16, 10], [x + 1, 38, 11], 'glow');
-    for (const x of [45, 53, 61, 69, 77]) b.paint('-y', [x, 37, 10], [x + 1, 38, 40], 'glow');
-    for (const x of [56, 64, 72]) b.paint('+z', [x, 10, 10], [x + 1, 38, 11], 'glow');
+    greatWindow(b, '+z', 10, [11, 41], [17, 36], { ribs: [26], corner: 4 }); b.paint('-y', [10, 37, 14], [41, 38, 34], 'void');
+    greatWindow(b, '+z', 10, [58, 80], [12, 36], { corner: 4 }); b.paint('-y', [46, 37, 14], [80, 38, 34], 'void');
+    b.paint('+z', [9, 16, 10], [10, 38, 11], 'glow'); for (const x of [9, 25, 41]) b.paint('-y', [x, 37, 10], [x + 1, 38, 40], 'glow');
+    for (const x of [45, 61, 77]) b.paint('-y', [x, 37, 10], [x + 1, 38, 40], 'glow');
+    b.paint('+z', [56, 10, 10], [57, 38, 11], 'glow');
     b.paint('+x', [2, 10, 33], [3, 38, 34], 'glow').paint('+x', [2, 10, 27], [3, 38, 28], 'glow');
     // partition: glow frame around the window, so it reads as a window from below; brass on the side where you stand on it and look through
     for (const [d, x] of [['-x', 41], ['+x', 44]] as const) {

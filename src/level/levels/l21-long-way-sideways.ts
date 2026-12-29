@@ -2,7 +2,7 @@ import type { LevelDef, Vec3 } from '../types';
 import type { Bot } from '../../sim/bot';
 import { ACT4 } from '../themes';
 
-// A street hung on a wall of nothing: road, lamps, doors, benches, all of it a quarter turn off. Only the lift stands the way you do.
+// A promenade on the hull, hung on a wall of nothing: walkway, lamps, benches, dark pavilions, all of it a quarter turn off. Only the lift stands the way you do.
 // The gate between the deck and the tower turns a fall into an arc that lies on its side, and the arc ends where the street is a floor.
 const def: LevelDef = {
   id: 'l21', index: 19, title: 'The Long Way Down Is Sideways', tagline: 'There is one down. I had it here a moment ago.',
@@ -27,33 +27,29 @@ const def: LevelDef = {
     for (const [y0, y1, z0, z1] of [[30, 30.4, 10.6, 17.4], [22.6, 30, 10.6, 11], [22.6, 30, 17, 17.4]]) b.box([12, y0, z0], [14, y1, z1], 'brass');
     for (const y of [22.6, 30.1]) for (const z of [10.6, 17.1]) b.box([8, y, z], [12, y + 0.3, z + 0.3], 'brass');
 
-    // ---- east tower with the bell. White ribs only: too slim for a rift
+    // ---- east tower with the bell. Its ribs are never white: too slim for a rift
     b.fill([55, 8, 10], [66, 44, 18], 'hull').fill([57, 44, 11], [64, 49, 17], 'hull');
     b.carve([55, 23, 11], [60, 30, 17], { walls: 'hull', floor: 'hull', ceil: 'hull' }).carve([60, 25, 12], [63, 28, 16], { walls: 'hull', floor: 'hull', ceil: 'hull' });
     b.panel([57.5, 24.1, 14], 270, 66.3, 6, 5.46, 'brass', 0.2).panel([57.5, 28.9, 14], 270, -66.3, 6, 5.46, 'brass', 0.2);
     b.panel([57.5, 26.5, 11.85], 341.2, 0, 5.28, 7, 'brass', 0.2).panel([57.5, 26.5, 16.15], 198.8, 0, 5.28, 7, 'brass', 0.2);
     b.box([60, 25, 12.7], [63, 25.2, 15.3], 'ceramic').box([60, 27.8, 12.7], [63, 28, 15.3], 'glow').box([60, 25, 12], [63, 28, 12.7], 'hull').box([60, 25, 15.3], [63, 28, 16], 'hull');
     for (const [y0, y1, z0, z1] of [[22.6, 23, 10.6, 17.4], [30, 30.4, 10.6, 17.4], [23, 30, 10.6, 11], [23, 30, 17, 17.4]]) b.box([54.7, y0, z0], [55, y1, z1], 'brass');
-    for (let z = 10; z < 18; z += 1.48) b.box([54.75, 31, z], [55, 44, z + 0.6], 'ceramic').box([54.75, 8, z], [55, 22, z + 0.6], 'ceramic');
+    for (let z = 10; z < 18; z += 1.48) b.box([54.75, 31, z], [55, 44, z + 0.6], 'brass').box([54.75, 8, z], [55, 22, z + 0.6], 'brass');
     for (const x of [57, 60, 63]) b.paint('+z', [x, 12, 18], [x + 1, 42, 19], 'glow');  // the tower is the sun of the street
 
-    // ---- the street. Its floor is the plane z = 36, its houses grow toward -z.
-    // The first house is low on purpose: a deck jump can land on its roof, and from there the wall must stay out of reach
+    // ---- the promenade. Its floor is the plane z = 36, its pavilions grow toward -z: calm, with one long seam of light each.
+    // The first pavilion is low on purpose: a deck jump can land on its roof, and from there the wall must stay out of reach
     b.fill([24, 20, 36], [70, 40, 40], 'hull').paint('-z', [24, 22, 35], [70, 30, 36], 'graphite');
     for (const [x0, x1, z0] of [[24, 33, 28], [33, 42, 19], [42, 51, 26], [51, 60, 22], [60, 70, 25]]) {
-      b.fill([x0, 34, z0], [x1, 40, 36], 'hull').box([x0, 33.6, z0 - 0.3], [x1, 34.4, z0], 'ceramic');
-      for (const x of [x0, x1 - 0.6]) b.box([x, 33.8, z0], [x + 0.6, 34, 33], 'ceramic');
-      const mid = Math.floor((x0 + x1) / 2), home = x1 <= 42;
-      for (let z = 31; z > z0 + 1; z -= 3) for (const x of [x0 + 1, mid, x1 - 2]) b.paint('-y', [x, 33, z - 1], [x + 1, 34, z + 1], 'glow');
-      if (!home) for (const x of [mid - 1, mid + 1]) b.paint('-y', [x, 33, 33], [x + 1, 34, 36], 'brass');
+      b.fill([x0, 34, z0], [x1, 40, 36], 'hull').box([x0, 33.6, z0 - 0.3], [x1, 34.4, z0], 'brass');
+      for (const x of [x0, x1 - 0.6]) b.box([x, 33.8, z0], [x + 0.6, 34, 33], 'brass');
+      b.paint('-y', [x0 + 1, 33, z0 + 2], [x1 - 1, 34, z0 + 3], 'glow');
       b.box([x0, 33.9, 32.8], [x1, 34, 33], 'brass');
     }
-    // White front doors: walk in here to get home. Two cells wide, so they only take a rift that stands upright on the street: one lying along the road
+    // White doors: walk in here to get home. Two cells wide, so they only take a rift that stands upright on the street: one lying along the road
     // would drop you on the garden wall from the side. No white higher up, it would lead over the wall
     for (const x of [28, 37]) { b.paint('-y', [x, 33, 33], [x + 2, 34, 36], 'ceramic'); b.box([x - 0.15, 33.85, 33], [x, 34, 36], 'brass').box([x + 2, 33.85, 33], [x + 2.15, 34, 36], 'brass'); }
-    for (const [x0, x1] of [[25, 27], [31, 32], [34, 36], [40, 41]]) b.paint('-y', [x0, 33, 34], [x1, 34, 35], 'glow');
-    for (const [x, z] of [[24, 30], [33, 21], [33, 25]]) for (const y of [35, 38]) b.paint('-x', [x - 1, y, z], [x, y + 1, z + 2], 'glow');
-    for (const x of [35, 39]) for (const y of [35, 38]) b.paint('-z', [x, y, 18], [x + 1, y + 1, 19], 'glow');
+    for (const x of [26, 31, 35, 40]) b.paint('-y', [x, 33, 33], [x + 1, 34, 36], 'glow'); // tall lamps beside the doors
     for (const y of [22, 30]) b.box([24, y - 0.1, 35.9], [42, y + 0.1, 36], 'brass').box([43, y - 0.1, 35.9], [69, y + 0.1, 36], 'brass');
     for (const x of [26, 31, 36, 45, 50, 55, 60]) b.paint('-z', [x, 26, 35], [x + 3, 27, 36], 'glow');
     // garden wall across the road. It hangs over the edge so that nobody jumps round its end
@@ -93,7 +89,7 @@ const def: LevelDef = {
       { type: 'sign', id: 's_pad', pos: [13, 29.5, 7], dir: '+x', icon: 'pad', size: 1.6 },
       { type: 'sign', id: 's_cube', pos: [8, 20.2, 17], dir: '+x', icon: 'cube', size: 1.2 },
       { type: 'prop', id: 'bob', model: 'plumbbob', pos: [48, 50, 31], scale: 1.5 },
-      // dir '-z' on the plane z = 36: their up points out of it, so they stand the way the street does, and look across the road at the houses
+      // dir '-z' on the plane z = 36: their up points out of it, so they stand the way the street does, and look across the walkway at the pavilions
       { type: 'prop', id: 'b1', model: 'bench', pos: [32, 20.9, 36], dir: '-z' }, { type: 'prop', id: 'b2', model: 'bench', pos: [51, 20.9, 36], dir: '-z' },
       { type: 'prop', id: 'p1', model: 'planter', pos: [35, 20.8, 36], dir: '-z' }, { type: 'prop', id: 'p2', model: 'planter', pos: [53.6, 20.8, 36], dir: '-z' }, { type: 'prop', id: 'p3', model: 'planter', pos: [62, 33.3, 36], dir: '-z' },
       { type: 'prop', id: 'n1', model: 'plant', pos: [36.2, 33.2, 36], dir: '-z' }, { type: 'prop', id: 'n2', model: 'plant', pos: [49.2, 33.2, 36], dir: '-z' },

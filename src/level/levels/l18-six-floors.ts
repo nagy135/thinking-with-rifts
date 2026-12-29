@@ -1,5 +1,6 @@
 import type { Dir, LevelDef, Mat, Vec3 } from '../types';
 import { ACT4 } from '../themes';
+import { greatWindow } from '../window';
 
 // The room is a die seen from inside. Every side is a floor and carries its number in light: ground 1 (its one pip is the white patch),
 // north 2, west 3, east 4, south 5, top 6. A plumb bob, forty metres of it, hangs in the middle over the one white patch in the ground, with a door in its tip.
@@ -50,6 +51,9 @@ const def: LevelDef = {
     b.carve([28, 30, 37], [40, 40, 41], { floor: 'graphite', ceil: 'brass', walls: 'concrete' }).paint('-y', [29, 39, 38], [39, 40, 39], 'glow');
     b.box([27.7, 29.7, 41], [40.3, 30, 43.2], 'graphite').box([27.7, 40, 41], [40.3, 40.3, 43.2], 'brass').box([27.7, 30, 41], [28, 40, 43.2], 'brass').box([40, 30, 41], [40.3, 40, 43.2], 'brass');
     b.box([28, 30, 43], [40, 31, 43.2], 'brass').box([28, 39, 43], [40, 40, 43.2], 'brass').glass([28, 31, 43.02], [40, 39, 43.17]);
+
+    // one great window behind the weight. The floor lines cross it, so it is a floor as well
+    greatWindow(b, '+z', 4, [18, 62], [6, 62], { corner: 9 });
 
     // pips
     const N = [16, 34, 52], pip = (d: '+x' | '-x' | '-y' | '+z' | '-z', u: number, v: number, m: Mat = 'glow') => {
@@ -114,6 +118,8 @@ const def: LevelDef = {
       b.box([4, 63.92, q], [64, 64, q + 0.2], 'brass').box([q, 63.92, 4], [q + 0.2, 64, 64], 'brass');
     }
     for (const x of [14, 54]) for (const z of [14, 54]) for (const y of [15, 53]) b.light({ kind: 'point', pos: [x, y, z], color: '#e8ecff', intensity: 160, radius: 1 });
+    // the weight is the star of the room: light from the entrance and from high on the left, nothing on the walls behind it
+    b.light({ kind: 'spot', pos: [34, 9, 70], dir: [0, 0.52, -0.85], angle: 20, color: '#fff0d4', intensity: 1900 }).light({ kind: 'spot', pos: [8, 54, 60], dir: [0.66, -0.4, -0.64], angle: 22, color: '#dfe8ff', intensity: 1300 });
     b.light({ kind: 'spot', pos: [34, 11.8, 34], dir: [0, -1, 0], angle: 26, color: '#fff2dc', intensity: 70 });
 
     b.add(

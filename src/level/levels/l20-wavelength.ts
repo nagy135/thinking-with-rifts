@@ -2,6 +2,7 @@ import type { LevelDef, Vec3 } from '../types';
 import type { LevelBuilder } from '../builder';
 import type { Bot } from '../../sim/bot';
 import { ACT3 } from '../themes';
+import { cutCorners, liftFrame } from '../frames';
 
 /** Undercroft daylight, as in l09 and l11, a little cooler over the water */
 const THEME = { ...ACT3, exposure: 1.15 };
@@ -15,6 +16,7 @@ function rib(b: LevelBuilder, x0: number, x1: number, n: number, z: number) {
     b.panel([r((a + c) / 2), r((arc(a) + arc(c)) / 2), z], dy >= 0 ? 90 : 270, r(-Math.atan2(dx, Math.abs(dy)) * 180 / Math.PI), 1, r(L + 0.12), 'brass', 1.3);
   }
 }
+
 
 /** walk onto a pad, then wait for the landing */
 function* pad(b: Bot, p: Vec3) { const w = b.walk(p, { timeout: 8 }); while (b.p.vel.y < 5) { if (w.next().done) break; yield; } b.stop(); yield* b.until(() => b.p.vel.y > 5, 'the pad'); yield* b.land(); }
@@ -54,11 +56,13 @@ const def: LevelDef = {
 
     for (const z of [8.6, 17.4]) { rib(b, 13.6, 19, 3, z); rib(b, 19, 50, 14, z); rib(b, 50, 78.5, 13, z); }
 
-    // light: tall windows behind the arches, two long skylights, an apse behind the lift
-    for (let x = 14; x < 78; x += 3) { const lo = x < 64 ? 5 : 9, hi = Math.floor(Math.min(arc(x), arc(x + 2))) - 1; if (x === 32 || hi < lo + 1) continue; b.paint('+z', [x, lo, 4], [x + 2, hi, 5], 'glow').paint('-z', [x, lo, 21], [x + 2, hi, 22], 'glow'); }
-    for (const [x0, x1] of [[14, 33], [36, 80]]) for (const z of [10, 14]) b.paint('-y', [x0, 20, z], [x1, 21, z + 2], 'glow');
-    b.paint('-y', [4, 24, 8], [12, 25, 16], 'glow').paint('-z', [5, 11, 16], [6, 23, 17], 'glow').paint('-z', [8, 11, 16], [9, 23, 17], 'glow').paint('-z', [11, 11, 16], [12, 23, 17], 'glow').paint('+z', [4, 4, 3], [10, 5, 4], 'glow').paint('-y', [4, 9, 4], [9, 10, 6], 'glow').paint('-x', [12, 11, 4], [13, 22, 6], 'glow');
-    for (const z of [10, 12, 14]) b.paint('-x', [81, z === 12 ? 13 : 11, z], [82, z === 12 ? 20 : 18, z + (z === 12 ? 2 : 1)], 'glow');
+    cutCorners(b, 'z', 16.8, 3, 13, 10, 24, 3, 0.4, 'top'); // the window the ledges look out of
+    for (const [x0, x1, y0] of [[26, 33, 4], [36, 43, 4], [57, 64, 4], [64, 74, 8]]) b.paint('-z', [x0, y0, 21], [x1, 11, 22], 'void');
+    // one side is glass: each arch frames a window that begins at the floor. The other side is dark, with slim lights. Past the cross wall the roof is glazed on both sides of a long lamp
+    for (let x = 14; x < 79; x++) { const lo = x < 64 ? 4 : 8, hi = Math.ceil(Math.max(arc(x), arc(x + 1)) + 0.05); if (x === 34 || hi < lo + 2) continue; if (x % 4 === 2 && hi > lo + 3) b.paint('+z', [x, lo + 1, 4], [x + 1, hi - 1, 5], 'glow'); }
+    b.paint('-y', [36, 20, 9], [80, 21, 12], 'void').paint('-y', [36, 20, 14], [80, 21, 17], 'void').paint('-y', [36, 20, 12], [80, 21, 14], 'glow').paint('-y', [14, 20, 12], [33, 21, 14], 'glow');
+    b.paint('-y', [4, 24, 8], [12, 25, 16], 'glow').paint('-z', [3, 10, 16], [13, 24, 17], 'void').paint('+z', [4, 4, 3], [10, 5, 4], 'glow').paint('-y', [4, 9, 4], [9, 10, 6], 'glow').paint('-x', [12, 11, 4], [13, 22, 6], 'glow');
+    b.paint('-x', [81, 9, 9], [82, 21, 17], 'void'); cutCorners(b, 'x', 81.8, 9, 17, 9, 21, 2.5, 0.4, 'top'); liftFrame(b, 80.4, 8, 13);
     // old whitewash, low on the tower wall: a rift there goes nowhere you want
     b.paint('-z', [3, 4, 16], [13, 9, 17], 'plaster');
     b.light({ kind: 'spot', pos: [79, 19, 13], dir: [0, -1, 0], angle: 34, color: '#fff3d6', intensity: 200 });

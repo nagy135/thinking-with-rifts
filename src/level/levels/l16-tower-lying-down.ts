@@ -1,6 +1,7 @@
 import type { LevelBuilder } from '../builder';
 import type { LevelDef, Mat } from '../types';
 import { ACT4 } from '../themes';
+import { greatWindow } from '../window';
 
 /** A flat of the fallen tower. Its floor is the wall at high x, so it is only upright for someone who falls along +x. */
 function flat(b: LevelBuilder, x0: number, y0: number, north: boolean, kind: number) {
@@ -51,8 +52,8 @@ const def: LevelDef = {
       b.paint('+y', [x, 16, 10], [x + 1, 17, 24], 'brass');
     }
     for (let x = 3; x < 60; x += 8) b.paint('-y', [x === 3 ? 2 : x, 37, 13], [Math.min(x + 7, 62), 38, 21], 'void');
-    for (const [x, y, k] of [[11, 18, 0], [19, 18, 1], [27, 18, 2], [35, 18, 1], [51, 18, 2], [11, 29, 1], [51, 29, 0]] as const) flat(b, x + 0, y, true, k);
-    for (const [x, y, k] of [[3, 18, 1], [11, 18, 2], [19, 18, 0], [3, 29, 2], [11, 29, 0], [19, 29, 1], [57, 18, 1], [57, 29, 2]] as const) if (x < 57) flat(b, x, y, false, k);
+    for (const [x, y, k] of [[11, 18, 0], [19, 18, 1], [27, 18, 2], [35, 18, 1], [51, 18, 2], ] as const) flat(b, x + 0, y, true, k);
+    for (const [x, y, k] of [[3, 18, 1], [11, 18, 2], [19, 18, 0], ] as const) flat(b, x, y, false, k);
 
     // rifts: a white foyer, the two patches that face each other over 64 m, the big square opposite the chasm and its idle twin
     b.paint('+y', [4, 16, 12], [10, 17, 22], 'ceramic').paint('+y', [11, 16, 12], [18, 17, 22], 'ceramic');
@@ -64,18 +65,17 @@ const def: LevelDef = {
     // from the lip of the chasm a line runs back over the ledge and up the bare wall to the big square
     b.paint('+y', [46, 16, 10], [47, 17, 24], 'brass').paint('+z', [46, 16, 10], [47, 27, 11], 'brass');
 
-    // the chasm: a cross-shaft with nothing on three sides
+    // the chasm: a cross-shaft with one glazed side, a glazed roof and a great window behind the lift
+    greatWindow(b, '-x', 54, [28, 60], [6, 36], { ribs: [44], corner: 6 }); greatWindow(b, '-z', 78, [36, 52], [20, 36], { corner: 4 });
     for (const [z0, z1] of [[27, 35], [36, 44], [45, 53], [54, 61]] as const) {
-      b.paint('+x', [34, 5, z0], [35, 36, z1], 'void').paint('-x', [53, 5, z0], [54, 36, z1], 'void').paint('+y', [35, 4, z0], [53, 5, z1], 'void');
       b.paint('-y', [36, 37, z0], [52, 38, z1], 'void');
     }
-    for (const z of [35, 44, 53]) b.paint('+x', [34, 4, z], [35, 38, z + 1], 'glow').paint('-x', [53, 4, z], [54, 38, z + 1], 'glow').paint('-y', [34, 37, z], [54, 38, z + 1], 'glow').paint('+y', [34, 4, z], [54, 5, z + 1], 'brass');
+    for (const z of [35, 44, 53]) b.paint('+x', [34, 4, z], [35, 38, z + 1], 'glow').paint('-y', [34, 37, z], [54, 38, z + 1], 'glow').paint('+y', [34, 4, z], [54, 5, z + 1], 'brass');
     b.paint('+y', [42, 4, 46], [46, 5, 50], 'graphite');
     b.paint('+y', [34, 16, 23], [54, 17, 24], 'brass').paint('+y', [34, 18, 62], [54, 19, 63], 'brass');
     for (const x of [34, 53]) b.paint('-z', [x, 4, 61], [x + 1, 18, 62], 'glow').paint('-z', [x, 18, 77], [x + 1, 38, 78], 'glow');
-    b.paint('-z', [34, 16, 61], [54, 18, 62], 'glow').paint('-z', [36, 20, 77], [52, 36, 78], 'void').paint('-z', [34, 37, 77], [54, 38, 78], 'glow');
-    for (const x0 of [34, 53]) b.paint(x0 === 34 ? '+x' : '-x', [x0, 20, 64], [x0 + 1, 36, 76], 'void').paint(x0 === 34 ? '+x' : '-x', [x0, 18, 62], [x0 + 1, 19, 78], 'glow');
-    b.paint('+z', [36, 5, 24], [52, 15, 25], 'void');
+    b.paint('-z', [34, 16, 61], [54, 18, 62], 'glow').paint('-z', [34, 37, 77], [54, 38, 78], 'glow');
+    for (const x0 of [34, 53]) b.paint(x0 === 34 ? '+x' : '-x', [x0, 18, 62], [x0 + 1, 19, 78], 'glow');
     // the gravity curtain hangs in a portal: jambs, lintel and sill, seen from the hall and from inside the shaft
     b.paint('-z', [33, 16, 23], [34, 38, 24], 'brass').paint('-z', [54, 16, 23], [55, 38, 24], 'brass').paint('-y', [33, 37, 22], [55, 38, 24], 'brass').paint('-y', [34, 37, 24], [54, 38, 26], 'brass');
     b.paint('+x', [34, 4, 24], [35, 38, 26], 'brass').paint('-x', [53, 4, 24], [54, 38, 26], 'brass').paint('+y', [34, 4, 24], [54, 5, 26], 'brass');

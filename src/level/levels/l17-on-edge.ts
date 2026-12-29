@@ -1,8 +1,8 @@
 import type { LevelDef } from '../types';
 import { ACT4 } from '../themes';
 
-// A road runs up the east wall and is broken by a crack that goes round the whole room. Six sides, six coats:
-// ground = ribbed graphite, east = black road with light lanes, west = open void, north = white, south = lit gallery, top = white coffers.
+// A promenade on the station's hull runs up the east wall and is broken by a crack that goes round the whole room. Six sides, six coats:
+// ground = ribbed graphite, east = dark promenade with light lanes, west = calm, north = white, south = glazed gallery, top = white coffers and skylights.
 const def: LevelDef = {
   id: 'l17', index: 17, title: 'On Edge', tagline: 'The bridge is perfectly level. You are the one with the problem.',
   theme: ACT4, size: [72, 46, 72], riftGravity: true, spawn: { pos: [9, 2, 50], yaw: -72 }, par: { time: 90, rifts: 2 },
@@ -27,15 +27,18 @@ const def: LevelDef = {
     b.paint('-y', [50, 16, 8], [53, 17, 12], 'glow').paint('+y', [50, 13, 8], [53, 14, 12], 'glow').paint('+z', [50, 13, 8], [53, 17, 9], 'glow').paint('-z', [50, 13, 11], [53, 17, 12], 'glow');
     for (const [y0, y1, z0, z1] of [[12.6, 13, 7.6, 12.4], [17, 17.4, 7.6, 12.4], [13, 17, 7.6, 8], [13, 17, 12, 12.4]]) b.box([49.8, y0, z0], [50, y1, z1], 'brass');
 
-    // the road
+    // the promenade
     const E = (y0: number, y1: number, z0: number, z1: number, m: 'graphite' | 'glow' | 'hull' | 'brass') => b.paint('-x', [49, y0, z0], [50, y1, z1], m);
     for (const [z0, z1] of [[2, 20], [34, 60]]) { E(2, 5, z0, z1, 'graphite'); E(17, 20, z0, z1, 'graphite'); b.box([49.85, 5, z0], [50, 5.25, z1], 'brass').box([49.85, 16.75, z0], [50, 17, z1], 'brass'); }
     for (const z of [35, 40, 45, 50, 55]) E(10, 11, z, z + 3, 'glow');
     for (const z of [3, 16, 21]) E(10, 11, z, z + 3, 'glow');
     for (const y of [23, 28, 33]) E(y, y + 3, 53, 55, 'glow');
+    // the walkway is one great window, seen from the start and walked on later. Flush, with the lights of the lane on it
+    b.paint('-x', [49, 6, 39], [50, 16, 59], 'void'); for (const z of [40, 45, 50, 55]) E(10, 11, z, z + 3, 'glow');
+    for (const [y0, y1, z0, z1] of [[5.8, 6, 38.8, 59.2], [16, 16.2, 38.8, 59.2], [6, 16, 38.8, 39], [6, 16, 59, 59.2]]) b.box([49.94, y0, z0], [50, y1, z1], 'brass');
     // the crack: lit lips, nothing below, and it goes on round the room
     b.paint('-z', [50, 2, 33], [51, 20, 34], 'glow').paint('+z', [50, 2, 24], [51, 20, 25], 'glow').paint('-x', [61, 2, 24], [62, 20, 34], 'void');
-    b.paint('+y', [2, 2, 24], [32, 3, 34], 'void').paint('+x', [2, 2, 2], [3, 20, 60], 'void');
+    b.paint('+y', [2, 2, 24], [32, 3, 34], 'void');
     b.carve([2, 20, 25], [40, 33, 33], { walls: 'hull', ceil: 'void' });
     b.paint('-z', [2, 20, 32], [40, 21, 33], 'glow').paint('+z', [2, 20, 25], [40, 21, 26], 'glow');
     b.box([2, 2, 23.8], [32.2, 2.12, 24], 'brass').box([2, 2, 34], [32.2, 2.12, 34.2], 'brass').box([32, 2, 24], [32.2, 2.12, 34], 'brass');
@@ -49,13 +52,14 @@ const def: LevelDef = {
     for (let x = 9; x < 40; x += 8) b.paint('-y', [x, 25, 5], [x + 4, 26, 18], 'glow');
     b.carve([6, 20, 37], [22, 27, 57], { walls: 'ceramic', ceil: 'ceramic' });
     for (let z = 40; z < 56; z += 6) b.paint('-y', [7, 26, z], [21, 27, z + 3], 'glow');
+    b.paint('-y', [24, 19, 35], [41, 20, 60], 'void');
     for (let z = 37; z < 59; z += 7) b.paint('-y', [25, 19, z], [40, 20, z + 2], 'glow');
     for (const [z0, z1] of [[5, 7], [12, 14], [36, 38], [43, 45]]) b.paint('-y', [42, 19, z0], [49, 20, z1], 'glow');
     b.paint('+x', [26, 24, 38], [27, 38, 58], 'ceramic');
     for (let z = 39; z < 59; z += 7) b.paint('-y', [28, 39, z], [47, 40, z + 3], 'glow');
     b.paint('-z', [38, 24, 59], [48, 38, 60], 'void');
     // south gallery behind glass
-    b.carve([6, 4, 60], [44, 17, 68], { walls: 'ceramic', floor: 'ceramic', ceil: 'glow' }).glass([6, 4, 60], [44, 17, 60.2]);
+    b.carve([6, 4, 60], [44, 17, 68], { walls: 'graphite', floor: 'graphite', ceil: 'void', '-z': 'void' }).paint('+y', [6, 4, 66], [44, 5, 68], 'glow').glass([6, 4, 60], [44, 17, 60.2]);
     for (let x = 6; x <= 44; x += 9.4) b.box([x, 4, 59.9], [x + 0.25, 17, 60.3], 'brass');
 
     // S0: takes exactly one rift, lying along the road
@@ -88,7 +92,7 @@ const def: LevelDef = {
       { type: 'sign', id: 's_key', pos: [50, 29, 48.4], dir: '-x', icon: 'bodkin', size: 1.4 },
       { type: 'sign', id: 's_lane', pos: [50, 14.2, 37], dir: '-x', icon: 'bridge', size: 2 },
       { type: 'sign', id: 's_exit', pos: [50, 15, 14], dir: '-x', icon: 'exit', size: 1.6 },
-      // a street, with everything a street needs except a down
+      // a promenade, with everything a promenade needs except a down
       { type: 'prop', id: 'l1', model: 'arch', pos: [50, 10.5, 35.5], dir: '-x' },
       { type: 'prop', id: 'b1', model: 'bench', pos: [50, 3.6, 46], dir: '-x' }, { type: 'prop', id: 'b2', model: 'bench', pos: [50, 18.6, 40], dir: '-x' },
       { type: 'prop', id: 'p1', model: 'planter', pos: [50, 18.6, 44], dir: '-x' }, { type: 'prop', id: 'p2', model: 'planter', pos: [50, 18.6, 18], dir: '-x' }, { type: 'prop', id: 'p3', model: 'plant', pos: [50, 3.4, 58], dir: '-x' },

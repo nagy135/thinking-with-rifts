@@ -1,12 +1,13 @@
 import type { LevelDef } from '../types';
 import { ACT3 } from '../themes';
+import { cutCorners } from '../frames';
 
 const def: LevelDef = {
   id: 'l10', index: 10, title: 'Selvedge', tagline: 'The floor has been filed on edge.',
   theme: ACT3, size: [80, 30, 48], spawn: { pos: [9.6, 8, 19.4], yaw: 282 }, par: { time: 80, rifts: 3 },
   hints: [
     'The panel above the ribbon is square. The rift you put in it is not. What decides which way it lies?',
-    'The two brass lines on the floor end in places to stand. Shoot the same panel overhead from each, and compare what the framed plate in the corner gives back.',
+    'The two lines on the floor end in places to stand. Shoot the same panel overhead from each, and compare what the framed plate in the corner gives back.',
     'One rift on the framed plate at the end of the gallery, and leave it there. Stand at the end of the short line, shoot the panel overhead, and the ribbon comes back as a wall: walk behind it and press the far pedestal. Follow the long line back to its end and shoot the same panel again. Now it is a floor. Walk it all the way, until you are between the two posts at the lift.',
   ],
   build(b) {
@@ -41,21 +42,21 @@ const def: LevelDef = {
     const mull = (z: number, x0: number, x1: number) => { for (let x = x0; x <= x1; x += 7) b.box([x, 2, z - 0.1], [x + 0.25, 26, z + 0.3], 'brass'); b.box([x0, 13, z - 0.1], [x1, 13.25, z + 0.3], 'brass'); };
     b.glass([32, 2, 7.8], [76, 26, 8]).fill([31, 2, 4], [32, 26, 8], 'concrete'); mull(7.8, 32, 75);
     b.glass([24, 2, 39], [76, 26, 39.2]).fill([23, 2, 39], [24, 26, 44], 'concrete'); mull(39, 24, 75);
-    b.paint('+z', [32, 2, 4], [76, 26, 5], 'plaster').paint('-z', [24, 2, 43], [76, 26, 44], 'plaster').paint('+y', [32, 2, 4], [76, 3, 7], 'tile').paint('+y', [24, 2, 40], [76, 3, 44], 'tile');
-    b.paint('-y', [32, 25, 4], [76, 26, 8], 'glow').paint('-y', [24, 25, 40], [76, 26, 44], 'glow');
+    b.paint('+z', [32, 3, 4], [76, 26, 5], 'void').paint('-z', [24, 2, 43], [76, 26, 44], 'concrete').paint('+y', [32, 2, 4], [76, 3, 7], 'tile').paint('+y', [24, 2, 40], [76, 3, 44], 'tile');
+    b.paint('-y', [32, 25, 4], [76, 26, 8], 'void').paint('-y', [24, 25, 40], [76, 26, 44], 'glow');
+    cutCorners(b, 'z', 4.3, 32, 76, 3, 25, 6, 0.4, 'top'); cutCorners(b, 'x', 75.4, 8, 39, 8, 25, 6, 0.3, 'top');
     // white plaster that lights the starting bay. Nothing that leaves these faces can run east past the sentries
     b.paint('-z', [4, 8, 22], [24, 26, 23], 'plaster').paint('-x', [21, 11, 16], [22, 26, 23], 'plaster').paint('+z', [4, 2, 4], [31, 26, 5], 'plaster');
     // the end wall behind the lift is glazed too: bright, but no rift gets through the glass
-    b.paint('-x', [75, 8, 8], [76, 26, 39], 'plaster').glass([75.7, 8, 8], [75.8, 26, 39]); for (const z of [8, 15, 23, 31, 38.7]) b.box([75.6, 8, z], [75.9, 26, z + 0.25], 'brass');
+    b.paint('-x', [75, 8, 8], [76, 26, 39], 'void').glass([75.7, 8, 8], [75.8, 26, 39]); for (const z of [8, 15, 23, 31, 38.7]) b.box([75.6, 8, z], [75.9, 26, z + 0.25], 'brass');
     // skylights and slots
-    b.paint('-y', [5, 25, 6], [21, 26, 9], 'glow').paint('-y', [5, 25, 17], [21, 26, 20], 'glow').paint('-y', [24, 25, 10], [74, 26, 14], 'glow').paint('-y', [48, 25, 18], [54, 26, 26], 'glow').paint('-y', [62, 25, 16], [74, 26, 28], 'glow').paint('-y', [25, 25, 24], [48, 26, 27], 'glow').paint('-y', [6, 25, 28], [22, 26, 34], 'glow');
+    b.paint('-y', [5, 25, 6], [21, 26, 9], 'glow').paint('-y', [5, 25, 17], [21, 26, 20], 'glow').paint('-y', [24, 25, 9], [74, 26, 15], 'void').paint('-y', [48, 25, 18], [54, 26, 26], 'glow').paint('-y', [62, 25, 17], [74, 26, 19], 'glow').paint('-y', [62, 25, 24], [74, 26, 26], 'glow').paint('-y', [25, 25, 24], [48, 26, 27], 'glow').paint('-y', [6, 25, 28], [22, 26, 34], 'glow');
     b.paint('+x', [4, 3, 9], [5, 22, 10], 'glow').paint('+x', [4, 3, 17], [5, 22, 18], 'glow').paint('+z', [6, 10, 4], [7, 24, 5], 'glow').paint('+z', [20, 10, 4], [21, 24, 5], 'glow').paint('+z', [26, 10, 4], [27, 24, 5], 'glow');
-    b.paint('-y', [28, 25, 35], [74, 26, 38], 'glow');
+    b.paint('-y', [28, 25, 35], [74, 26, 37], 'glow');
     for (const x of [23, 27, 31, 35, 39, 43]) b.box([x, 10.1, 17.8], [x + 2, 10.15, 21], 'glow');
     for (const x of [26, 32, 38, 43]) b.paint('-z', [x, 9, 15], [x + 1, 24, 16], 'glow');
     for (const z of [28, 36]) b.paint('+x', [4, 4, z], [5, 22, z + 1], 'glow');
-    // light columns in the conservatories
-    for (const x of [36, 50, 64]) b.paint('+z', [x, 4, 4], [x + 1, 24, 5], 'glow');
+    // tall lamps behind the second garden
     for (const x of [29, 43, 57, 71]) b.paint('-z', [x, 4, 43], [x + 1, 24, 44], 'glow');
     b.light({ kind: 'spot', pos: [72, 24, 21], dir: [0, -1, 0], angle: 30, color: '#f2ffe9', intensity: 160 }).light({ kind: 'spot', pos: [10, 24, 19], dir: [0.2, -1, -0.3], angle: 34, color: '#f2ffe9', intensity: 160 });
     b.light({ kind: 'spot', pos: [12, 14, 21], dir: [-1, -0.6, 0.05], angle: 24, color: '#ffffff', intensity: 70 }).light({ kind: 'spot', pos: [13.5, 16, 13.5], dir: [0, 1, 0], angle: 24, color: '#ffffff', intensity: 90 });

@@ -1,6 +1,7 @@
 import type { Bot } from '../../sim/bot';
 import type { LevelDef, MoverDef, Vec3 } from '../types';
 import { ACT1 } from '../themes';
+import { frame } from '../parts';
 
 /** step off a ledge at just the speed that drops you into rift a */
 function* leap(b: Bot, edge: Vec3, yaw: number) {
@@ -12,7 +13,7 @@ function* leap(b: Bot, edge: Vec3, yaw: number) {
 const def: LevelDef = {
   id: 'l02', index: 2, title: 'Backstop', tagline: 'The barrier is for your protection. You will want it removed.',
   theme: ACT1, size: [68, 34, 40], spawn: { pos: [4, 18, 15.9], yaw: 257 }, par: { time: 110, rifts: 4 },
-  hints: ['The barrier goes down when the plate is pressed. The lift stays shut. Look at what else the barrier was hiding.', 'The shelf at the far end has a pedestal and a large white panel in a red frame. White takes a rift, however far away it is.', 'Leave the cube on its plate. One rift on the red framed panel at the end of the lane, one on a white wall of your deck. Walk through and press the pedestal: it opens the lift.'],
+  hints: ['The barrier goes down when the plate is pressed. The lift stays shut. Look at what else the barrier was hiding.', 'The shelf at the far end has a pedestal and a large white panel in a wide frame. White takes a rift, however far away it is.', 'Leave the cube on its plate. One rift on the framed white panel at the end of the lane, one on a white wall of your deck. Walk through and press the pedestal: it opens the lift.'],
   hintsLater: { when: 'pw', hints: ['The lift is open. Its island is on the way of every throw from the tilted slab. You will notice that you do not stop there.', 'What in this room could stop you? It has been in your way since you arrived.', 'Go home by rift and take the cube off its plate, so that the striped barrier stands again. One rift on the tilted slab, one on the white patch below the lip of the deck. Step off the lip. The barrier drops you at the lift.'] },
   build(b) {
     // hall and lane; the lane beyond the slab is the brightest place in the chamber, and nobody sees it before the slab moves
@@ -25,9 +26,8 @@ const def: LevelDef = {
     b.fill([24, 3, 17], [29, 15, 29]).fill([30, 3, 17], [31, 12, 29]);                          // exit island and the far half of its dam
     b.fill([56, 3, 17], [63, 15, 29]);                                                          // shelf
     b.paint('-x', [62, 20, 17], [63, 30, 29], 'void').paint('-x', [62, 15, 19], [63, 20, 27], 'ceramic');
-    for (const z of [17, 20.9, 24.9, 28.8]) b.box([62.7, 20, z], [63, 30, z + 0.2], 'brass');
-    b.box([62.7, 25, 17], [63, 25.2, 29], 'brass');
-    for (const z of [18.5, 27]) b.box([62.7, 15, z], [63, 20.4, z + 0.5], 'brass'); b.box([62.7, 19.9, 19], [63, 20.4, 27], 'brass'); // the panel's red frame, to be read from 50 m
+    frame(b, '-x', 63, [17, 29], [20, 30], { cut: 2.5 });
+    for (const z of [18.5, 27]) b.box([62.7, 15, z], [63, 20.4, z + 0.5], 'brass'); b.box([62.7, 19.9, 19], [63, 20.4, 27], 'brass'); // the panel's frame, to be read from 50 m
     // the lift stands behind a shutter until the pedestal has been pressed
     b.box([24.3, 15, 25.6], [24.7, 18.4, 26], 'brass').box([27.3, 15, 25.6], [27.7, 18.4, 26], 'brass').box([24.3, 18.4, 25.6], [27.7, 18.8, 26], 'brass').box([24.3, 15, 26], [24.5, 18.8, 29], 'graphite').box([27.5, 15, 26], [27.7, 18.4, 29], 'brass');
 
@@ -39,22 +39,21 @@ const def: LevelDef = {
     for (const x of [24, 56]) b.paint('+y', [x, 15, 17], [x + 1, 16, 29], 'brass');
     b.paint('+y', [16, 18, 9], [17, 19, 17], 'brass').paint('+y', [12, 18, 16], [17, 19, 17], 'brass').paint('+y', [3, 18, 16], [9, 19, 17], 'brass');
 
-    // daylight high up on every side of the hall
-    b.paint('-x', [16, 24, 9], [17, 29, 17], 'void').paint('+x', [3, 24, 9], [4, 29, 29], 'void').paint('+z', [17, 19, 17], [28, 27, 18], 'void');
-    for (const z of [9, 12.9, 16.8]) b.box([16.7, 24, z], [17, 29, z + 0.2], 'brass');
-    for (const z of [9, 13.9, 18.9, 23.9, 28.8]) b.box([3, 24, z], [3.3, 29, z + 0.2], 'brass');
-    for (const x of [17, 20.6, 24.2, 27.8]) b.box([x, 19, 17], [x + 0.2, 27, 17.3], 'brass');
+    // two great windows: beside the deck from floor to roof, and at the far end of the lane, behind the barrier
+    b.paint('-x', [16, 18, 9], [17, 29, 17], 'void'); frame(b, '-x', 17, [9, 17], [18, 29], { cut: 2 });
     b.paint('+z', [3, 26, 9], [17, 29, 10], 'glow').paint('-z', [3, 28, 28], [29, 30, 29], 'glow').paint('+z', [17, 28, 17], [29, 30, 18], 'glow');
     b.paint('+x', [3, 5, 17], [4, 15, 19], 'glow').paint('+x', [3, 5, 27], [4, 15, 29], 'glow').paint('+z', [16, 5, 17], [17, 17, 18], 'glow');
     // skylights
-    for (const z of [18, 22, 26]) { b.carve([19, 30, z], [29, 31, z + 2], { ceil: 'glow', walls: 'brass' }).carve([33, 30, z], [61, 31, z + 2], { ceil: 'glow', walls: 'brass' }); }
+    for (const z of [18, 22, 26]) { b.carve([19, 30, z], [29, 31, z + 2], { ceil: 'glow', walls: 'brass' }); }
+    b.carve([33, 30, 19], [61, 31, 27], { ceil: 'void', walls: 'brass' }); // a glazed roof over the flight
+    for (const x of [35, 43, 51]) b.paint('-y', [x, 29, 17], [x + 1, 30, 19], 'glow').paint('-y', [x, 29, 27], [x + 1, 30, 29], 'glow');
     for (const z of [10, 14, 18, 22, 26]) b.carve([4, 30, z], [16, 31, z + 2], { ceil: 'glow', walls: 'brass' });
     // glazed galleries along the lane and beside the pit
-    const room = { walls: 'ceramic', ceil: 'glow', floor: 'ceramic' } as const, reveal = { walls: 'brass', floor: 'brass', ceil: 'brass' } as const;
+    const room = { walls: 'graphite', ceil: 'glow', floor: 'graphite' } as const, reveal = { walls: 'brass', floor: 'brass', ceil: 'brass' } as const;
     b.carve([34, 17, 9], [56, 27, 15], room).carve([34, 17, 15], [56, 27, 17], reveal).glass([34, 17, 16.2], [56, 27, 16.4]);
     b.carve([34, 17, 31], [56, 27, 37], room).carve([34, 17, 29], [56, 27, 31], reveal).glass([34, 17, 29.6], [56, 27, 29.8]);
     b.carve([5, 12, 31], [23, 27, 37], room).carve([5, 12, 29], [23, 27, 31], reveal).glass([5, 12, 29.6], [23, 27, 29.8]);
-    b.fill([5, 18, 32], [23, 20, 37], { top: 'ceramic', bottom: 'glow', sides: 'brass' });
+    b.fill([5, 18, 32], [23, 20, 37], { top: 'graphite', bottom: 'glow', sides: 'brass' });
     for (const x of [34, 39.4, 44.9, 50.4, 55.8]) b.box([x, 17, 16.1], [x + 0.2, 27, 16.5], 'brass').box([x, 17, 29.5], [x + 0.2, 27, 29.9], 'brass');
     for (const x of [5, 10.9, 16.9, 22.8]) b.box([x, 12, 29.5], [x + 0.2, 27, 29.9], 'brass');
     // light at the foot of things
@@ -83,7 +82,7 @@ const def: LevelDef = {
       { type: 'sign', id: 'num', pos: [24, 10.6, 23], dir: '-x', icon: 'number', size: 5 },
       { type: 'sign', id: 's_btn', pos: [11, 20.4, 9], dir: '+z', icon: 'button', text: 'barrier', size: 2 },
       { type: 'sign', id: 's_slab', pos: [28.4, 28.95, 23], dir: '-x', icon: 'danger', text: 'barrier', size: 1.9 },
-      { type: 'sign', id: 's_fling', pos: [17, 20.6, 13], dir: '-x', icon: 'fling', size: 2 },
+      { type: 'sign', id: 's_fling', pos: [21, 20.6, 17], dir: '+z', icon: 'fling', size: 2.6 },
       { type: 'sign', id: 's_nocube', pos: [63, 17.4, 17.8], dir: '-x', icon: 'nocube', size: 1.1 },
       { type: 'sign', id: 's_exit', pos: [24.3, 17, 27.5], dir: '-x', icon: 'exit', text: 'key: far shelf', size: 2.4 },
       { type: 'sign', id: 's_pad', pos: [15, 8, 17], dir: '+z', icon: 'pad', size: 1.3 },
