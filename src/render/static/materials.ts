@@ -1,0 +1,191 @@
+// Surface materials: MeshStandardMaterial with procedural surfaces, baked light, traced reflections and rift openings.
+import { Color, DoubleSide, MeshStandardMaterial, ShaderMaterial, Vector2, Vector3, type Data3DTexture, type DataTexture, type Texture } from 'three';
+import { RIFTABLE, type Mat } from '../../level/types';
+import { RIFT_H, RIFT_W } from '../../sim/state';
+import type { Quality } from '../contracts';
+import { detailTexture } from './noise';
+import { FOG_PARS, SH_IRR, SH_SPEC, fogUniforms } from './probe';
+import { SURFACES, SURFACE_PARS } from './surface.glsl';
+
+/** one level is live at a time, so its light data sits in shared uniforms */
+export const levelUniforms = {
+  ...fogUniforms,
+  uDetail: { value: null as DataTexture | null }, uTime: { value: 0 }, uGlow: { value: new Color() }, /** what the panel itself shows: kept below clipping so the diffuser stays visible */ uGlowShow: { value: new Color() },
+  uLight: { value: null as Texture | null }, uLightSize: { value: new Vector2(1, 1) },
+  /** xyz = luminance L1 (y,z,x order), w = luminance L0 */
+  uProbe: { value: null as Data3DTexture | null }, uProbeCol: { value: null as Data3DTexture | null }, uProbeMin: { value: new Vector3() }, uProbeInv: { value: new Vector3(1, 1, 1) },
+  uVox: { value: null as Data3DTexture | null }, uGlowVox: { value: null as Data3DTexture | null }, uGrid: { value: new Vector3(1, 1, 1) }, uOpen: { value: 0 },
+  uSkyT: { value: new Color() }, uSkyB: { value: new Color() },
+  uRiftOn: { value: 0 }, uRiftP: { value: [new Vector3(), new Vector3()] }, uRiftN: { value: [new Vector3(0, 0, 1), new Vector3(0, 0, 1)] }, uRiftU: { value: [new Vector3(0, 1, 0), new Vector3(0, 1, 0)] },
+  uRiftGlow: { value: [new Vector3(), new Vector3()] },
+};
+
+const LIGHT_PARS = /* glsl */`
+uniform highp sampler3D uProbe; uniform highp sampler3D uProbeCol; uniform vec3 uProbeMin; uniform vec3 uProbeInv;
+vec4 probeL(vec3 p) { return texture(uProbe, (p - uProbeMin) * uProbeInv); }
+vec3 probeC(vec3 p) { return texture(uProbeCol, (p - uProbeMin) * uProbeInv).rgb; }
+/** scalar irradiance from luminance L0/L1 (order y,z,x) */
+float irrL(vec4 l, vec3 n) { return max(0.886227 * l.w + 1.023328 * dot(l.xyz, n.yzx), 0.08 * l.w); }
+vec3 probeIrr(vec3 p, vec3 n) { vec4 l = probeL(p); vec3 c = probeC(p); return c * irrL(l, n) / max(l.w, 1e-5); }
+#ifdef TRACE
+uniform highp sampler3D uVox; uniform highp sampler3D uGlowVox; uniform vec3 uGrid; uniform float uOpen; uniform vec3 uSkyT; uniform vec3 uSkyB;
+/** walks the level grid (empty-space skipping) and returns what a cone of the given width sees */
+vec3 traceRoom(vec3 ro, vec3 rd, float spread) { float glowKeep = mix(1.0, 0.22, smoothstep(0.02, 0.26, spread));
+  vec3 inv = 1.0 / (abs(rd) + 1e-6) * mix(vec3(-1.0), vec3(1.0), step(0.0, rd)), sg = mix(vec3(-1.0), vec3(1.0), step(0.0, rd)), up = step(0.0, rd); ivec3 c = ivec3(floor(ro)), N = ivec3(uGrid); float t = 0.0;
+  for (int i = 0; i < STEPS; i++) {
+    if (any(lessThan(c, ivec3(0))) || any(greaterThanEqual(c, N))) break;
+    float d = max(1.0, texelFetch(uVox, c, 0).r * 255.0); vec3 b = (vec3(c) + mix(vec3(1.0 - d), vec3(d), up) - ro) * inv;
+    int a = b.x < b.y ? (b.x < b.z ? 0 : 2) : (b.y < b.z ? 1 : 2); t = max(b[a], 0.0); vec3 p = ro + rd * t; int D = int(d);
+    ivec3 q = clamp(ivec3(floor(p)), c - D + 1, c + D - 1); q[a] = sg[a] > 0.0 ? c[a] + D : c[a] - D;
+    if (any(lessThan(q, ivec3(0))) || any(greaterThanEqual(q, N))) { if (uOpen > 0.5) break; return vec3(0.0); }
+    vec4 v = texelFetch(uVox, q, 0);
+    if (v.a > 0.5) {
+      ivec3 e = q; e[a] -= int(sg[a]); vec4 w = texelFetch(uVox, e, 0); int f = a * 2 + (sg[a] > 0.0 ? 1 : 0); if (((int(w.a * 255.0 + 0.5) >> f) & 1) == 1) break; int bits = f < 4 ? int(w.g * 255.0 + 0.5) >> (f * 2) : int(w.b * 255.0 + 0.5) >> ((f - 4) * 2), k = bits & 3;
+      vec3 n = vec3(0.0); n[a] = -sg[a]; float r = t * spread, blur = smoothstep(0.08, 0.6, r), lod = log2(max(2.0 * r, 1.0));
+      float gb = min(1.0, textureLod(uGlowVox, (p + n * 0.5) / uGrid, lod).r * exp2(lod)), g = mix(k == 2 ? 1.0 : 0.0, gb, blur);
+      vec3 al = k == 1 ? vec3(0.75) : k == 3 ? vec3(0.42, 0.28, 0.12) : vec3(0.06); al = mix(al, vec3(0.32), min(1.0, blur * 0.7));
+      return mix(al * 0.3183 * probeIrr(p + n * 0.7, n), uGlow, g * glowKeep);
+    }
+    c = q;
+  }
+  return mix(uSkyB, uSkyT, rd.y * 0.5 + 0.5);
+}
+#endif
+`;
+
+const RIFT_PARS = /* glsl */`
+uniform float uRiftOn; uniform vec3 uRiftP[2]; uniform vec3 uRiftN[2]; uniform vec3 uRiftU[2]; uniform vec3 uRiftGlow[2];
+void cutRifts(vec3 p) {
+  if (uRiftOn < 0.5) return;
+  for (int i = 0; i < 2; i++) { vec3 d = p - uRiftP[i]; if (abs(dot(d, uRiftN[i])) > 0.05) continue; vec2 e = vec2(dot(d, cross(uRiftU[i], uRiftN[i])) / ${(RIFT_W / 2).toFixed(3)}, dot(d, uRiftU[i]) / ${(RIFT_H / 2).toFixed(3)}); if (dot(e, e) < 1.0) discard; }
+}
+/** soft coloured spill of the rift rims onto everything around them */
+vec3 riftSpill(vec3 p, vec3 n) {
+  vec3 s = vec3(0.0);
+  for (int i = 0; i < 2; i++) {
+    if (uRiftGlow[i].x + uRiftGlow[i].y + uRiftGlow[i].z <= 0.0) continue; vec3 d = p - uRiftP[i]; float h = dot(d, uRiftN[i]); if (h < -0.06 || dot(d, d) > 30.0) continue;
+    vec3 r = cross(uRiftU[i], uRiftN[i]); vec2 q = vec2(dot(d, r), dot(d, uRiftU[i])), e = q / vec2(${(RIFT_W / 2).toFixed(3)}, ${(RIFT_H / 2).toFixed(3)}); vec2 k = q / max(length(e), 1e-3);
+    vec3 l = uRiftP[i] + r * k.x + uRiftU[i] * k.y + uRiftN[i] * 0.10 - p; float d2 = dot(l, l); s += uRiftGlow[i] * max(dot(n, l) / sqrt(d2) * 0.8 + 0.2, 0.0) / (d2 * 6.0 + 0.10) * (1.0 - smoothstep(10.0, 30.0, d2));
+  }
+  return s;
+}
+`;
+
+const bicubic = /* glsl */`
+vec4 lightAt(vec2 uv) {
+#ifdef BICUBIC
+  vec2 st = uv * uLightSize - 0.5, f = fract(st); st -= f; vec2 f2 = f * f, f3 = f2 * f;
+  vec2 w0 = (1.0 - f) * (1.0 - f) * (1.0 - f) / 6.0, w1 = (4.0 - 6.0 * f2 + 3.0 * f3) / 6.0, w3 = f3 / 6.0, w2 = 1.0 - w0 - w1 - w3, g0 = w0 + w1, g1 = w2 + w3, h0 = (st - 0.5 + w1 / g0) / uLightSize, h1 = (st + 1.5 + w3 / g1) / uLightSize;
+  return g0.y * (g0.x * texture2D(uLight, vec2(h0.x, h0.y)) + g1.x * texture2D(uLight, vec2(h1.x, h0.y))) + g1.y * (g0.x * texture2D(uLight, vec2(h0.x, h1.y)) + g1.x * texture2D(uLight, vec2(h1.x, h1.y)));
+#else
+  return texture2D(uLight, uv);
+#endif
+}`;
+
+export type SurfaceKey = Exclude<Mat, 'void'> | 'trim';
+/** sh given = movable object: pattern in object space, lit by per-object SH instead of the lightmap */
+export function surfaceMaterial(key: SurfaceKey, quality: Quality, sh?: { value: Vector3[] }): MeshStandardMaterial {
+  levelUniforms.uDetail.value = detailTexture();
+  const m = new MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 }), emissive = key === 'glow' || key === 'spring', trace = quality !== 'low';
+  m.name = 'static-' + key; m.fog = false;
+  m.defines = { ...m.defines, ...(trace ? { TRACE: '', STEPS: quality === 'medium' ? 14 : 26 } : {}), ...(quality !== 'low' ? { BICUBIC: '' } : {}), ...(sh ? { OBJ_SH: '' } : emissive ? { SELF_LIT: '' } : {}), ...(key !== 'trim' && RIFTABLE[key] ? { RIFTABLE_SURFACE: '' } : {}) };
+  m.onBeforeCompile = (s) => {
+    Object.assign(s.uniforms, levelUniforms, sh ? { uSH: sh } : {});
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
+      attribute vec3 aTan; attribute vec2 aPat; attribute vec2 aLm; centroid varying vec3 vW; varying vec2 vPat; centroid varying vec2 vLm; varying vec3 vNw; varying vec3 vTw; flat varying float vSeed;`)
+      .replace('#include <project_vertex>', `#include <project_vertex>
+      vW = (modelMatrix * vec4(position, 1.0)).xyz; vPat = aPat; vLm = aLm; vNw = mat3(modelMatrix) * normal; vTw = mat3(modelMatrix) * aTan;
+      vSeed = floor(dot(normal, vec3(3.1, 7.3, 11.7)) + dot(position, normal) * 2.0 + 0.5) * 0.37;`);
+    s.fragmentShader = s.fragmentShader.replace('#include <clipping_planes_pars_fragment>', `#include <clipping_planes_pars_fragment>
+      centroid varying vec3 vW; varying vec2 vPat; centroid varying vec2 vLm; varying vec3 vNw; varying vec3 vTw; flat varying float vSeed;
+      uniform sampler2D uLight; uniform vec2 uLightSize;
+      #ifdef OBJ_SH
+        uniform vec3 uSH[9];
+      #endif
+      ${SURFACE_PARS}${FOG_PARS}${SH_IRR}${SH_SPEC}${LIGHT_PARS}${RIFT_PARS}${bicubic}${SURFACES[key]}`)
+      .replace('#include <map_fragment>', `
+      #ifdef RIFTABLE_SURFACE
+        cutRifts(vW);
+      #endif
+      vec3 Nw = normalize(vNw), Tw = normalize(vTw), Bw = cross(Nw, Tw); vec2 fw = fwidth(vPat);
+      #if defined(OBJ_SH) || defined(SELF_LIT)
+        vec4 lm = vec4(vec3(0.0), 1.0);
+      #else
+        vec4 lm = lightAt(vLm);
+      #endif
+      Surf sf = surface(vPat, fw, max(fw.x, fw.y), Nw, lm.a, vSeed);
+      vec3 Np = normalize(Nw + Tw * sf.tilt.x + Bw * sf.tilt.y);
+      diffuseColor.rgb = sf.alb;`)
+      .replace('#include <roughnessmap_fragment>', `float roughnessFactor; { vec3 dn = fwidth(Np); roughnessFactor = sqrt(clamp(sf.rough * sf.rough + min(dot(dn, dn) * 0.3, 0.12), 0.0016, 1.0)); }`)
+      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = sf.metal;')
+      .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(Np, 0.0)).xyz);')
+      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance = sf.emit;')
+      .replace('#include <lights_fragment_maps>', `
+      { vec3 Vw = normalize(cameraPosition - vW), Rw = reflect(-Vw, Np); vec3 Pp = vW + Nw * 0.7; vec4 pl = probeL(Pp); vec3 pc = probeC(Pp);
+      #ifdef OBJ_SH
+        irradiance = shIrradiance(Np, uSH); vec3 E = irradiance;
+      #elif defined(SELF_LIT)
+        irradiance = probeIrr(Pp, Np); vec3 E = irradiance;
+      #else
+        // the lightmap knows the amount, the probes know the direction: bend baked light with the detail normal
+        vec3 E = lm.rgb; irradiance = E * clamp(irrL(pl, Np) / max(irrL(pl, Nw), 1e-5), 0.35, 2.2);
+      #endif
+        irradiance += riftSpill(vW, Np);
+        float le = lum3(E), occ = clamp(le / max(irrL(pl, Nw), 1e-4), 0.0, 1.15) * mix(lm.a * lm.a, 1.0, 0.25);
+        vec3 far = probeIrr(Pp + Rw * 0.8, Rw) * 0.3183; vec3 mirror = far; float rr = material.roughness;
+      #ifdef TRACE
+        if (rr < 0.62) mirror = mix(traceRoom(vW + Nw * 0.01, dot(Rw, Nw) < 0.02 ? normalize(Rw + Nw * (0.03 - dot(Rw, Nw))) : Rw, rr * rr * 1.1), far, smoothstep(0.42, 0.62, rr));
+      #elif defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )
+        mirror = getIBLRadiance(geometryViewDir, geometryNormal, rr) * clamp(le / max(uMeanLight, 1e-3), 0.0, 1.6);
+      #endif
+        radiance += mirror * mix(occ, 1.0, (1.0 - rr) * 0.35);
+      }`)
+      .replace('#include <opaque_fragment>', 'outgoingLight = applyFog(outgoingLight, vW);\n#include <opaque_fragment>');
+  };
+  m.customProgramCacheKey = () => `twr-static-${key}`; return m;
+}
+
+const GLASSY_VERT = /* glsl */`
+attribute vec4 aRect; varying vec3 vW; varying vec3 vN; varying vec4 vR;
+void main() { vW = (modelMatrix * vec4(position, 1.0)).xyz; vN = mat3(modelMatrix) * normal; vR = aRect; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0); }`;
+
+export function glassMaterial(quality: Quality): ShaderMaterial {
+  levelUniforms.uDetail.value = detailTexture();
+  return new ShaderMaterial({
+    name: 'static-glass', transparent: true, depthWrite: false, uniforms: levelUniforms, defines: quality !== 'low' ? { TRACE: '', STEPS: 20 } : {}, vertexShader: GLASSY_VERT,
+    fragmentShader: /* glsl */`precision highp sampler3D; varying vec3 vW; varying vec3 vN; varying vec4 vR;
+    ${SURFACE_PARS}${FOG_PARS}${LIGHT_PARS}
+    void main() {
+      vec3 N = normalize(vN), V = normalize(cameraPosition - vW); vec2 e = min(vR.xy, vR.zw - vR.xy); float d = min(e.x, e.y), f = max(fwidth(vR.x), fwidth(vR.y)), thin = 1.0 - step(0.35, min(vR.z, vR.w));
+      float fr = 0.04 + 0.96 * pow(1.0 - max(dot(N, V), 0.0), 5.0); vec3 E = probeIrr(vW + N * 0.5, N) + probeIrr(vW - N * 0.5, -N) * 0.6, R = reflect(-V, N);
+      vec4 n = texture2D(uDetail, vR.xy * 0.23); vec3 mir = probeIrr(vW + N * 0.5, R) * 0.3183;
+      #ifdef TRACE
+        mir = traceRoom(vW + N * 0.02, R, 0.01 + 0.05 * n.r);
+      #endif
+      float rim = exp(-d * 34.0) * 0.55 + band(d, 0.012, f) * 0.8, etch = band(d - 0.07, 0.0022, f) * 0.35, dust = smoothstep(0.55, 1.0, n.r) * 0.05 + exp(-vR.y * 2.5) * 0.04;
+      vec3 tint = vec3(0.62, 0.95, 0.88); float a = clamp(0.035 + dust + max(rim, etch) * 0.42 + thin * 0.55, 0.0, 0.85);
+      vec3 c = E * 0.3183 * mix(tint * 0.5, tint * 1.5, max(rim, thin)) * a + mir * fr * (1.0 - thin * 0.5); a = clamp(a + fr, 0.0, 1.0); float fg = fogAmount(vW); c = mix(c, uFogColor * a, fg);
+      gl_FragColor = vec4(c / max(a, 1e-3), a);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }` });
+}
+
+export function grateMaterial(): ShaderMaterial {
+  levelUniforms.uDetail.value = detailTexture();
+  return new ShaderMaterial({
+    name: 'static-grate', transparent: true, depthWrite: false, side: DoubleSide, uniforms: levelUniforms, vertexShader: GLASSY_VERT,
+    fragmentShader: /* glsl */`precision highp sampler3D; varying vec3 vW; varying vec3 vN; varying vec4 vR;
+    ${SURFACE_PARS}${FOG_PARS}${LIGHT_PARS}
+    void main() {
+      vec3 N = normalize(vN) * (gl_FrontFacing ? 1.0 : -1.0), V = normalize(cameraPosition - vW); vec2 p = vR.xy, fw = fwidth(p), e = min(p, vR.zw - p); float f = max(fw.x, fw.y), thin = 1.0 - step(0.3, min(vR.z, vR.w));
+      // bars every 12.5 cm, cross rods every 50 cm, solid frame: exact pixel coverage, so it never flickers
+      vec2 q = vec2(abs(mod(p.x, 0.125) - 0.0625), abs(mod(p.y, 0.5) - 0.25)); float bx = band(q.x, 0.013, fw.x), by = band(q.y, 0.011, fw.y), wide = clamp(fw.x / 0.09 - 0.3, 0.0, 1.0); bx = mix(bx, 0.208, wide); float wy = clamp(fw.y / 0.36 - 0.3, 0.0, 1.0); by = mix(by, 0.044, wy);
+      float fram = max(band(e.x, 0.035, fw.x), band(e.y, 0.035, fw.y)), a = 1.0 - (1.0 - bx) * (1.0 - by) * (1.0 - fram); a = max(a, thin); if (a < 0.004) discard;
+      vec3 E = probeIrr(vW + N * 0.5, N), H = probeIrr(vW + N * 0.5, reflect(-V, N)); float n = texture2D(uDetail, p * 0.8).r, back = gl_FrontFacing ? 1.0 : 0.45;
+      vec3 c = (E * 0.3183 * vec3(0.10, 0.115, 0.14) + H * 0.3183 * vec3(0.16, 0.17, 0.18) * (0.7 + 0.6 * n) + vec3(0.62, 0.44, 0.2) * E * 0.05 * fram) * back;
+      gl_FragColor = vec4(applyFog(c, vW), a);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }` });
+}

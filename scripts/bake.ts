@@ -43,7 +43,7 @@ async function bake(def: LevelDef) {
   } finally { for (const w of pool) void w.terminate(); }
   const r = main.finish(), planes = encodePlanes(r), z = deflateRawSync(planes, { level: 9, memLevel: 9, strategy: constants.Z_FILTERED });
   mkdirSync(dirname(out), { recursive: true });
-  writeFileSync(out, frame({ version: 1, id: def.id, hash: r.hash, quality: mode, W: r.W, H: r.H, density: r.density, mean: r.mean, bright: r.bright, pn: r.pn, spacing: r.spacing, porigin: r.porigin, raw: planes.length }, z));
-  console.log(`${def.id}: ${mode} ${((performance.now() - t0) / 1000).toFixed(1)} s, ${m.quads.length} quads, atlas ${r.W}x${r.H} @${r.density}/m, ${(rays / 1e6).toFixed(0)}M rays, ${(z.length / 1024).toFixed(0)} KB, irradiance on bright walls ${r.bright.toFixed(2)}` + (flag('verbose') ? ' ' + JSON.stringify(times, (_, v) => typeof v === 'number' ? Math.round(v) : v) : ''));
+  writeFileSync(out, frame({ version: 1, id: def.id, hash: r.hash, quality: mode, W: r.W, H: r.H, density: r.density, mean: r.mean, pn: r.pn, spacing: r.spacing, porigin: r.porigin, raw: planes.length }, z));
+  console.log(`${def.id}: ${mode} ${((performance.now() - t0) / 1000).toFixed(1)} s, ${m.quads.length} quads, atlas ${r.W}x${r.H} @${r.density}/m, ${(rays / 1e6).toFixed(0)}M rays, ${(z.length / 1024).toFixed(0)} KB, mean light ${r.mean.toFixed(2)}` + (flag('verbose') ? ' ' + JSON.stringify(times, (_, v) => typeof v === 'number' ? Math.round(v) : v) : ''));
 }
 try { for (const d of list) await bake(d); } finally { rmSync(tmp, { recursive: true, force: true }); }
