@@ -1,6 +1,7 @@
 // Hint slip. H opens it, H again asks, H once more confirms. Nothing is revealed by a single stray press except the first nudge.
 import type { Settings } from '../render/contracts';
 import type { LevelDef } from '../level/types';
+import type { WorldView } from '../sim/state';
 import { h, reduced, sound } from './dom';
 import { keyName } from './settings';
 import { TIERS } from './text';
@@ -10,7 +11,9 @@ const ARM = 5, READ = 20;
 export class Hints {
   readonly el = h('div', { class: 'hang hints', hidden: true });
   /** tiers read in this chamber so far; a demonstration counts as one more */
-  used = 0; demo = false;
+  private counts = [0, 0]; demo = false;
+  /** 0 = the chamber's hints, 1 = those for its second half */
+  private part: 0 | 1 = 0;
   /** the demonstration restarts the chamber: that one start must not reset the count */
   private carry = false;
   private def: LevelDef | null = null;
@@ -20,23 +23,24 @@ export class Hints {
 
   constructor(private s: Settings, private onDemo: () => void) { this.el.append(this.slip); }
   get isOpen(): boolean { return this.open; }
+  get used(): number { return this.counts[0] + this.counts[1]; }
 
   start(def: LevelDef, keep: boolean): void {
-    if (!keep && !(this.carry && this.def?.id === def.id)) { this.used = 0; this.demo = false; }
-    this.carry = false;
+    if (!keep && !(this.carry && this.def?.id === def.id)) { this.counts = [0, 0]; this.demo = false; }
+    this.carry = false; this.part = 0;
     this.def = def; this.close(true);
   }
-  private get tiers(): string[] { return this.def?.hints ?? []; }
-  private get read(): number { return Math.min(this.used, this.tiers.length); }
+  private get tiers(): string[] { return (this.part ? this.def?.hintsLater?.hints : this.def?.hints) ?? []; }
+  private get read(): number { return Math.min(this.counts[this.part], this.tiers.length); }
 
   press(): void {
     if (!this.def) return;
     if (!this.open) {
       this.open = true; this.armed = false;
-      if (!this.used && this.tiers.length) this.used = 1;
+      if (!this.read && this.tiers.length) this.counts[this.part] = 1;
       this.show(true);
     } else if (!this.armed) this.armed = true;
-    else if (this.read < this.tiers.length) { this.used++; this.armed = false; }
+    else if (this.read < this.tiers.length) { this.counts[this.part]++; this.armed = false; }
     else { this.demo = this.carry = true; this.close(); sound('click'); this.onDemo(); return; }
     this.left = this.armed ? ARM : READ;
     sound('hint'); this.paint();
@@ -65,7 +69,9 @@ export class Hints {
     else if (this.open) this.show(false);
     this.open = this.armed = false;
   }
-  update(dt: number): void {
+  update(dt: number, w: WorldView | null): void {
+    const later = this.def?.hintsLater, part = later && w?.entities.get(later.when)?.on ? 1 : 0;
+    if (part !== this.part) { this.part = part; if (this.open) this.close(); }
     if (!this.open || (this.left -= dt) > 0) return;
     if (this.armed) { this.armed = false; this.left = READ; this.paint(); } else this.close();
   }

@@ -3,6 +3,7 @@
 Reference: `src/level/levels/l05-return-address.ts`. Format: `src/level/types.ts`, tools: `src/level/builder.ts`, bot: `src/sim/bot.ts`, numbers: `docs/SPEC.md`.
 
 ## Loop
+0. `hintsLater: { when: '<entity id>', hints: [3] }` replaces the hints while that entity is on: for chambers whose second half is its own question.
 1. Write `src/level/levels/lNN-name.ts` with geometry, entities, hints, par and a `solution` that uses only the bot's legit inputs.
 2. `npx tsx scripts/test-levels.ts lNN [--trace] [--stack]` runs lint and plays the solution headlessly in well under a second. `npx tsx scripts/show-level.ts lNN y=2,6 z=10` prints ASCII cuts.
 3. `npx tsx scripts/bake.ts lNN --draft` (seconds), then `npx tsx scripts/shot.ts lNN at=1,5,10` (autoplays the solution in the real game) or `cam=x,y,z,tx,ty,tz cam=...` (free camera), `hud=0`, `size=1920x1080`. **Look at the pictures.** Final: bake without `--draft`.

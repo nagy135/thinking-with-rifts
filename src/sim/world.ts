@@ -61,7 +61,7 @@ export class World implements WorldView {
   private prevView = new Quaternion(); private eyeOff = new Vector3(0, EYE - PLAYER_H / 2, 0); private prevEyeOff = new Vector3();
   private jumpBuf = 0; private coyote = 0; private stepAcc = 0; private launched = false; private hurtT = 0; private deadT = 0;
   private ground: Solid | null = null; private usePrev = false; private jumpPrev = false; private fallSpeed = 0; private dropT = 0;
-  private spawn: { pos: Vector3; yaw: number }; private pBody: RAPIER.RigidBody; private pCol: RAPIER.Collider;
+  private spawn: { pos: Vector3; yaw: number; pitch?: number }; private pBody: RAPIER.RigidBody; private pCol: RAPIER.Collider;
   private near: Solid[] = []; private holdQuat = new Quaternion(); private holdPos = new Vector3(); private holdDown = new Vector3();
   private lastPassTick = -9; private levelT = 0;
 
@@ -70,10 +70,10 @@ export class World implements WorldView {
     this.phys = new RAPIER.World({ x: 0, y: 0, z: 0 }); this.phys.timestep = TICK;
     this.solids = new Solids(this.phys, this.level);
     this.gun = def.gun ?? 'both';
-    this.spawn = { pos: v3(def.spawn.pos), yaw: def.spawn.yaw };
+    this.spawn = { pos: v3(def.spawn.pos), yaw: def.spawn.yaw, pitch: def.spawn.pitch };
     this.player = {
       pos: v3(def.spawn.pos).add(new Vector3(0, PLAYER_H / 2 + 0.01, 0)), prevPos: new Vector3(), vel: new Vector3(), down: new Vector3(0, -1, 0),
-      yaw: def.spawn.yaw * Math.PI / 180, pitch: 0, view: new Quaternion(), eye: new Vector3(), onGround: false, health: 1, dead: false,
+      yaw: def.spawn.yaw * Math.PI / 180, pitch: (def.spawn.pitch ?? 0) * Math.PI / 180, view: new Quaternion(), eye: new Vector3(), onGround: false, health: 1, dead: false,
       holding: null, useTarget: null, inFunnel: false, aimOk: false,
     };
     this.setHalf();
@@ -682,7 +682,7 @@ export class World implements WorldView {
       const n = local(b, this.holdPos, D).z; if (n < 0.45) this.holdPos.addScaledVector(b.normal, 0.45 - n); break;
     }
     const b = e.body!; const d = this.holdPos.clone().sub(e.pos), dist = d.length();
-    if (dist > 2.4) { this.dropT += TICK; if (this.dropT > 0.35) { this.release(); return; } } else this.dropT = 0;
+    if (dist > 2.4) { this.dropT += TICK; if (this.dropT > 0.7) { this.release(); return; } } else this.dropT = 0;
     if (dist > 2.6 && this.linked) { // the cube is still on the other side of a rift we no longer look through
       for (const id of ['a', 'b'] as RiftId[]) if (this.mapPoint(id, e.pos).distanceTo(this.holdPos) < 3) { this.bringCube(e, this.rifts[other(id)]); d.copy(this.holdPos).sub(e.pos); break; }
     }
@@ -709,7 +709,7 @@ export class World implements WorldView {
       if (e.held || this.adrift === 1) continue;
       const lv = b.linvel(); const v = A.set(lv.x, lv.y, lv.z).clone(); const f = this.funnelAt(e.pos);
       if (f) { v.lerp(f.flow.clone().multiplyScalar(4).addScaledVector(f.radial, -2.5), 1 - Math.exp(-9 * TICK)); const w = b.angvel(); b.setAngvel({ x: w.x * 0.98, y: w.y * 0.98, z: w.z * 0.98 }, true); }
-      else { v.addScaledVector(e.down, G * TICK); this.assist(B.copy(e.down).negate().clone(), { pos: e.pos, vel: v }, 0.4); }
+      else { v.addScaledVector(e.down, G * TICK); this.assist(B.copy(e.down).negate().clone(), { pos: e.pos, vel: v }, 0.4); this.seat(e, v); }
       if (v.length() > VMAX) v.setLength(VMAX);
       // springs
       if (v.length() > 3) {
@@ -723,6 +723,14 @@ export class World implements WorldView {
         let bx: Vector3 | null = null, bd = 0.97; for (const a of AXES) { const q = B.copy(a).applyQuaternion(e.quat).dot(e.down); if (q > bd) { bd = q; bx = a; } }
         if (bx && bd < 0.99999) { const cur = B.copy(bx).applyQuaternion(e.quat); q1.setFromUnitVectors(cur, e.down); q2.identity().slerp(q1, 0.15); q3.copy(e.quat).premultiply(q2).normalize(); b.setRotation(q3, true); }
       }
+    }
+  }
+  /** a cube that comes down slowly beside a plate slides onto its middle */
+  private seat(e: Ent, v: Vector3) {
+    for (const s of this.ents) {
+      if (s.type !== 'button' || (s.def as DefOf<'button'>).accepts === 'player') continue; const n = dirVec((s.def as DefOf<'button'>).dir); if (e.down.dot(n) > -0.5) continue;
+      const r = B.copy(e.pos).sub(s.pos), h = r.dot(n); if (h < 0 || h > 1.7) continue; r.addScaledVector(n, -h); const L = r.length(); if (L > 1.4 || L < 0.04) continue;
+      const vn = v.dot(n), t = C.copy(v).addScaledVector(n, -vn); if (t.length() > 2.5) continue; v.copy(t.lerp(r.multiplyScalar(-4), 1 - Math.exp(-9 * TICK))).addScaledVector(n, vn); return;
     }
   }
   private postCubes() {
@@ -775,7 +783,7 @@ export class World implements WorldView {
   place(pos: Vector3, yaw: number) { const keep = this.spawn; this.spawn = { pos: pos.clone(), yaw }; this.respawn(); this.spawn = keep; this.updateView(); }
   private respawn() {
     const p = this.player; p.dead = false; p.health = 1; this.h = PLAYER_H; p.pos.copy(this.spawn.pos).y += PLAYER_H / 2 + 0.01; p.prevPos.copy(p.pos); p.vel.set(0, 0, 0); p.down.set(0, -1, 0); this.gq.identity(); this.residT = 0; this.resid.identity();
-    p.yaw = this.spawn.yaw * Math.PI / 180; p.pitch = 0; this.eyeOff.set(0, EYE - PLAYER_H / 2, 0); this.prevEyeOff.copy(this.eyeOff); this.setHalf(); this.launched = false; this.ground = null; p.onGround = false; this.pBody.setTranslation(p.pos, true); this.emit({ t: 'respawn' });
+    p.yaw = this.spawn.yaw * Math.PI / 180; p.pitch = (this.spawn.pitch ?? 0) * Math.PI / 180; this.eyeOff.set(0, EYE - PLAYER_H / 2, 0); this.prevEyeOff.copy(this.eyeOff); this.setHalf(); this.launched = false; this.ground = null; p.onGround = false; this.pBody.setTranslation(p.pos, true); this.emit({ t: 'respawn' });
   }
   private lasers() {
     const p = this.player; if (p.dead) return; const up = p.down, a = A.copy(p.pos).addScaledVector(up, this.h / 2 - 0.2).clone(), b = B.copy(p.pos).addScaledVector(up, -this.h / 2 + 0.2).clone();

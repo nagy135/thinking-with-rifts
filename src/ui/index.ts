@@ -85,20 +85,21 @@ export const createUi = ((root: HTMLElement, cb: UiCallbacks): UiApi & UiExtras 
     get hintsUsed() { return hints.used + (hints.demo ? 1 : 0); },
     get demoUsed() { return hints.demo; },
 
-    showMenu(l, p) { levels = l; progress = p; world = null; hud.stop(); hints.close(true); go('menu'); home(true); },
+    showMenu(l, p) { delete root.dataset.look; levels = l; progress = p; world = null; hud.stop(); hints.close(true); go('menu'); home(true); },
     showLoading(def, f, what) {
+      root.dataset.look = def.theme.look; // accent colours, see styles.css
       if (visible !== 'loading' || !load1) { hud.stop(); hints.close(true); go('loading'); load1 = S.loading(); show(load1); }
       load1.set(def, f, what);
     },
     startLevel(w) {
       // restarting the same unfinished chamber keeps the hint count
       hints.start(w.def, world?.def.id === w.def.id && !world.complete);
-      world = w; go('game'); show(null); hud.start(w); sound('intro');
+      root.dataset.look = w.def.theme.look; world = w; go('game'); show(null); hud.start(w); sound('intro');
     },
     update(dt) {
       if (visible === 'game' || visible === 'results' || visible === 'ending') hud.tickSubtitle(dt);
       if (visible !== 'game') return;
-      hud.update(dt, hints.isOpen); hints.update(dt);
+      hud.update(dt, hints.isOpen); hints.update(dt, world);
       const locked = lockOverride ?? !!document.pointerLockElement;
       unlockedFor = locked ? 0 : unlockedFor + dt;
       const need = unlockedFor > 0.4 && !hud.isDemo; // during a demonstration any click takes over

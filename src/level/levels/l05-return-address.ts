@@ -4,23 +4,29 @@ import { ACT2 } from '../themes';
 const def: LevelDef = {
   id: 'l05', index: 5, title: 'Return Address', tagline: 'Both replies are due at once.',
   theme: { ...ACT2, exposure: 1.15 }, size: [70, 30, 60], spawn: { pos: [8, 6, 27], yaw: 270 }, par: { time: 60, rifts: 2 },
-  hints: ['Count the sockets on the wall behind you.', 'One opening can be an entrance and an exit at once.', 'Put both centres on the same brass line, halfway between the two beam heights.'],
+  hints: ['Count the lamps and the sockets beside the loom window.', 'One opening can be an entrance and an exit at once.', 'One rift in each tall pale strip, both centred on the line that runs along that wall. Each beam then goes in at one strip and comes out of the other, level with a socket.'],
   build(b) {
     b.carve([4, 2, 4], [60, 22, 44]);
     // three decks across a dry basin
     const deck = { top: 'graphite', sides: 'graphite' } as const;
     b.fill([4, 2, 18], [14, 6, 36], deck).fill([26, 2, 18], [34, 6, 36], deck).fill([48, 2, 18], [60, 6, 36], deck);
-    b.fill([31, 6, 22], [33, 8, 26], 'brass').fill([27, 6, 28], [29, 8, 32], 'brass');
+    // Both bridges lie on one line with the spawn and the lift. Low brass sills end them on the middle deck, so it still takes two.
+    b.box([26.5, 6, 26], [26.8, 6.3, 28], 'brass').box([33.2, 6, 26], [33.5, 6.3, 28], 'brass').box([48.5, 6, 26.1], [48.9, 6.54, 27.9], 'brass');
     b.stairs([7, 2, 13.2], 4, 4, '+z');
     for (const x of [13, 26, 33, 48]) b.paint('+y', [x, 6, 18], [x + 1, 7, 36], 'brass');
     // light under the deck edges, so the basin reads as a floor and not as a hole
-    b.paint('+x', [14, 2, 19], [15, 3, 35], 'glow').paint('-x', [25, 2, 19], [26, 3, 35], 'glow').paint('+x', [34, 2, 19], [35, 3, 35], 'glow').paint('-x', [47, 2, 19], [48, 3, 35], 'glow');
+    // (a slim lamp between two brass rails: nothing that could pass for a white panel)
+    for (const [x, s] of [[14, 1], [26, -1], [34, 1], [48, -1]] as const) for (const [y0, y1, d, m] of [[2.3, 2.45, 0.12, 'brass'], [2.45, 2.7, 0.05, 'glow'], [2.7, 2.85, 0.12, 'brass']] as const) b.box([Math.min(x, x + s * d), y0, 19], [Math.max(x, x + s * d), y1, 35], m);
 
     // One lantern over each deck. White stays west of x=36: a rift further east would drop you beside the lift.
     b.paint('-y', [4, 21, 4], [36, 22, 44], 'ceramic');
     for (const [x0, x1, m] of [[5, 15, 'ceramic'], [25, 35, 'ceramic'], [47, 59, 'brass']] as const) {
       b.carve([x0, 22, 13], [x1, 27, 39], { walls: m, ceil: m });
-      for (const z of [15, 22, 29, 34]) b.paint('-y', [x0 + 1, 26, z], [x1 - 1, 27, z + 3], 'glow');
+      for (const z of [15, 21, 29, 35]) { // framed lamps, set apart from the plain panels
+        b.paint('-y', [x0 + 1, 26, z], [x1 - 1, 27, z + 2], 'glow');
+        for (const e of [z - 0.3, z + 2]) b.box([x0 + 0.7, 26.75, e], [x1 - 0.7, 27, e + 0.3], 'brass');
+        for (const e of [x0 + 0.7, x1 - 1]) b.box([e, 26.75, z], [e + 0.3, 27, z + 2], 'brass');
+      }
     }
     // White upper hall, out of jumping reach: rifts here move light, never the player.
     b.paint('+x', [4, 9, 4], [5, 22, 44], 'ceramic');
@@ -52,13 +58,13 @@ const def: LevelDef = {
     b.add(
       { type: 'laser', id: 'send', pos: [18, 10.5, 44], dir: '-z' }, { type: 'laser', id: 'reply', pos: [42, 11.5, 44], dir: '-z' },
       { type: 'receiver', id: 'low', pos: [42, 10.5, 44], dir: '-z' }, { type: 'receiver', id: 'high', pos: [18, 11.5, 44], dir: '-z' },
-      { type: 'bridge', id: 'out', pos: [4, 6.12, 24], dir: '+x', side: 'z', when: 'low' }, { type: 'bridge', id: 'back', pos: [60, 6.12, 30], dir: '-x', side: 'z', when: 'high' },
+      { type: 'bridge', id: 'out', pos: [4, 6.12, 27], dir: '+x', side: 'z', when: 'low' }, { type: 'bridge', id: 'back', pos: [48.5, 6.12, 27], dir: '-x', side: 'z', when: 'high' },
       { type: 'exit', id: 'exit', pos: [56, 6, 27], dir: '-x', when: 'low & high' },
-      { type: 'trigger', id: 'say_floor', box: { min: [14, 6, 22], max: [22, 9, 26] }, when: 'low', say: 'l05_mid' },
+      { type: 'trigger', id: 'say_floor', box: { min: [14, 6, 25], max: [22, 9, 29] }, when: 'low', say: 'l05_mid' },
       { type: 'trigger', id: 'say_staff', box: { min: [26, 6, 27], max: [34, 9, 36] }, when: 'high', say: 'l05_mid2' },
       { type: 'sign', id: 'num', pos: [26, 4.3, 27], dir: '-x', icon: 'number', size: 2.6 },
-      { type: 'sign', id: 's_out', pos: [4, 8.2, 24], dir: '+x', icon: 'bridge', size: 1.2 },
-      { type: 'sign', id: 's_back', pos: [60, 8.2, 30], dir: '-x', icon: 'bridge', size: 1.2 },
+      { type: 'sign', id: 's_out', pos: [4, 8.2, 27], dir: '+x', icon: 'bridge', size: 1.2 },
+      { type: 'sign', id: 's_back', pos: [48, 4.3, 27], dir: '-x', icon: 'bridge', size: 1.8 },
       { type: 'sign', id: 's_send', pos: [20.4, 10.5, 44], dir: '-z', icon: 'laser', size: 1 }, { type: 'sign', id: 's_high', pos: [20.4, 11.7, 44], dir: '-z', icon: 'receiver', size: 1 },
       { type: 'sign', id: 's_reply', pos: [44.4, 11.7, 44], dir: '-z', icon: 'laser', size: 1 }, { type: 'sign', id: 's_low', pos: [44.4, 10.5, 44], dir: '-z', icon: 'receiver', size: 1 },
       { type: 'prop', id: 'loom', model: 'loom', pos: [30, 4, 50.5], yaw: 180 },
@@ -72,7 +78,7 @@ const def: LevelDef = {
     yield* b.walk([12, 6, 22]);
     yield* b.shoot('a', [18, 11, 4.1], 0.25); yield* b.shoot('b', [42, 11, 4.1], 0.25);
     yield* b.until(() => b.on('low') && b.on('high'), 'both sockets'); yield* b.wait(2);
-    yield* b.walk([12, 6, 24]); yield* b.walk([30, 6, 24]); yield* b.walk([30, 6, 30]); yield* b.walk([51, 6, 30]); yield* b.walk([51, 6, 27]); yield* b.exit();
+    yield* b.walk([12, 6, 27]); yield* b.walk([51, 6, 27]); yield* b.exit();
   },
 };
 export default def;

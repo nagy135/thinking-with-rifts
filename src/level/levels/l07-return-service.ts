@@ -3,16 +3,16 @@ import { ACT2 } from '../themes';
 
 const def: LevelDef = {
   id: 'l07', index: 7, title: 'The Return Service', tagline: 'There is no need to change trains. Change the station.',
-  theme: { ...ACT2, exposure: 1.15 }, size: [66, 34, 92], spawn: { pos: [23, 11, 38.5], yaw: 218 }, par: { time: 110, rifts: 3 },
-  hints: ['Watch which stretch of wind exists with both rifts closed.', 'Ride backwards until you are in that stretch. One of the two colours is now on an empty platform.', 'Keep the east opening. Move the west one from the near station to the far station before you return to the east wall.'],
+  theme: { ...ACT2, exposure: 1.15 }, size: [66, 34, 92], spawn: { pos: [22.6, 11, 42], yaw: 222 }, par: { time: 110, rifts: 3 },
+  hints: ['Watch which stretch of wind exists with both rifts closed.', 'Ride backwards until you are in that stretch. One of the two colours is now on an empty platform.', 'Join the frame opposite the wind nozzle to the narrow frame beside your platform. Reverse the wind and ride in. While you drift along the long window, move that second rift to the wide frame.'],
   build(b) {
     b.carve([4, 2, 4], [60, 26, 74]);
     b.fill([20, 2, 34], [32, 11, 46]).fill([26, 2, 56], [50, 11, 72]).fill([50, 2, 54], [60, 17, 74]);
-    b.stairs([29, 2, 23.2], 3, 9, '+z');
+    b.stairs([9.2, 2, 42], 3, 9, '+x'); // well clear of the near lane
     for (const [z0, z1] of [[34, 35], [45, 46]]) b.paint('+y', [20, 11, z0], [32, 12, z1], 'brass');
     b.paint('+y', [26, 11, 56], [50, 12, 57], 'brass').paint('+y', [26, 11, 57], [27, 12, 72], 'brass');
     // basin light
-    b.paint('-x', [19, 2, 35], [20, 3, 45], 'glow').paint('+x', [32, 2, 35], [33, 3, 45], 'glow').paint('+z', [21, 2, 46], [31, 3, 47], 'glow').paint('-z', [27, 2, 55], [49, 3, 56], 'glow').paint('-x', [25, 2, 57], [26, 3, 71], 'glow');
+    b.paint('-x', [19, 2, 35], [20, 3, 41], 'glow').paint('+x', [32, 2, 35], [33, 3, 45], 'glow').paint('+z', [21, 2, 46], [31, 3, 47], 'glow').paint('-z', [27, 2, 55], [49, 3, 56], 'glow').paint('-x', [25, 2, 57], [26, 3, 71], 'glow');
 
     // Nothing white can be walked into: every white face is either high up or behind glass. Only the wind carries you through a rift.
     // The ceiling turns dark south of the near platform, or a rising wind there would lift you over the gap.
@@ -40,43 +40,55 @@ const def: LevelDef = {
     b.paint('-z', [36, 11, 73], [50, 17, 74], 'brass').paint('-x', [49, 11, 56], [50, 17, 72], 'brass');
     for (const x of [7, 12.9, 18.9, 24.8]) b.box([x, 7, 73.85], [x + 0.2, 19, 74.2], 'brass');
 
-    // three mouths, each exactly one rift large, in brass frames with a line that names their lane
-    const mouth = (x: number, z: number, s: 1 | -1) => {
+    // Three mouths in brass frames with a line that names their lane. Two are exactly one rift large;
+    // the far one is wide, because it is shot from sixty metres away and any lane it makes ends on the platform.
+    const mouth = (x: number, z: number, s: 1 | -1, w = 0.8, y0 = 11.2, y1 = 13.8) => {
       const bx = (d0: number, d1: number, y0: number, y1: number, z0: number, z1: number, m: 'ceramic' | 'brass') => b.box([Math.min(x + s * d0, x + s * d1), y0, z0], [Math.max(x + s * d0, x + s * d1), y1, z1], m);
-      bx(0, 0.1, 11.2, 13.8, z - 0.8, z + 0.8, 'ceramic');
-      for (const o of [-1.4, 1]) bx(0, 0.3, 10.6, 14.4, z + o, z + o + 0.4, 'brass');
-      bx(0, 0.3, 14, 14.4, z - 1.4, z + 1.4, 'brass'); bx(0, 0.3, 10.6, 11, z - 1.4, z + 1.4, 'brass'); bx(0, 0.12, 2, 10.6, z - 0.15, z + 0.15, 'brass');
+      bx(0, 0.1, y0, y1, z - w, z + w, 'ceramic');
+      for (const o of [-w - 0.6, w + 0.2]) bx(0, 0.3, y0 - 0.6, y1 + 0.6, z + o, z + o + 0.4, 'brass');
+      bx(0, 0.3, y1 + 0.2, y1 + 0.6, z - w - 0.6, z + w + 0.6, 'brass'); bx(0, 0.3, y0 - 0.6, y0 - 0.2, z - w - 0.6, z + w + 0.6, 'brass'); bx(0, 0.12, 2, y0 - 0.6, z - 0.15, z + 0.15, 'brass');
     };
-    mouth(60, 12, -1); mouth(4, 36, 1); mouth(4, 60, 1);
+    mouth(60, 12, -1); mouth(4, 36, 1); mouth(4, 62, 1, 5, 11, 16);
+
+    // a lit line from the pedestal to the nozzle it turns round: over the deck edge, across the basin, up the wall
+    // (vertical runs are trim: the lamps only carry it over the floors)
+    b.box([24.44, 11, 34], [24.56, 11.03, 37.7], 'glow').box([24.38, 2, 33.95], [24.62, 11.03, 34], 'brass').box([24.44, 2, 12.06], [24.56, 2.03, 34], 'glow').box([4, 2, 11.94], [24.56, 2.03, 12.06], 'glow').box([4, 2, 11.85], [4.06, 11.3, 12.15], 'brass');
+    // the arrivals pad: whoever comes down inside this outline opens the lift, and a line says so
+    for (const [x0, x1, z0, z1] of [[34.2, 42.8, 57.2, 57.35], [34.2, 42.8, 67.65, 67.8], [34.2, 34.35, 57.2, 67.8], [42.65, 42.8, 57.2, 67.8]]) b.box([x0, 11, z0], [x1, 11.03, z1], 'glow');
+    b.box([42.8, 11, 62.44], [44.36, 11.03, 62.56], 'glow').box([44.24, 11, 62.56], [44.36, 11.03, 63.9], 'glow').box([36.4, 12, 73.9], [43.6, 16.4, 74], 'graphite');
 
     b.light({ kind: 'spot', pos: [44, 24, 63], dir: [0, -1, 0.05], angle: 34, color: '#fff4e0', intensity: 320 });
-    for (const z of [36, 60]) b.light({ kind: 'spot', pos: [12, 21, z], dir: [-0.7, -0.72, 0], angle: 24, color: '#fff4e0', intensity: 160 });
+    for (const [z, angle, intensity] of [[36, 24, 160], [62, 36, 260]] as const) b.light({ kind: 'spot', pos: [12, 21, z], dir: [-0.7, -0.72, 0], angle, color: '#fff4e0', intensity });
     b.light({ kind: 'spot', pos: [52, 21, 12], dir: [0.7, -0.72, 0], angle: 24, color: '#fff4e0', intensity: 160 });
 
     b.add(
-      { type: 'pedestal', id: 'tide', pos: [24, 11, 38], dir: '+y', hold: 12 },
+      { type: 'pedestal', id: 'tide', pos: [24.5, 11, 38], dir: '+y', hold: 12 },
       { type: 'funnel', id: 'wind', pos: [4, 12.5, 12], dir: '+x', when: '!landed', reverse: 'tide' },
-      { type: 'trigger', id: 'landed', box: { min: [35, 11, 58], max: [47, 16, 62] }, say: 'l07_mid2' },
+      { type: 'trigger', id: 'landed', box: { min: [34.5, 11, 57], max: [42.5, 17, 68] }, say: 'l07_mid2' },
       { type: 'bridge', id: 'gangway', pos: [27, 11.12, 74], dir: '-z', side: 'x', when: 'landed' },
       { type: 'exit', id: 'exit', pos: [44, 11, 65], dir: '-z', when: 'landed' },
       { type: 'trigger', id: 'say_trunk', box: { min: [30, 10, 10], max: [58, 15, 14] }, when: 'tide', say: 'l07_mid' },
       { type: 'sign', id: 'num', pos: [26, 7.5, 64], dir: '-x', icon: 'number', size: 3 },
       { type: 'sign', id: 'num2', pos: [38, 7.4, 56], dir: '-z', icon: 'number', size: 3.4 },
       { type: 'sign', id: 's_wind', pos: [4, 12.5, 14.6], dir: '+x', icon: 'funnel', size: 1.8 },
-      { type: 'sign', id: 's_home', pos: [4, 12.5, 38.6], dir: '+x', icon: 'rift', size: 1.6 }, { type: 'sign', id: 's_away', pos: [4, 12.5, 62.6], dir: '+x', icon: 'rift', size: 1.6 },
+      { type: 'sign', id: 's_home', pos: [4, 12.5, 38.6], dir: '+x', icon: 'rift', size: 1.6 }, { type: 'sign', id: 's_away', pos: [4, 13.5, 69.4], dir: '+x', icon: 'rift', size: 2 },
       { type: 'sign', id: 's_throat', pos: [60, 12.5, 14.8], dir: '-x', icon: 'rift', size: 1.6 },
       { type: 'prop', id: 'loom', model: 'loom', pos: [16, 7, 81], yaw: 180 },
       { type: 'prop', id: 'wheel', model: 'loom_wheel', pos: [31, 16, 74], dir: '-z' },
-      { type: 'sign', id: 's_tide', pos: [24, 11, 40], dir: '+y', icon: 'timer', size: 1.4 },
+      { type: 'sign', id: 's_nozzle', pos: [4, 12.5, 9.4], dir: '+x', icon: 'timer', size: 1.8 },
+      { type: 'sign', id: 's_pad', pos: [38.5, 11.02, 62.5], dir: '+y', icon: 'funnel', size: 3 },
+      { type: 'sign', id: 's_by', pos: [42.3, 14.9, 73.9], dir: '-z', icon: 'funnel', size: 2.3 }, { type: 'sign', id: 's_to', pos: [40, 14.9, 73.9], dir: '-z', icon: 'arrow_right', size: 1.9 }, { type: 'sign', id: 's_lift', pos: [37.7, 14.9, 73.9], dir: '-z', icon: 'exit', size: 2.3 },
+      { type: 'sign', id: 's_arrive', pos: [40, 12.9, 73.9], dir: '-z', icon: 'text', text: 'For arrivals by wind', size: 3.3 },
+      { type: 'sign', id: 's_tide', pos: [24.5, 11, 40], dir: '+y', icon: 'timer', size: 1.4 },
     );
   },
   *solution(b) {
     yield* b.walk([26, 11, 40]);
     yield* b.shoot('b', [59.9, 12.5, 12], 0.25); yield* b.shoot('a', [4.1, 12.5, 36], 0.25); yield* b.wait(2);
-    yield* b.walk([25.2, 11, 37.4]); yield* b.use('tide'); yield* b.walk([25.2, 11, 36.3], { tol: 0.4, timeout: 3 });
-    yield* b.pass(12); yield* b.until(() => b.p.pos.x < 46, 'the trunk'); yield* b.shoot('a', [4.1, 12.5, 60], 0.25);
+    yield* b.walk([25.7, 11, 37.4]); yield* b.use('tide'); yield* b.walk([25.7, 11, 36.3], { tol: 0.4, timeout: 3 });
+    yield* b.pass(12); yield* b.until(() => b.p.pos.x < 46, 'the trunk'); yield* b.shoot('a', [4.1, 13.5, 61], 1.7);
     yield* b.until(() => b.on('landed'), 'the far station', 40); yield* b.land();
-    yield* b.walk([44, 11, 60.5]); yield* b.exit();
+    yield* b.walk([40, 11, 61]); yield* b.walk([44, 11, 61]); yield* b.exit();
   },
 };
 export default def;

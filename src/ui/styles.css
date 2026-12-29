@@ -5,7 +5,7 @@
 
 .twr {
   --film: #e8eeea; --film-a: rgba(232, 238, 234, .94); --ink: #13212b; --ink2: #44545d; --hair: rgba(19, 33, 43, .26);
-  --brass: #b5873a; --brass-d: #735417; --mint: #2ff3c0; --coral: #ff3d81;
+  --brass: #b5873a; --brass-d: #735417; --mint: #2ff3c0; --coral: #ff3d81; --acc: #e2bd76;
   --ax: 13.5rem; --in: 1.8rem;
   --letter: 'Routed Gothic', 'DIN Alternate', 'Helvetica Neue', sans-serif;
   --wide: 'Routed Gothic Wide', 'Routed Gothic', sans-serif;
@@ -13,6 +13,15 @@
   position: fixed; inset: 0; overflow: hidden; pointer-events: none; user-select: none; -webkit-user-select: none;
   font: 1rem/1.35 var(--letter); color: var(--ink); -webkit-font-smoothing: antialiased;
 }
+/* the accent follows the look of the act: line on paper, lettering on paper, lettering on dark slips */
+.twr[data-look=bureau] { --brass: #d9481f; --brass-d: #9c2f10; --acc: #ff9f78; }
+.twr[data-look=tidal] { --brass: #b5873a; --brass-d: #0e5c58; --acc: #e9c57e; --ink: #0f2a2f; --ink2: #3b5659; }
+.twr[data-look=ink] { --brass: #e63c1a; --brass-d: #9c2a0e; --acc: #ff8f69; --film: #f5e8d0; --film-a: rgba(245, 232, 208, .95); --ink: #17110f; --ink2: #55473f; --hair: rgba(23, 17, 15, .28); }
+.twr[data-look=bureau] .cross .u { stroke: rgba(10, 20, 27, .66); }
+.twr[data-look=ink] .cross .u, .twr[data-look=ink] .dot { stroke: rgba(14, 9, 8, .88); }
+.twr[data-look=ink] :is(.prompt, .nudge, .subs p) { background: rgba(18, 13, 12, .92); box-shadow: 0 0 0 1.5px rgba(245, 232, 208, .5); }
+.twr[data-look=ink] .plumb .p-bg { fill: rgba(18, 13, 12, .88); }
+.twr[data-look=ink] .slip { background: var(--film); }
 .twr [hidden] { display: none !important; }
 .twr *, .twr *::before, .twr *::after { box-sizing: border-box; }
 :where(.twr) :where(h1, h2, p, ol, dl, dd, dt) { margin: 0; padding: 0; font: inherit; list-style: none; }
@@ -193,13 +202,13 @@
 .plumb { position: absolute; left: 1.8rem; bottom: 1.6rem; width: 6.6rem; height: 6.6rem; display: none; } .plumb.on { display: block; }
 .plumb path, .plumb circle { fill: none; stroke: var(--film); stroke-width: 1.4; }
 .plumb .p-bg { fill: rgba(19, 33, 43, .72); stroke-width: 1; } .plumb .p-ticks { stroke-width: 1; } .plumb .p-feet { stroke-width: 2.4; }
-.plumb .p-line { stroke: #e2bd76; } .plumb .p-w { fill: #e2bd76; stroke: none; } .plumb .p-pin, .plumb .f { fill: #e2bd76; stroke: none; } .plumb .p-in *, .plumb .p-out circle:first-child { stroke: #e2bd76; stroke-width: 2; }
+.plumb .p-line { stroke: var(--acc); } .plumb .p-w { fill: var(--acc); stroke: none; } .plumb .p-pin, .plumb .f { fill: var(--acc); stroke: none; } .plumb .p-in *, .plumb .p-out circle:first-child { stroke: var(--acc); stroke-width: 2; }
 .p-in, .p-out { opacity: 0; }
 .nudge { position: absolute; right: 1.8rem; bottom: 1.8rem; display: flex; align-items: center; gap: .6rem; font-size: 1.05rem; padding: .4rem .9rem .4rem .45rem; background: rgba(19, 33, 43, .74); border-radius: .35rem; opacity: 0; transition: opacity .8s; }
 .nudge.on { opacity: 1; }
 .subs { color: var(--film); position: absolute; left: 50%; bottom: 7.5vh; transform: translateX(-50%); width: min(42rem, calc(100% - 19rem)); display: grid; justify-items: center; }
 .subs p { display: flex; gap: .9rem; font-size: 1.28rem; line-height: 1.4; padding: .5rem 1.1rem; background: rgba(19, 33, 43, .84); border-radius: .3rem; }
-.subs b { font-weight: 400; color: #e2bd76; flex: none; } .subs .syssays b { color: #b9c6c8; }
+.subs b { font-weight: 400; color: var(--acc); flex: none; } .subs .syssays b { color: #b9c6c8; }
 .twr[data-screen=results] .subs, .twr[data-screen=ending] .subs { left: auto; right: 1.6rem; transform: none; width: calc(100% - 49rem); }
 .twr[data-screen=results] .subs p, .twr[data-screen=ending] .subs p { flex-direction: column; gap: 0; }
 .twr[data-screen=menu] .subs, .twr[data-screen=loading] .subs, .twr[data-screen=pause] .subs { display: none; }

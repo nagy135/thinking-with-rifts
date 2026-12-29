@@ -64,7 +64,7 @@ export const LINES: Record<string, ScriptLine> = {
   l05_intro: plumb('Down has been checked, and it is fine. Now. This room is about light, which is also fine.'),
   l05_mid: plumb('Light used to travel in straight lines. It was the only colleague I never had to correct.'),
   l05_mid2: plumb('Those beams have been burning since the staff left. Nobody told them to stop, so they have not.'),
-  l05_stuck1: plumb('Do look behind you now and then. Not everything in here is addressed to the far wall.'),
+  l05_stuck1: plumb('Do look around you now and then. Not everything in here is addressed to the far wall.'),
   l05_stuck2: plumb('Two letters, and one postman. It seems wasteful to make two trips.'),
   l05_outro: plumb('Two replies, through one door, and neither bumped into the other. I was moved. Professionally.'),
 

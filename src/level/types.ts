@@ -155,12 +155,14 @@ export interface LevelDef {
   gun?: 'none' | 'a' | 'both';
   /** permanently placed rifts (tutorial) */
   fixedRifts?: Partial<Record<RiftId, { pos: Vec3; dir: Dir; up: Dir }>>;
-  spawn: { pos: Vec3; yaw: number };   // pos = feet; yaw deg: 0 looks to -z, 90 looks to -x (counter-clockwise from above)
+  spawn: { pos: Vec3; yaw: number; pitch?: number };   // pos = feet; yaw deg: 0 looks to -z, 90 looks to -x (counter-clockwise from above); pitch deg, up positive
   /** void levels: the grid starts EMPTY instead of solid (author with b.fill), and outside the grid is empty too. Keep a 1-cell margin. */
   openWorld?: boolean;
   build(b: import('./builder').LevelBuilder): void;
   /** three tiers: nudge, method, near-solution */
   hints: [string, string, string] | string[];
+  /** the second half of a chamber: while the entity `when` is on, the hint card answers with these instead */
+  hintsLater?: { when: string; hints: [string, string, string] };
   /** legit input-only playthrough, used by tests and by the in-game ghost demo */
   solution(bot: import('../sim/bot').Bot): Generator<void, void, void>;
   /** par time in seconds, par rifts for the results card */

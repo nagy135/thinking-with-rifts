@@ -15,5 +15,6 @@ export function lint(def: LevelDef): string[] {
   }
   if (!def.openWorld) { let thin = 0, eg = ''; for (let y = 0; y < b.ny; y++) for (let z = 0; z < b.nz; z++) for (let x = 0; x < b.nx; x++) { if (b.isSolid(x, y, z)) continue; for (const d of DIRS) { const n = DIR_VEC[d]; if (b.isSolid(x - n[0], y - n[1], z - n[2]) && RIFTABLE[b.matAt(x, y, z, d)] && !b.isSolid(x - 2 * n[0], y - 2 * n[1], z - 2 * n[2])) { thin++; eg ||= `${d} at ${x},${y},${z}`; } } } if (thin) out.push(`${thin} riftable faces have less than 2 m of rock behind them (first: ${eg})`); }
   if (def.hints.length !== 3) out.push('needs three hints');
+  if (def.hintsLater && !b.entities.some((e) => e.id === def.hintsLater!.when)) out.push(`hintsLater: no entity ${def.hintsLater.when}`);
   return out;
 }
