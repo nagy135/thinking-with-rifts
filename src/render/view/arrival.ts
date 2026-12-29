@@ -8,12 +8,14 @@ import type { GameView } from './index';
 import { DEPTH_FRAG, LIGHT_FRAG, LIGHT_VERT, SKY_FRAG, SKY_VERT, skyShader, STATION_FRAG, STATION_VERT } from './arrival.glsl';
 import { buildShip, buildStation, buildWeight, DOCKS, GOAL, HALL, polar, RIM } from './arrival.mesh';
 import { adrift, ROUTES, smooth, type Route, type RouteName, type Shot } from './arrival.routes';
+import { buildLock, LOCK_FRAG, LOCK_VERT, lockFrame } from './arrival.lock';
 import { writeCode } from './ink';
 
 const rad = Math.PI / 180, clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 /** degrees in the ring's plane: the sun stands at 0, a little above the edge of the planet */
 const SUN = new Vector3(Math.cos(-5 * rad), Math.sin(-5 * rad), 0), DOWN = new Vector3(0.18, -0.978, -0.104).normalize(), DAY = new Vector3(Math.cos(3 * rad), Math.sin(3 * rad), 0);
 
+const Y1 = new Vector3(0, 1, 0), NIGHT = new Vector3();
 interface Ship { size: number; at: Vector3; dir: Vector3; speed: number; roll: number; /** drifts without an up: how it lies, and what it turns about */ loose?: [Quaternion, Vector3, number] }
 
 export class Arrival {
@@ -27,7 +29,7 @@ export class Arrival {
     this.way = ROUTES[name]; this.flare.value = this.way.haze;
     const big = Math.min(2, devicePixelRatio || 1) * innerHeight > 1000;
     this.cube = new WebGLCubeRenderTarget(big ? 2048 : 1536, { format: RGBFormat, type: UnsignedInt101111Type, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, generateMipmaps: false, depthBuffer: false });
-    this.u = { uSpace: { value: this.cube.texture }, uSunDir: { value: SUN }, uSunC: { value: new Color(1.0, 0.86, 0.66).multiplyScalar(9) }, uEye: { value: this.seen }, uShA: { value: new Matrix4() }, uShB: { value: new Matrix4() }, tShA: { value: null as unknown }, tShB: { value: null as unknown }, uTime: { value: 0 }, uGoal: { value: Math.floor(GOAL.angle / HALL) }, uGoalLit: { value: 1.0 }, uWake: this.wake };
+    this.u = { uSpace: { value: this.cube.texture }, uSunDir: { value: SUN }, uSunC: { value: new Color(1.0, 0.86, 0.66).multiplyScalar(9) }, uEye: { value: this.seen }, uShA: { value: new Matrix4() }, uShB: { value: new Matrix4() }, tShA: { value: null as unknown }, tShB: { value: null as unknown }, uTime: { value: 0 }, uGoal: { value: Math.floor(GOAL.angle / HALL) }, uGoalLit: { value: 1.0 }, uWake: this.wake, uOpen: { value: name === 'arrival' ? 1 : 0 } };
   }
   get length() { return this.still && this.name === 'arrival' ? 8 : this.way.length; }
   /** 0..1: how much of the light ahead covers the picture */
@@ -37,7 +39,9 @@ export class Arrival {
   get done() { return this.out >= 0 ? this.out > 0.5 : this.t >= this.length; }
   /** the clock starts; until then nothing is drawn */
   go() { this.away = true; }
-  private away = false;
+  private away = false; private from = new Vector3(); private unlock = new Matrix4();
+  /** colour of what covers the picture at the end */
+  get ends() { return this.way.ends === 'light' && this.out < 0 && !this.still ? LIGHT : NIGHT; }
   /** goes to light at once */
   skip() { if (this.out < 0) this.out = this.t >= 0 ? 0 : 1; }
 
@@ -49,6 +53,7 @@ export class Arrival {
     const station = own(buildStation(this.way.fine)); await rest(); if (this.dead) return;
     const shell = (uniforms: ShaderMaterial['uniforms']) => own(new ShaderMaterial({ vertexShader: STATION_VERT, fragmentShader: STATION_FRAG, uniforms, side: DoubleSide, blending: NoBlending, toneMapped: false })), hull = shell(this.u), body = new Mesh(station, hull); body.frustumCulled = false; this.scene.add(body);
     const bob = own(buildWeight()), skin = shell({ ...this.u, uWake: { value: 9 } }); this.weight = new Mesh(bob, skin); this.weight.frustumCulled = false; this.weight.matrixAutoUpdate = false; this.scene.add(this.weight);
+    if (this.name === 'arrival') { const lock = new Mesh(own(buildLock()), own(new ShaderMaterial({ vertexShader: LOCK_VERT, fragmentShader: LOCK_FRAG, uniforms: { uFrom: { value: this.from }, uTime: this.u.uTime }, side: DoubleSide, blending: NoBlending, toneMapped: false }))); lock.applyMatrix4(lockFrame()); lock.updateMatrixWorld(); this.unlock.copy(lock.matrixWorld).invert(); this.scene.add(lock); }
     this.addShips(hull, own); this.addLights(own);
     const quad = own(new BufferGeometry()); quad.setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
     this.sky = own(new ShaderMaterial({ vertexShader: SKY_VERT, fragmentShader: SKY_FRAG, uniforms: { uSpace: this.u.uSpace, uSunDir: this.u.uSunDir, uDownTo: { value: DOWN }, uFlare: this.flare, uInv: { value: new Matrix4() } }, depthWrite: false, blending: NoBlending, toneMapped: false })); const dome = new Mesh(quad, this.sky); dome.frustumCulled = false; dome.renderOrder = 5; this.scene.add(dome);
@@ -98,8 +103,8 @@ export class Arrival {
   private m = new Matrix4(); private q = new Quaternion();
   private shot: Shot = { pos: new Vector3(), dir: new Vector3(), roll: 0, fov: 46, near: 2 };
   private frameCamera(t: number) {
-    const c = this.cam, s = this.shot; this.way.shot(t, s); c.position.copy(s.pos); c.up.set(0, 1, 0); c.lookAt(s.dir.add(s.pos)); c.quaternion.multiply(this.q.setFromAxisAngle(new Vector3(0, 0, 1), s.roll * rad));
-    c.fov = s.fov; c.aspect = this.view.post.w / this.view.post.h || 16 / 9; if (c.aspect < 1.5) c.fov *= 1 + (1.5 - c.aspect) * 0.35; c.near = s.near; if (this.side > 1e-4) c.setViewOffset(2, 1, -this.side, 0, 2, 1); else c.clearViewOffset(); c.aspect = this.view.post.w / this.view.post.h || 16 / 9; c.updateProjectionMatrix(); c.updateMatrixWorld(); this.seen.copy(c.position);
+    const c = this.cam, s = this.shot; this.way.shot(t, s); c.position.copy(s.pos); c.up.copy(s.up ?? Y1); c.lookAt(s.dir.add(s.pos)); c.quaternion.multiply(this.q.setFromAxisAngle(new Vector3(0, 0, 1), s.roll * rad));
+    c.fov = s.fov; c.aspect = this.view.post.w / this.view.post.h || 16 / 9; if (c.aspect < 1.5) c.fov *= 1 + (1.5 - c.aspect) * 0.35; c.near = s.near; if (this.side > 1e-4) c.setViewOffset(2, 1, -this.side, 0, 2, 1); else c.clearViewOffset(); c.aspect = this.view.post.w / this.view.post.h || 16 / 9; c.updateProjectionMatrix(); c.updateMatrixWorld(); this.seen.copy(c.position); this.from.copy(c.position).applyMatrix4(this.unlock);
   }
   /** what only happens in the ending: the weight leaves, the lights go on */
   private letGo(t: number) {
@@ -124,7 +129,7 @@ export class Arrival {
     // borrowed for one picture: a chamber may be loading into the same view. No beams: the tiny disc of the sun is too sparse for that pass
     const S = post.sun, sun = S.clone(), fx = { ...post.fx }, colour = post.fadeColor.clone(), exposure = post.exposure;
     S.z = 0;
-    post.setLook('meridian'); post.exposure = 1; Object.assign(post.fx, { speed: 0, pass: 0, turn: 0, hurt: 0, fade: Math.max(dark, this.light) }); if (this.light > dark) post.fadeColor.copy(LIGHT);
+    post.setLook('meridian'); post.exposure = 1; Object.assign(post.fx, { speed: 0, pass: 0.7 * (this.shot.pass ?? 0), turn: 0, hurt: 0, fade: Math.max(dark, this.light) }); if (this.light > dark) post.fadeColor.copy(this.ends);
     post.finish(t); scaler.end(); S.copy(sun); Object.assign(post.fx, fx); post.fadeColor.copy(colour); post.exposure = exposure;
   }
   private view4 = new Vector4();

@@ -7,15 +7,15 @@
 .arr-act { left: 9%; } .arr-act p { margin: 0 0 .3rem; font: 1.05rem/1.2 var(--letter); letter-spacing: .04em; color: #ffcf87; } .arr-act h1 { font-size: 2.1rem; }
 .arr-act p, .arr-act h1 { animation: arrtext 5.3s linear .6s both; } .arr-act::before { animation-duration: 5.4s; animation-delay: .4s; }
 .arr-skip { position: absolute; right: 2.2rem; bottom: 1.8rem; margin: 0; font: .95rem/1.2 var(--letter); color: var(--cream, #f3e6cf); opacity: 0; text-shadow: 0 0 .5rem rgba(5, 7, 12, .95); animation: arrskip 1s linear 1.5s forwards; }
-/* the light of the window, which the next picture comes out of */
-.arr-light { position: absolute; inset: 0; background: rgb(255 237 209); pointer-events: none; animation: arrout .75s cubic-bezier(.2, .4, .5, 1) both; }
 @keyframes arrline { 0% { transform: scaleY(0); opacity: 1; } 12% { transform: none; } 90% { opacity: 1; transform: none; } 100% { opacity: 0; transform: none; } }
 @keyframes arrtext { 0% { opacity: 0; } 14% { opacity: 1; } 88% { opacity: 1; } 100% { opacity: 0; } }
 @keyframes arrskip { to { opacity: .62; } }
-@keyframes arrout { from { opacity: 1; } to { opacity: 0; } }
 .lead-row { display: flex; align-items: baseline; justify-content: space-between; gap: 2rem; padding-right: 3.4rem !important; } .lead-row .plain { font: 1rem/1.4 var(--letter); flex: none; }
 .arr-dark { position: absolute; inset: 0; background: #000; animation: arrin .3s linear both; } 
 .arr-veil { animation-duration: 1.5s; animation-timing-function: ease-in-out; } @keyframes arrin { from { opacity: 0; } }
 :root:has(.twr[data-screen=arrival]) { cursor: none; }
 /* without movement the caption simply stands there, as long as the picture does */
-@media (prefers-reduced-motion: reduce) { .arr::before, .arr h1, .arr p { animation: none !important; } .arr-skip { animation: none !important; opacity: .62; } .twr .arr-light { animation-duration: 1.1s !important; } }
+@media (prefers-reduced-motion: reduce) { .arr::before, .arr h1, .arr p { animation: none !important; } .arr-skip { animation: none !important; opacity: .62; } }
+/* until the hall behind the title stands: stars, instead of the drawn room of the older look */
+.twr[data-look=meridian] .bk { display: none; }
+.twr[data-look=meridian]:has(> .bk) { background: radial-gradient(2.4px 2.4px at 61% 22%, #fff, #0000), radial-gradient(1.7px 1.7px at 72% 64%, #cfe0ff, #0000), radial-gradient(1.7px 1.7px at 83% 31%, #fff, #0000), radial-gradient(2.7px 2.7px at 91% 74%, #ffe2b8, #0000), radial-gradient(1.7px 1.7px at 67% 83%, #dfe8ff, #0000), radial-gradient(1.7px 1.7px at 95% 12%, #fff, #0000), radial-gradient(1.7px 1.7px at 57% 47%, #ffe9cc, #0000), radial-gradient(2.0px 2.0px at 78% 9%, #cfe0ff, #0000), radial-gradient(1.7px 1.7px at 87% 52%, #fff, #0000), radial-gradient(1.7px 1.7px at 64% 38%, #fffb, #0000), radial-gradient(1.7px 1.7px at 75% 44%, #fffb, #0000), radial-gradient(1.7px 1.7px at 98% 90%, #fffb, #0000), radial-gradient(1.7px 1.7px at 81% 92%, #fffb, #0000), linear-gradient(200deg, #0b1120, #05070c 60%); }

@@ -19,7 +19,7 @@ const watch = (p: Page) => p.evaluate(() => { const g = (window as any).__twr, a
 const DONE = '{"unlocked":2,"best":{"l01":{"time":1,"rifts":1,"hints":0,"deaths":0}}}', press = async (p: Page, label: string, cls = '.item') => { await p.evaluate(([l, c]) => [...document.querySelectorAll<HTMLElement>(c)].find((b) => b.textContent!.startsWith(l))!.click(), [label, cls]); await p.waitForTimeout(300); }, say = (...a: unknown[]) => console.log(...a.map((x) => typeof x === 'string' ? x : JSON.stringify(x)));
 async function fly() {
   const p = await open(); await watch(p); const t0 = Date.now(); await p.keyboard.press('Enter'); await flying(p, 0); say('first picture after', Date.now() - t0, 'ms');
-  if (!args.includes('nopics')) for (const s of [1, 2.6, 4.2, 5.8, 7.4, 9, 10.4, 11.8, 13.2, 14.4, 15.4, 16.2]) { await flying(p, s); await p.screenshot({ path: `${out}/fly-${s.toFixed(1).padStart(4, '0')}.png` }); }
+  if (!args.includes('nopics')) for (const s of [1, 5, 9, 11.4, 12.4, 13, 13.6, 14.2, 14.7, 15.2, 15.7, 16.4]) { await flying(p, s); await p.screenshot({ path: `${out}/fly-${s.toFixed(1).padStart(4, '0')}.png` }); }
   await playing(p); say('chamber after', Date.now() - t0, 'ms', await t(p)); if (!args.includes('nopics')) for (let i = 0; i < 4; i++) { await p.screenshot({ path: `${out}/in-${i}.png` }); await p.waitForTimeout(250); } say('gaps [ms, second]:', await p.evaluate(() => (window as any).gaps));
   say('fully cream for', await p.evaluate(() => Math.round((window as any).cream)), 'ms');
   say('memory:', await p.evaluate(() => (window as any).__twr.view.renderer.info.memory), 'gpu ms', await p.evaluate(() => (window as any).__twr.view.scaler.gpuMs.toFixed(1)));

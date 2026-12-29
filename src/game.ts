@@ -6,9 +6,9 @@ import { styled, type Style } from './level/style';
 import type { LevelDef } from './level/types';
 import type { LevelBest, Progress, Settings } from './render/contracts';
 import { GameView } from './render/view';
-import { turnOutside } from './render/view/space';
 import type { Arrival } from './render/view/arrival';
 import type { RouteName } from './render/view/arrival.routes';
+import { showSight } from './render/view/arrival.sights';
 import { ENDING, LINES, pick } from './story';
 import { fogUniforms } from './render/static/probe';
 import { TICK, type PlayerInput, type SimEvent } from './sim/state';
@@ -20,8 +20,9 @@ import { reduced } from './ui/dom';
 const SAVE = 'twr.progress', flown = (way: string) => way === 'arrival' ? 'twr.arrival' : `twr.arrival.${way}`, params = new URLSearchParams(location.search);
 const loadProgress = (): Progress => { try { const p = JSON.parse(localStorage.getItem(SAVE) ?? ''); if (p && typeof p.unlocked === 'number') return { unlocked: p.unlocked, best: p.best ?? {}, done: !!p.done }; } catch { /* first run */ } return { unlocked: 1, best: {} }; };
 
-/** where the title screen of the station looks from; the menu covers the left half of the picture */
-const VISTA = { level: 'l15', eye: [14, 14.5, 32] as [number, number, number], yaw: 9, pitch: 10, outside: [338, 9.6, 0] as [number, number, number] };
+/** The title screen of the station: a cube of a room in which every side is a floor. The camera stands on one, and now and then the room turns round `sight` (yaw,
+ *  pitch), which keeps its place on the right; the menu covers the left half. `eye` is turned round the room's `axis` (x, y), from the ground over the east wall to the ceiling and back: all of that way is free */
+const VISTA = { level: 'l18', eye: [46, 12, 54] as [number, number, number], axis: [34, 34], yaw: 29, pitch: 6, sight: [-6, 11], first: 4.5, turn: 5, rest: 8 };
 export class Game {
   readonly view: GameView; readonly audio = createAudio(); readonly ui: ReturnType<typeof createUi>;
   world: World | null = null; private progress = loadProgress(); private index = 0;
@@ -68,10 +69,18 @@ export class Game {
   private async vista() {
     const hall = this.dress(LEVELS[0]).theme.look === 'meridian' ? LEVELS.find((l) => l.id === VISTA.level) : undefined;
     const def = hall ?? LEVELS.find((l) => l.index === Math.min(this.progress.unlocked, LEVELS.length)) ?? LEVELS[0]; if (!def) return; const token = this.token;
-    await new Promise((r) => setTimeout(r, 250)); if (token !== this.token) return; const w = new World(hall ? turnOutside(this.dress(def), VISTA.outside) : this.dress(def));
+    await new Promise((r) => setTimeout(r, 250)); if (token !== this.token) return; const w = new World(this.dress(def));
     try { await this.view.load(w); } catch { w.dispose(); return; } if (token !== this.token) { w.dispose(); return; }
     this.world = w; const t0 = performance.now(), base = hall ? VISTA.yaw * Math.PI / 180 : def.spawn.yaw * Math.PI / 180 + 0.3, pitch = hall ? VISTA.pitch * Math.PI / 180 : 0.03, eye = hall ? new Vector3(...VISTA.eye) : w.player.eye.clone(), Y = new Vector3(0, 1, 0), X = new Vector3(1, 0, 0), a = new Quaternion(), b = new Quaternion();
     w.camera = (p, q) => { const t = (performance.now() - t0) / 1000; p.copy(eye); p.y += 0.12 * Math.sin(t * 0.23); q.copy(a.setFromAxisAngle(Y, base + 0.1 * Math.sin(t * 0.11))).multiply(b.setFromAxisAngle(X, pitch + 0.025 * Math.sin(t * 0.17))); };
+    if (hall) {
+      const [ax, ay] = VISTA.axis, [sy, sp] = VISTA.sight.map((x) => x * Math.PI / 180), back = new Vector3(Math.sin(sy) * Math.cos(sp), -Math.sin(sp), Math.cos(sy) * Math.cos(sp)), Z = new Vector3(0, 0, 1), c = new Quaternion(), calm = reduced() || this.ui.settings.motion === 0, sway = w.camera;
+      w.camera = (p, q) => {
+        sway.call(w, p, q); if (calm) { p.copy(eye); q.copy(a.setFromAxisAngle(Y, base)).multiply(b.setFromAxisAngle(X, pitch)); return; }
+        const t = (performance.now() - t0) / 1000 - VISTA.first, n = Math.floor(t / (VISTA.turn + VISTA.rest)), x = Math.min(1, (t - n * (VISTA.turn + VISTA.rest)) / VISTA.turn), side = (i: number) => [0, 1, 2, 1][i % 4], angle = t < 0 ? 0 : (side(n) + (side(n + 1) - side(n)) * x * x * x * (x * (6 * x - 15) + 10)) * Math.PI / 2;
+        p.x -= ax; p.y -= ay; p.applyAxisAngle(Z, angle); p.x += ax; p.y += ay; q.premultiply(c.setFromAxisAngle(back, angle));
+      };
+    }
     this.view.hideTool = true; this.ui.setBackdrop(true);
   }
   // ---- the station from outside: the opening flight for somebody who has never finished a chamber, or from the Chambers page; a passage before each further act; both once
@@ -88,8 +97,8 @@ export class Game {
     const token = ++this.token; this.mode = 'arrival'; this.hush(); void this.audio.unlock(); this.audio.flight({ name: way, t: -1, length: 0, light: 0 }); if (index) this.lock(); this.ui.arrival('dark'); try { localStorage.setItem(flown(way), '1'); } catch { /* private mode */ }
     let landed: Promise<void>;
     try {
-      const { Arrival, LIGHT } = await import('./render/view/arrival'), f = this.flight = new Arrival(this.view, reduced() || this.ui.settings.motion === 0, way);
-      landed = new Promise<void>((r) => { this.land = r; }).then(() => { this.land = null; this.flight = null; f.dispose(); this.hush(); this.ui.arrival('land'); this.view.post.fadeColor.copy(LIGHT); setTimeout(() => this.view.post.fadeColor.set(0, 0, 0), 1500); });
+      const { Arrival } = await import('./render/view/arrival'), f = this.flight = new Arrival(this.view, reduced() || this.ui.settings.motion === 0, way);
+      landed = new Promise<void>((r) => { this.land = r; }).then(() => { this.land = null; this.flight = null; this.view.post.fadeColor.copy(f.ends); f.dispose(); this.hush(); this.ui.arrival('land'); setTimeout(() => this.view.post.fadeColor.set(0, 0, 0), 1500); });
       await Promise.race([f.prepare(), landed]); this.takeOff = () => { this.takeOff = null; if (this.flight !== f) return; f.go(); this.ui.arrival('fly', act); }; if (!index) { this.welcomed = true; this.takeOff(); } else setTimeout(() => this.takeOff?.(), 2200); // the chamber is usually ready by then; a slow machine goes on loading behind the picture
     } catch (e) { console.error(e); this.flight?.dispose(); this.flight = null; landed = Promise.resolve(); }
     if (index) { await this.play(index, landed); return; }
@@ -123,7 +132,7 @@ export class Game {
     this.progress.best[def.id] = old ? { time: Math.min(old.time, now.time), rifts: Math.min(old.rifts, now.rifts), hints: Math.min(old.hints, now.hints), deaths: Math.min(old.deaths, now.deaths) } : now;
     this.progress.unlocked = Math.max(this.progress.unlocked, Math.min(LEVELS.length, def.index + 1)); this.save(); this.queue.length = 0; this.say(`${def.id}_outro`, 3); this.audio.ui('results');
     if (now.rifts <= def.par.rifts && now.time <= def.par.time) { if (Math.random() < 0.6) this.say(pick('good'), 2); } else if (now.time > def.par.time * 2 && Math.random() < 0.5) this.say(pick('slow'), 2);
-    this.ui.results(w, old, def.index < LEVELS.length);
+    this.ui.results(w, old, def.index < LEVELS.length); this.view.hideTool = true; showSight(w, this.view, reduced() || this.ui.settings.motion === 0);
   }
   private save() { try { localStorage.setItem(SAVE, JSON.stringify(this.progress)); } catch { /* private mode */ } }
   /** the last scene, in the last chamber: PLUMB lets go of Down, and asks the player to pick a new one */
@@ -131,9 +140,9 @@ export class Game {
     const last = LEVELS[LEVELS.length - 1], token = ++this.token, live = () => token === this.token, wait = (s: number) => new Promise((r) => setTimeout(r, s * 1000)), line = async (n: number, gap = 0.6) => { if (live()) await this.speak(ENDING[n - 1]); if (live()) await wait(gap); };
     this.hush(); this.audio.stopLevel(); this.lock();
     if (this.world?.def.id !== last.id) { this.mode = 'loading'; this.view.unload(); this.world?.dispose(); const w = this.world = new World(this.dress(last)); await this.view.load(w, (f, what) => { if (live()) this.ui.showLoading(last, f, what); }); if (!live()) return; }
-    const w = this.world!; w.camera = World.prototype.camera; w.closeRifts(); w.place(new Vector3(34, 4, 57), 0); w.drain(); this.audio.startLevel(w); this.view.hideTool = false; this.acc = 0; this.look = [0, 0]; this.pulse = { a: false, b: false, use: false, clear: false, jump: false }; this.mode = 'finale'; this.asked = null; this.ui.finale(null);
+    const w = this.world!; w.camera = World.prototype.camera; this.view.post.exposure = w.def.theme.exposure ?? 1; w.closeRifts(); w.place(new Vector3(34, 4, 57), 0); w.drain(); this.audio.startLevel(w); this.view.hideTool = false; this.acc = 0; this.look = [0, 0]; this.pulse = { a: false, b: false, use: false, clear: false, jump: false }; this.mode = 'finale'; this.asked = null; this.ui.finale(null);
     await wait(1.5); await line(1); await line(2, 0.9); await line(3, 1.2); if (!live()) return;
-    this.audio.stopLevel(); w.letGo(); await wait(1); await line(4, 2); await line(5, 2); await line(6); await line(7); await line(8, 1.2);
+    this.audio.stopLevel(); w.letGo(); for (const e of w.entities.values()) if (e.def.type === 'plumb') { e.on = false; e.def = { ...e.def, when: 'gone' }; } await wait(1); await line(4, 2); await line(5, 2); await line(6); await line(7); await line(8, 1.2);
     if (!live()) return; this.swing.on = true; await wait(2.5); await line(9, 1); await line(10); await line(11, 2); await line(12, 0.2); if (!live()) return;
     this.prompt('Look at the side you want for a floor, and click.');
     await new Promise<void>((done) => { this.choose = () => { if (w.chooseDown()) { this.choose = null; done(); } }; }); if (!live()) return;
@@ -143,10 +152,11 @@ export class Game {
   private asked: string | null = null;
   /** what the last scene asks for; without the mouse it asks for the mouse first */
   private prompt(text: string | null) { this.asked = text; this.ui.finale(document.pointerLockElement || params.has('nolock') ? text : 'Click to go on. Esc leaves for the menu.'); }
-  /** the weight hangs from the ceiling of the last chamber: everything between x, z 23..45 above y 12 belongs to it */
+  /** the weight hangs from the ceiling of the last chamber: everything between x, z 22.4..45.7 above y 12 belongs to it */
   private sway(dt: number) {
-    const s = this.swing; if (!s.on) return; s.t += dt; s.k += (1 - s.k) * (1 - Math.exp(-dt / 5)); const u = fogUniforms.uSwing.value;
-    u.set(0.042 * s.k * Math.sin(s.t * 0.56), 0.021 * s.k * Math.sin(s.t * 0.56 + 1.1) , 1); fogUniforms.uSwingMin.value.set(22.9, 11.9, 22.9); fogUniforms.uSwingMax.value.set(45.1, 63.98, 45.1); fogUniforms.uSwingPivot.value.set(34, 64, 34);
+    const s = this.swing; if (!s.on) return; s.t += dt; s.k += (1 - s.k) * (1 - Math.exp(-dt / 2.6)); const u = fogUniforms.uSwing.value;
+    u.set(0.045 * s.k * Math.sin(s.t * 0.62 + 1.1), 0.13 * s.k * Math.sin(s.t * 0.62), 1); fogUniforms.uSwingMin.value.set(22.4, 11.9, 22.4); fogUniforms.uSwingMax.value.set(45.7, 63.98, 45.7); fogUniforms.uSwingPivot.value.set(34, 64, 34);
+    if (this.mode === 'finale' && !this.asked && this.world!.adrift === 1 && this.idle > 0.8) this.world!.lookTowards(new Vector3(34, 17, 34), (1 - Math.exp(-dt * 0.9)) * Math.min(1, s.t / 2)); // to its tip, as long as nobody looks around
   }
   private still() { this.settle = 0; this.swing = { on: false, t: 0, k: 0 }; fogUniforms.uSwing.value.set(0, 0, 0); }
   /** the game plays the real solution; any key or button hands the controls over in exactly that state */

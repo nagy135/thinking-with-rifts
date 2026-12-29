@@ -98,10 +98,9 @@ export function buildStation(fine: [number, number]): BufferGeometry {
     const t = i * HALL, R = out(t), A = along(t), V = (v: Vector3, k: number) => v.clone().multiplyScalar(k), great = Math.floor(i / 6) % 3 === 2, c = t + HALL / 2, r = out(c), a = along(c), goal = Math.abs(c - GOAL.angle) < 1e-4;
     if (i % 6) { m.box(polar(t, WALL + 4, 0), V(R, great ? 7 : 3), V(UP, 58), V(A, great ? 0.6 : 0.4), M.FRAME, 1); if (great) m.box(polar(t, WALL + 11.2, 0), V(R, 0.2), V(UP, 58), V(A, 0.16), M.BRASS, 0.6); }
     if (!great) { if (near(t, 0.1)) for (let y = -48; y <= 48; y += 16) m.box(polar(c, WALL + 0.9, y), V(r, 0.9), V(UP, 0.22), V(a, 25.4), y % 48 ? M.FRAME : M.BRASS, 0.6); continue; }
-    hexagon(c, 23.2, 38.2, 13.2, 0.8, 0.22, 0.7, M.BRASS, 0.7); if (!near(t, 0.12)) continue;
+    hexagon(c, 23.2, 38.2, 13.2, 0.8, 0.22, 0.7, M.BRASS, 0.7); if (!near(t, 0.12) || goal) { if (goal) { hexagon(c, 24.4, 39.6, 13.8, 1.6, 0.22, 0.25, M.LAMP, 0); hexagon(c, 25.0, 40.4, 14.1, 1.6, 0.16, 1.4, M.BRASS, 1); } continue; } // the goal is open, see arrival.lock.ts
     for (const f of [-7.7, 7.7]) m.box(polar(c, WALL + 0.5, -2).addScaledVector(a, f), V(r, 0.45), V(UP, 38), V(a, 0.11), M.BRASS, 0.3);
     for (const y of [-14, 14]) m.box(polar(c, WALL + 0.4, y - 2), V(r, 0.35), V(UP, 0.10), V(a, 23), M.BRASS, 0.3);
-    if (goal) { hexagon(c, 24.4, 39.6, 13.8, 1.6, 0.22, 0.25, M.LAMP, 0); hexagon(c, 25.0, 40.4, 14.1, 1.6, 0.16, 1.4, M.BRASS, 1); }
   }
   // hatches, radiators, housings on the shells: sparse all round, dense where we pass
   const plate = (t: number, lower: boolean, f: number, w: number, h: number, d: number, k: number) => {

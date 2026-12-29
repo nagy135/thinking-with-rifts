@@ -45,7 +45,7 @@ export const DEPTH_FRAG = /* glsl */`void main() { gl_FragColor = vec4(1.0); }`;
 
 export const STATION_FRAG = /* glsl */`
   precision highp sampler2DShadow;
-  varying vec3 vP, vN; varying vec4 vS; uniform samplerCube uSpace; uniform vec3 uSunDir, uSunC, uEye; uniform mat4 uShA, uShB; uniform sampler2DShadow tShA, tShB; uniform float uTime, uGoal, uGoalLit, uWake; varying float vSeed;
+  varying vec3 vP, vN; varying vec4 vS; uniform samplerCube uSpace; uniform vec3 uSunDir, uSunC, uEye; uniform mat4 uShA, uShB; uniform sampler2DShadow tShA, tShB; uniform float uTime, uGoal, uGoalLit, uWake, uOpen; varying float vSeed;
   const float PI = 3.14159265, HALL = 52.35988;
   float sat(float x) { return clamp(x, 0.0, 1.0); }
   float h1(float n) { return fract(sin(n * 12.9898) * 43758.5453); }
@@ -125,6 +125,7 @@ export const STATION_FRAG = /* glsl */`
       // the gallery: in every third sector tall six-sided windows of great halls, elsewhere decks from top to bottom
       float h = q.y - 56.0, hall = floor(q.x / HALL), x = q.x - (hall + 0.5) * HALL; bool goal = abs(hall - uGoal) < 0.5; float r = h1(hall * 1.37 + 5.0), lit = goal ? uGoalLit : abs(hall - uGoal) < 5.5 ? 0.035 + 0.03 * r : r > 0.36 ? 0.26 + 0.55 * h1(hall + 9.0) : 0.03;
       float shape = max(max(abs(x) - 23.0, abs(h) - 38.0), (abs(x) + abs(h) - 48.0) * 0.7071), open = mod(floor(hall / 6.0), 3.0) == 2.0 ? sat(-shape / p1 + 0.5) : 0.0;
+      if (goal && uOpen > 0.5 && open > 0.5) discard; // a real hall stands behind it
       if (open > 0.0) {
         vec3 in1 = hallLight(vec2(x + 25.0, h + 38.0), ray, hall, p1, goal), far = vec3(0.42, 0.25, 0.115); F0 = mix(F0, vec3(0.045), open); diff *= 1.0 - open; rough = mix(rough, 0.04, open); n = normalize(mix(n, normalize(N + t0 * (h1(floor((x + 23.0) / 11.5) + hall) - 0.5) * 0.008), open));
         own = mix(in1, far, smoothstep(2.5, 9.0, p1)) * lit * open;
