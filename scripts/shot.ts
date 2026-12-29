@@ -4,6 +4,8 @@
 import { mkdirSync } from 'node:fs';
 import { chromium } from 'playwright';
 import { createServer } from 'vite';
+import { slot } from './lib/slot';
+await slot('shot', 3);
 const [level, ...rest] = process.argv.slice(2); const opt = (k: string) => rest.filter((r) => r.startsWith(k + '=')).map((r) => r.slice(k.length + 1));
 const out = opt('out')[0] ?? `.shots/${level}`, [W, H] = (opt('size')[0] ?? '1280x720').split('x').map(Number); mkdirSync(out, { recursive: true });
 const server = await createServer({ server: { port: 0, strictPort: false, hmr: false, watch: null }, logLevel: 'error' }); await server.listen(); const url = server.resolvedUrls!.local[0];

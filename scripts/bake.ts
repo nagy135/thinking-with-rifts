@@ -7,6 +7,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Worker } from 'node:worker_threads';
 import { constants, deflateRawSync } from 'node:zlib';
+import { slot } from './lib/slot';
 import { buildLevel } from '../src/level/builder';
 import type { LevelDef } from '../src/level/types';
 import { Baker, QUALITY, inputOf, type BakeBuffers } from '../src/render/static/bake/core';
@@ -33,6 +34,7 @@ async function bake(def: LevelDef) {
   input.density = m.density;
   const counter = new SharedArrayBuffer(4), idx = new Int32Array(counter), buffers: BakeBuffers = main.buf;
   const once = (w: Worker) => new Promise<number>((ok, no) => { const done = (v: number) => { w.off('error', no); ok(v); }; w.once('message', done); w.once('error', no); });
+  const release = await slot('bake', 1);
   const pool = Array.from({ length: workers }, () => new Worker(js, { workerData: { input, quality, buffers, counter } })), times: Record<string, number> = {}; let rays = 0;
   try {
     await Promise.all(pool.map(once));
@@ -40,7 +42,7 @@ async function bake(def: LevelDef) {
       const t = performance.now(); idx[0] = 0; const done = pool.map(once); for (const w of pool) w.postMessage(s);
       for (const r of await Promise.all(done)) rays += r; times[s] = (times[s] ?? 0) + performance.now() - t;
     }
-  } finally { for (const w of pool) void w.terminate(); }
+  } finally { await Promise.all(pool.map((w) => w.terminate())); release(); }
   const r = main.finish(), planes = encodePlanes(r), z = deflateRawSync(planes, { level: 9, memLevel: 9, strategy: constants.Z_FILTERED });
   mkdirSync(dirname(out), { recursive: true });
   writeFileSync(out, frame({ version: 1, id: def.id, hash: r.hash, quality: mode, W: r.W, H: r.H, density: r.density, mean: r.mean, pn: r.pn, spacing: r.spacing, porigin: r.porigin, raw: planes.length }, z));
