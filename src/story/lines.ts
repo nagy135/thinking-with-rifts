@@ -43,6 +43,8 @@ export const LINES: Record<string, ScriptLine> = {
   l03_intro: plumb('That cube has not touched the ground since the staff left. I have stopped asking it to come down.'),
   l03_mid: plumb('It has landed. Eleven years, and it did not even look tired.'),
   l03_mid2: plumb('You took its place up there. I am relieved that you did not stay as long.'),
+  /** the first cube is lost */
+  l03_lost: plumb('Eleven years. It is fine. There is another one.'),
   l03_stuck1: plumb('That cube does not need to be stopped. It might appreciate a door.'),
   l03_stuck2: plumb('There is another bright plate in here. It is hiding behind the thing you want.'),
   l03_outro: plumb('The air in there is empty now. I shall have to find something else to be proud of.'),
@@ -97,6 +99,8 @@ export const LINES: Record<string, ScriptLine> = {
   l19_intro: plumb('That button is a good deal higher than the ceiling. I was never told why. I did ask.'),
   l19_mid: plumb('The cube is up there now. I heard it arrive. I believe that everybody did.'),
   l19_mid2: plumb('You fell for quite some time in order to go sideways. I no longer ask for a diagram.'),
+  /** the player rides up to the button without the cube */
+  l19_tray: plumb('You are at the button. It does not want you. It wants the cube.'),
   l19_stuck1: plumb('There is no taller ledge. I looked as well.'),
   l19_stuck2: plumb('Nothing says that a fall has to end when it reaches the floor.'),
   l19_outro: plumb('The relief I was promised would carry a clipboard. You have no clipboard. I have checked twice.'),
@@ -104,8 +108,10 @@ export const LINES: Record<string, ScriptLine> = {
   // ───────────────────────────── Act III: Undercroft. Memory. The denial wears thin.
   l09_sys: system('The Undercroft is closed for refurbishment. Refurbishment is closed until further notice.'),
   l09_intro: plumb('Plants got in, somehow. They all grow upwards, so at least they know where Down is.'),
-  l09_mid: plumb('Water finds its own level. I have always thought that the nicest thing about water.'),
+  l09_mid: plumb('You fell eight metres and rose fourteen. I have checked the books. They balance. I dislike it.'),
   l09_mid2: plumb('The staff ate their lunch down here. I supplied the gravity. Nobody remarked on it.'),
+  /** on the ledge at fifty metres */
+  l09_top: plumb('Fifty metres. You will want to throw that away as well, I suppose.'),
   l09_stuck1: plumb('Some of the plaster is still white. The Institute has aged. Its rules have not.'),
   l09_stuck2: plumb('The way up appears to go through the floor. I did not design this. I do rather admire it.'),
   l09_outro: plumb('The ferns have leaned towards you. They do that with anything bright. So I am told.'),

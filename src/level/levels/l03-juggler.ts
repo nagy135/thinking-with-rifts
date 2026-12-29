@@ -1,0 +1,122 @@
+import type { LevelBuilder } from '../builder';
+import type { LevelDef, Mat } from '../types';
+import { ACT1 } from '../themes';
+
+// The cube flies from pad to pad along z = 27, 44 m each way, 10 m high. The hoops mark its path.
+const PATH = 27, V = 19.7;
+const arc = (x: number) => { const t = (x - 17) / V; return Math.round((12.4 + 17.9 * t - 8 * t * t) * 100) / 100; };
+/** a hoop of tilted slabs around an axis along x */
+function hoop(b: LevelBuilder, x: number, y: number, z: number, r: number, n: number, deep: number, thick: number, mat: Mat) {
+  const f = (v: number) => Math.round(v * 100) / 100, seg = f(2 * r * Math.tan(Math.PI / n) + 0.01); // rounded: node and browsers disagree in the last digit, the lightmap hash would too
+  for (let i = 0; i < n; i++) { const a = (i + 0.5) / n * 360 - 90, south = a <= 90, t = a * Math.PI / 180; b.panel([x, f(y + r * Math.sin(t)), f(z + r * Math.cos(t))], south ? 0 : 180, south ? a : 180 - a, deep, seg, mat, thick); }
+}
+
+const def: LevelDef = {
+  id: 'l03', index: 3, title: 'The Juggler', tagline: 'It has been in the air for eleven years. We are all very proud.',
+  theme: ACT1, size: [70, 39, 48], spawn: { pos: [7.5, 12, 19], yaw: 262 }, par: { time: 60, rifts: 4 },
+  hints: [
+    'The cube already has all the speed it needs. It only lacks direction.',
+    'You do not have to stop it. The tablet is white, and white takes a rift. Give the cube somewhere else to come out.',
+    'One rift on the raised tablet, the other on the tilted plate at the end of your own deck: the cube lands in the tray. Then put that second rift on the plate across the hall, raise the tablet again, and take the cube\'s place on the pad.',
+  ],
+  build(b) {
+    // the hall, a tall entrance bay behind the deck, and the visitors' gallery
+    b.carve([11, 3, 3], [65, 33, 33], { floor: 'concrete', walls: 'ceramic', ceil: 'graphite' });
+    b.carve([3, 12, 11], [11, 26, 27], { floor: 'tile', walls: 'ceramic', ceil: 'ceramic' });
+    b.carve([31, 13, 33], [57, 22, 44], { floor: 'tile', walls: 'ceramic', ceil: 'ceramic' });
+    b.fill([11, 3, 3], [21, 12, 33], { top: 'graphite', sides: 'ceramic' });                       // the deck
+    b.paint('+y', [11, 12, 11], [16, 13, 25], 'tile');
+    // daylight: everything past the deck is window from y = 13 up
+    b.paint('+z', [23, 13, 3], [65, 32, 4], 'void').paint('-z', [23, 13, 32], [65, 32, 33], 'void').paint('-x', [64, 13, 3], [65, 32, 33], 'void');
+    b.paint('-y', [23, 32, 4], [64, 33, 32], 'void');
+    for (const x of [22, 30, 38, 46, 54, 62]) { b.box([x, 5, 3], [x + 1, 33, 3.9], 'ceramic').box([x, 32.3, 3.9], [x + 1, 33, 33], 'ceramic'); if (x < 31 || x > 57) b.box([x, 5, 32.1], [x + 1, 33, 33], 'ceramic'); }
+    for (const z of [11, 22]) b.box([64.1, 5, z], [65, 33, z + 1], 'ceramic');
+    b.box([21, 32.2, 17.5], [65, 33, 18.5], 'ceramic');
+    for (const y of [19, 26]) b.box([22, y, 3], [65, y + 0.3, 3.35], 'ceramic').box([64.65, y, 3], [65, y + 0.3, 33], 'ceramic'); // transoms
+    b.box([22, 26, 32.65], [65, 26.3, 33], 'ceramic');
+    b.paint('+z', [23, 11, 3], [65, 13, 4], 'brass').paint('-z', [21, 11, 32], [65, 13, 33], 'brass').paint('-x', [64, 11, 3], [65, 13, 33], 'brass');
+    // light
+    for (const z of [6, 14, 25]) b.paint('-y', [12, 32, z], [20, 33, z + 3], 'glow');
+    b.paint('-y', [5, 25, 13], [9, 26, 25], 'glow').paint('+x', [3, 13, 11], [4, 25, 12], 'glow').paint('+x', [3, 13, 26], [4, 25, 27], 'glow');
+    b.paint('-y', [33, 21, 36], [55, 22, 38], 'glow').paint('-y', [33, 21, 40], [55, 22, 42], 'glow');
+    b.paint('+z', [24, 6, 3], [64, 7, 4], 'glow').paint('-z', [24, 6, 32], [64, 7, 33], 'glow').paint('-x', [64, 6, 4], [65, 7, 32], 'glow');
+    // gallery front
+    b.glass([31, 13, 32.8], [57, 22, 33]);
+    for (const x of [31, 37.4, 43.8, 50.2, 56.7]) b.box([x, 13, 32.7], [x + 0.3, 22, 33.05], 'brass');
+    b.box([31, 21.8, 32.7], [57, 22.1, 33.05], 'brass');
+
+    // pads: pillar and cradle. The cradle lets you on only along the line of flight.
+    b.fill([59, 3, 25], [63, 12, 29], { top: 'brass', sides: 'ceramic' });
+    for (const [z0, z1] of [[25.2, 26.2], [27.8, 28.8]]) b.box([15.4, 12, z0], [18.4, 12.9, z1], 'brass');
+    // plate for the cube, plate on the far pillar
+    b.fill([11, 12, 6], [13, 13, 10], 'brass').panel([14, 14, 8], 90, 45, 2, 3, 'ceramic', 2.2);
+    b.fill([58, 3, 14], [64, 13, 20], { top: 'brass', sides: 'graphite' }).panel([59, 14, 17], 270, 45, 2, 3, 'ceramic', 2.2);
+    // tray
+    b.fill([35, 3, 6], [39, 12, 10], 'graphite').fill([39, 3, 6], [41, 11, 10], 'graphite').fill([41, 3, 6], [42, 17, 10], 'brass');
+    b.box([35, 12, 6], [41, 13.2, 6.7], 'brass').box([35, 12, 9.3], [41, 13.2, 10], 'brass').box([39, 11, 6], [41, 12, 6.7], 'brass').box([39, 11, 9.3], [41, 12, 10], 'brass');
+    b.glass([35, 13.2, 9.6], [41, 17, 9.9]).glass([35, 13.2, 6.1], [41, 17, 6.4]);
+
+    // the lantern
+    b.fill([28, 10, 13], [39, 12, 21], 'brass');
+    b.box([29.5, 9.2, 14.5], [37.5, 10, 19.5], 'brass').box([31, 8.2, 15.5], [36, 9.2, 18.5], 'graphite').box([32.7, 6.6, 16.2], [34.3, 8.2, 17.8], 'brass');
+    b.glass([28, 12, 13], [28.3, 21, 21]).glass([28.3, 12, 13], [38, 21, 13.3]).glass([28.3, 12, 20.7], [38, 21, 21]);
+    b.box([38, 12, 13], [39, 21, 14], 'brass').box([38, 12, 20], [39, 21, 21], 'brass');
+    for (const x of [28, 31.3, 34.6]) for (const z of [12.95, 20.75]) b.box([x, 12, z], [x + 0.3, 21, z + 0.3], 'brass');
+    b.box([27.95, 12, 16.85], [28.25, 21, 17.15], 'brass');
+    b.box([27.6, 21, 12.6], [42.5, 21.5, 21.4], 'brass').box([38.2, 21.1, 10.8], [42.5, 21.5, 23.2], 'brass').box([29.3, 20.85, 14.3], [37.2, 21, 19.7], 'glow');
+    b.box([29.5, 21.5, 14], [37.5, 22.3, 20], 'brass').box([31, 22.3, 15], [36, 23.3, 19], 'graphite').box([32.3, 23.3, 16], [34.7, 24.8, 18], 'brass').box([33.2, 24.8, 16.7], [33.8, 33, 17.3], 'brass');
+
+    // the tablet's frame
+    b.box([38, 3, 26], [40, 13.3, 28], 'graphite');
+    for (const z of [25.6, 28.05]) b.box([38.7, 3, z], [39.3, 33, z + 0.35], 'brass');
+    // hoops on rods
+    for (const x of [23.5, 29, 33.7, 44.3, 49, 54.5]) { const y = arc(x); hoop(b, x, y, PATH, 2.55, 18, 0.5, 0.16, 'brass'); b.box([x - 0.06, y + 2.5, PATH - 0.06], [x + 0.06, 33, PATH + 0.06], 'brass'); }
+    // trims
+    b.box([20.8, 11.7, 3], [21.05, 12.03, 33], 'brass').box([10.9, 12, 10.7], [11.2, 26.3, 11], 'brass').box([10.9, 12, 27], [11.2, 26.3, 27.3], 'brass').box([10.9, 26, 11], [11.2, 26.3, 27], 'brass');
+
+    b.light({ kind: 'spot', pos: [48, 31, 17], dir: [-0.75, -0.8, 0], angle: 34, color: '#fff3dd', intensity: 220 });
+    b.light({ kind: 'spot', pos: [24, 30, 12], dir: [-0.5, -0.8, -0.2], angle: 28, color: '#f4f8ff', intensity: 160 });
+    b.light({ kind: 'spot', pos: [34, 31, 24], dir: [0.25, -0.6, 0.15], angle: 24, color: '#fff3dd', intensity: 150 });
+    b.light({ kind: 'spot', pos: [38, 30, 11], dir: [0, -1, -0.15], angle: 22, color: '#f4f8ff', intensity: 160 });
+    b.light({ kind: 'point', pos: [32, 18, 17], color: '#fff0d0', intensity: 45 });
+
+    b.add(
+      { type: 'pad', id: 'padA', pos: [17, 12, 27], dir: '+y', target: [61, 12, 27], apex: 10 },
+      { type: 'pad', id: 'padB', pos: [61, 12, 27], dir: '+y', target: [17, 12, 27], apex: 10 },
+      { type: 'dropper', id: 'tube', pos: [17, 33, 27], dir: '-y', kind: 'weighted', cube: 'c1', when: '!again' },
+      { type: 'pedestal', id: 'again', pos: [13, 12, 31.6], dir: '+y', hold: 1.5 },
+      { type: 'pedestal', id: 'raise', pos: [19, 12, 24], dir: '+y', hold: 14 },
+      { type: 'mover', id: 'tablet', size: [2, 3, 2], from: [38, 13.35, 26], to: [38, 21.35, 26], speed: 5, mat: 'ceramic', when: 'raise' },
+      { type: 'button', id: 'tray', pos: [40, 11, 8], dir: '+y', accepts: 'cube' },
+      { type: 'door', id: 'lamp', box: { min: [38.3, 12, 14], max: [38.7, 21, 20] }, through: 'x', when: 'tray' },
+      { type: 'hazard', id: 'acid', box: { min: [11, 2, 3], max: [65, 5, 33] }, kind: 'acid' },
+      { type: 'exit', id: 'exit', pos: [30.5, 12, 17], dir: '+x' },
+      { type: 'trigger', id: 'v_mid', when: 'tray', say: 'l03_mid' },
+      { type: 'trigger', id: 'v_mid2', box: { min: [30, 12, 14], max: [38, 20, 20] }, say: 'l03_mid2' },
+      { type: 'sign', id: 's_num', pos: [3, 19, 19], dir: '+x', icon: 'number', size: 6 },
+      { type: 'sign', id: 's_pad', pos: [11, 14.2, 29.6], dir: '+x', icon: 'pad', size: 1.8 },
+      { type: 'sign', id: 's_cube', pos: [11, 14.2, 31.8], dir: '+x', icon: 'cube', size: 1.8 },
+      { type: 'sign', id: 's_exit', pos: [28, 11, 17], dir: '-x', icon: 'exit', size: 1.5 },
+      { type: 'sign', id: 's_tray', pos: [35, 10.4, 8], dir: '-x', icon: 'button', size: 2 },
+      { type: 'sign', id: 's_up', pos: [38, 11, 27], dir: '-x', icon: 'arrow_up', size: 1.4 },
+      { type: 'sign', id: 's_fling', pos: [15.5, 17, 3], dir: '+z', icon: 'fling', size: 2.4 },
+      { type: 'sign', id: 's_years', pos: [16.5, 16.5, 33], dir: '-z', icon: 'timer', text: '11 years', size: 2.6 },
+      { type: 'prop', id: 'p_clock', model: 'clock', pos: [44, 18.6, 44], dir: '-z', scale: 2.2 },
+      { type: 'prop', id: 'p_b1', model: 'bench', pos: [36, 13, 36.5], yaw: 180 }, { type: 'prop', id: 'p_b2', model: 'bench', pos: [41, 13, 36.5], yaw: 180 }, { type: 'prop', id: 'p_b3', model: 'bench', pos: [47, 13, 36.5], yaw: 180 },
+      { type: 'prop', id: 'p_c1', model: 'chair', pos: [51.5, 13, 35.6], yaw: 165 },
+      { type: 'prop', id: 'p_p1', model: 'planter', pos: [38.5, 13, 43], yaw: 180 }, { type: 'prop', id: 'p_p2', model: 'planter', pos: [49.5, 13, 43], yaw: 180 },
+      { type: 'prop', id: 'p_p3', model: 'plant', pos: [4.2, 12, 24.8] }, { type: 'prop', id: 'p_be', model: 'bench', pos: [6.5, 12, 26.2], yaw: 180 },
+      { type: 'prop', id: 'p_t', model: 'terminal', pos: [12, 12, 22.6], yaw: 90 },
+    );
+  },
+  *solution(b) {
+    const raise = function* () { yield* b.walk([19, 12, 22.6]); yield* b.use('raise'); yield* b.wait(1.7); yield* b.shoot('a', [38, 22.85, 27]); };
+    yield* b.walk([20, 12, 18]); yield* b.shoot('b', [14, 14, 8]); yield* b.walk([19, 12, 22.6]);
+    yield* b.until(() => b.ent('c1').pos.x < 37.5 && b.ent('c1').vel.x < 0, 'the cube to pass on its way back'); yield* raise(); yield* b.until(() => b.on('tray'), 'the cube in the tray');
+    yield* b.until(() => !b.on('raise'), 'the tablet to sink'); yield* b.wait(2);
+    yield* b.walk([20.3, 12, 23]); yield* b.walk([20, 12, 29.5]); yield* b.shoot('b', [59, 14, 17]); yield* b.walk([20.3, 12, 23]); yield* raise();
+    yield* b.walk([14, 12, 24]); yield* b.walk([14, 12, 27]); { const w = b.walk([17, 12, 27]); while (b.p.vel.y < 5) { if (w.next().done) break; yield; } b.stop(); }
+    yield* b.pass(); yield* b.face(90, -20); yield* b.land(); yield* b.exit();
+  },
+};
+export default def;
