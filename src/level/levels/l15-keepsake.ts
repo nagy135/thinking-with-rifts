@@ -19,16 +19,18 @@ const def: LevelDef = {
   id: 'l15', index: 15, title: 'Keepsake', tagline: 'Rifts do not have feelings. They do, regrettably, have memories.',
   theme: ACT4, size: [96, 42, 46], riftGravity: true, spawn: { pos: [4.5, 16, 14.5], yaw: 257 }, par: { time: 100, rifts: 5 },
   hints: [
-    'Put a rift on the same patch twice, standing differently each time. Compare what it does to you.',
-    'A rift on a wall gives you back the Down you had when you fired it. The sitting room beyond the bars has its own idea of the floor.',
-    'Fall through the floor patch and out of the west wall. Stand on the bars and fire at the patch in the east hall. Let the falling motes put you back on the ground, keep that rift, and walk into a white wall.',
+    'Put a rift on the same framed patch twice, once standing on the ground and once standing on a wall. Compare what it does to you.',
+    'A rift on a wall gives you back the Down you had when you fired it. The exit is over the sitting room that hangs on the far wall. Which Down makes that wall a floor, and where can you stand to have it?',
+    'Go in through the framed patch in the floor and out of the small one in the wall next to it. You land on the wall with the number. Stand on the barred window there, fire through it at the framed patch beyond. Cross the marked line where the motes fall to get your old Down back. Keep that rift, and walk into one of the big white walls.',
   ],
   build(b) {
     b.defaults = { floor: 'graphite', ceil: 'graphite', walls: 'hull' };
     b.carve([2, 10, 10], [42, 38, 40]);                                          // west hall
     b.carve([44, 10, 10], [82, 38, 40]);                                         // east hall
-    b.carve([42, 22, 16], [44, 30, 24], { walls: 'glow', floor: 'glow', ceil: 'glow' }); // the barred window
-    b.grate([42, 22, 16], [42.3, 30, 24]);
+    b.carve([42, 22, 16], [44, 30, 24], { walls: 'graphite', floor: 'graphite', ceil: 'graphite' }); // the barred window: a dark reveal, so that the eye goes through it
+    // single bars half a metre apart: enough to stand on, little enough to see and aim through
+    for (let z = 16.5; z < 24; z += 0.5) b.grate([42.02, 22, z - 0.025], [42.1, 30, z + 0.025]);
+    for (const y of [24, 26, 28]) b.grate([42.1, y - 0.025, 16], [42.15, y + 0.025, 24]);
     b.fill([2, 10, 10], [8, 16, 18]); b.stairs([15.2, 10, 10], 4, 6, '-x');      // balcony, first view
     b.carve([6, 4, 35], [14, 10, 39]); b.stairs([13.2, 4, 35], 4, 6, '-x');
     b.carve([14, 4, 35], [52, 8, 39], { floor: 'graphite', ceil: 'glow' });
@@ -44,8 +46,15 @@ const def: LevelDef = {
     b.paint('+y', [3, 10, 21], [7, 11, 26], 'brass').paint('+y', [4, 10, 22], [6, 11, 25], 'ceramic');
     b.paint('+x', [2, 10, 28], [3, 14, 32], 'brass').paint('+x', [2, 10, 29], [3, 13, 31], 'ceramic');
     b.paint('+z', [51, 22, 10], [56, 27, 11], 'brass').paint('+z', [52, 23, 10], [55, 26, 11], 'ceramic').paint('+z', [52, 25, 10], [53, 26, 11], 'brass');
-    for (const x of [4, 12, 20, 28, 36]) b.paint('-z', [x === 4 ? 3 : x, 10, 39], [Math.min(x + 7, 41), 36, 40], 'ceramic');
-    for (const x of [46, 54, 62]) b.paint('-z', [x, 10, 39], [x + 7, 36, 40], 'ceramic');
+    // framed like every other patch here, and no taller than a wall in a room: the storeys above are windows
+    for (const [x0, x1] of [[4, 11], [12, 19], [20, 27], [28, 35], [35, 41], [46, 53], [54, 61], [62, 69]]) {
+      b.paint('-z', [x0, 10, 39], [x1, 20, 40], 'brass').paint('-z', [x0 + 1, 10, 39], [x1 - 1, 19, 40], 'ceramic').paint('-z', [x0 + 1, 22, 39], [x1 - 1, 35, 40], 'void');
+    }
+    // the edge of the plumb curtains, all the way round: a line on the floor, on both end walls and overhead, whichever of them is your floor
+    for (const [x0, x1] of [[2, 42], [44, 82]]) {
+      b.paint('+x', [x0, 10, 36], [x0 + 1, 38, 37], 'brass').paint('-x', [x1 - 1, 10, 36], [x1, 38, 37], 'brass').paint('-y', [x0, 37, 36], [x1, 38, 37], 'brass');
+      b.box([x0, 10, 36.94], [x0 + 0.05, 38, 37.06], 'glow').box([x1 - 0.05, 10, 36.94], [x1, 38, 37.06], 'glow').box([x0, 37.95, 36.94], [x1, 38, 37.06], 'glow');
+    }
 
     // the void on the north side and overhead, light in the ribs
     for (const x of [10, 18, 26, 34]) b.paint('+z', [x, 12, 10], [x + 7, 36, 11], 'void').paint('-y', [x, 37, 14], [x + 7, 38, 34], 'void');
@@ -55,9 +64,10 @@ const def: LevelDef = {
     for (const x of [45, 53, 61, 69, 77]) b.paint('-y', [x, 37, 10], [x + 1, 38, 40], 'glow');
     for (const x of [56, 64, 72]) b.paint('+z', [x, 10, 10], [x + 1, 38, 11], 'glow');
     b.paint('+x', [2, 10, 33], [3, 38, 34], 'glow').paint('+x', [2, 10, 27], [3, 38, 28], 'glow');
-    // partition: glow frame around the window, so it reads as a window from below and as a lit pit from above
+    // partition: glow frame around the window, so it reads as a window from below; brass on the side where you stand on it and look through
     for (const [d, x] of [['-x', 41], ['+x', 44]] as const) {
-      b.paint(d, [x, 21, 15], [x + 1, 22, 25], 'glow').paint(d, [x, 30, 15], [x + 1, 31, 25], 'glow').paint(d, [x, 22, 15], [x + 1, 30, 16], 'glow').paint(d, [x, 22, 24], [x + 1, 30, 25], 'glow');
+      const m: Mat = d === '-x' ? 'brass' : 'glow';
+      b.paint(d, [x, 21, 15], [x + 1, 22, 25], m).paint(d, [x, 30, 15], [x + 1, 31, 25], m).paint(d, [x, 22, 15], [x + 1, 30, 16], m).paint(d, [x, 22, 24], [x + 1, 30, 25], m);
     }
     b.paint('-x', [41, 10, 26], [42, 36, 27], 'brass').paint('-x', [41, 10, 33], [42, 36, 34], 'brass');
     // the east wall is laid out like a floor
@@ -84,7 +94,7 @@ const def: LevelDef = {
       { type: 'sign', id: 'num', pos: [42, 16, 29.8], dir: '-x', icon: 'number', size: 5 },
       { type: 'sign', id: 'num2', pos: [82, 34.8, 23], dir: '-x', icon: 'exit', size: 2.6 },
       { type: 'sign', id: 's_exit', pos: [92, 29, 23], dir: '-x', icon: 'exit', size: 3 },
-      { type: 'sign', id: 's_plumb', pos: [2, 14, 38.5], dir: '+x', icon: 'plumb', size: 2 }, { type: 'sign', id: 's_plumb2', pos: [82, 14, 38.5], dir: '-x', icon: 'plumb', size: 2 }, { type: 'sign', id: 's_plumb3', pos: [42, 14, 38.5], dir: '-x', icon: 'plumb', size: 2 },
+      { type: 'sign', id: 's_plumb', pos: [2, 14, 38.5], dir: '+x', icon: 'plumb', size: 2 }, { type: 'sign', id: 's_plumb2', pos: [82, 14, 38.5], dir: '-x', icon: 'plumb', size: 2 }, { type: 'sign', id: 's_plumb3', pos: [42, 14, 38.5], dir: '-x', icon: 'plumb', size: 2 }, { type: 'sign', id: 's_plumb5', pos: [42, 24, 38.5], dir: '-x', icon: 'plumb', size: 2 }, { type: 'sign', id: 's_plumb6', pos: [82, 26, 38.5], dir: '-x', icon: 'plumb', size: 2 },
       { type: 'sign', id: 's_plumb4', pos: [9.5, 20, 10], dir: '+z', icon: 'plumb', size: 2 },
       { type: 'sign', id: 's_k', pos: [50, 24.5, 10], dir: '+z', icon: 'gravity', size: 1.8 },
       { type: 'prop', id: 'bob1', model: 'plumbbob', pos: [25, 38, 30], dir: '-y' }, { type: 'prop', id: 'bob2', model: 'plumbbob', pos: [49, 38, 32], dir: '-y' },

@@ -2,15 +2,15 @@ import type { Dir, LevelDef, Mat, Vec3 } from '../types';
 import { ACT4 } from '../themes';
 
 // The room is a die seen from inside. Every side is a floor and carries its number in light: ground 1 (its one pip is the white patch),
-// north 2, west 3, east 4, south 5, top 6. A twenty-metre plumb bob hangs in the middle, with a door in its tip.
+// north 2, west 3, east 4, south 5, top 6. A plumb bob, forty metres of it, hangs in the middle over the one white patch in the ground, with a door in its tip.
 const all = 'be & bs & bw';
 const def: LevelDef = {
   id: 'l18', index: 18, title: 'Six Floors', tagline: 'Down is down. Down is down. Down is... where are you going?',
-  theme: ACT4, size: [68, 68, 79], riftGravity: true, spawn: { pos: [34, 4, 73], yaw: 0 }, par: { time: 150, rifts: 8 },
+  theme: ACT4, size: [68, 68, 79], riftGravity: true, spawn: { pos: [34, 4, 73], yaw: 0, pitch: 30 }, par: { time: 150, rifts: 8 },
   hints: [
     'Everything is lit and you are still on the ground. Which weight should have waited?',
-    'The west button closes your way off the floor. Be off the floor before you press it.',
-    'Take the third cube to the white patch on the north wall. Send it west from there, then move the other rift to the floor patch and follow through the same hole.',
+    'The button on the side with three lights shuts the gate, and the recess behind it is your only way off the ground. Be off the ground before you press it.',
+    'With two buttons down, fire at the patch in the ground from the side with two lights, then walk into the recess behind the gate: you fall to that side, and the third cube is there. Drop it through the framed patch in that side and out of the one in the side with four lights. Then move that second rift to the patch in the ground, right under the tip of the weight, and follow through the same hole.',
   ],
   build(b) {
     b.carve([4, 4, 4], [64, 64, 64], { floor: 'graphite', ceil: 'hull', '+z': 'concrete', '-z': 'void', '+x': 'hull', '-x': 'graphite' });
@@ -26,16 +26,30 @@ const def: LevelDef = {
     for (const y of [10, 20, 30]) for (const [x0, x1] of [[28, 28.3], [39.7, 40]]) b.box([x0, y, 64], [x1, y + 0.35, 77], 'brass');
     b.paint('+x', [28, 4, 64], [29, 42, 65], 'glow').paint('-x', [39, 4, 64], [40, 42, 65], 'glow');
 
-    // the bob
-    b.fill([24, 30, 24], [44, 48, 44], 'hull').fill([27, 27, 27], [41, 30, 41], 'brass').fill([29, 25, 29], [39, 27, 39], 'brass').fill([28, 48, 28], [40, 51, 40], 'brass').fill([31, 51, 31], [37, 54, 37], 'brass');
-    b.box([33.4, 54, 33.4], [34.6, 64, 34.6], 'brass');
-    b.paint('-x', [23, 34, 26], [24, 46, 42], 'ceramic').paint('+z', [26, 31, 44], [42, 35, 45], 'ceramic').paint('-z', [26, 32, 23], [42, 46, 24], 'void').paint('+x', [44, 32, 26], [45, 46, 42], 'void');
-    for (const y of [30, 47.6]) b.box([23.8, y, 23.8], [44.2, y + 0.4, 24], 'brass').box([23.8, y, 44], [44.2, y + 0.4, 44.2], 'brass').box([23.8, y, 24], [24, y + 0.4, 44], 'brass').box([44, y, 24], [44.2, y + 0.4, 44], 'brass');
+    // the bob: sixteen facets round a hollow brass weight. Profile from the tip to the cap as [radius, height]
+    const seg = 16, half = Math.tan(Math.PI / seg), S = [15, 0, 1], W3 = [11, 12, 13]; // facet 0 looks south (+z), 4 east, 8 north, 12 west
+    const course = (r0: number, y0: number, r1: number, y1: number, mat: Mat = 'brass', thick = 0.3, only?: number[], skip: number[] = []) => {
+      const dr = r1 - r0, dy = y1 - y0, L = Math.hypot(dr, dy), r = (r0 + r1) / 2;
+      for (let k = 0; k < seg; k++) { if (only ? !only.includes(k) : skip.includes(k)) continue; const a = k * 2 * Math.PI / seg; b.panel([34 + r * Math.sin(a), (y0 + y1) / 2, 34 + r * Math.cos(a)], a * 180 / Math.PI, -Math.asin(dr / L) * 180 / Math.PI, 2 * Math.max(r0, r1) * half, L, mat, thick); }
+    };
+    const run = (p: [number, number][]) => { for (let i = 0; i + 1 < p.length; i++) course(...p[i], ...p[i + 1]); };
+    run([[3.2, 12], [4.9, 14.8], [7.4, 19], [11, 25]]);                                     // cone
+    course(11, 25, 11, 41, 'brass', 0.3, undefined, S); course(11, 25, 11, 31, 'brass', 0.3, S); course(11, 39, 11, 41, 'brass', 0.3, S); // body, open for the window
+    run([[11, 41], [10.2, 44], [8, 46.6], [4.6, 48.3], [1.6, 49]]);                             // shoulders
+    course(1.6, 49, 1.6, 51.2, 'graphite'); b.box([33, 51.2, 33], [35, 51.5, 35], 'brass').box([33.75, 51.5, 33.75], [34.25, 64, 34.25], 'brass'); // collar and line
+    course(11.09, 24.8, 11.09, 25.3, 'graphite', 0.12); course(11.09, 40.7, 11.09, 41.2, 'graphite', 0.12);
+    course(11.06, 28, 11.06, 40, 'ceramic', 0.08, W3); course(11.06, 25.6, 11.06, 29.4, 'ceramic', 0.08, S);
+    // the rim that holds the square hatch in the round tip
+    for (const s of [-1, 1]) for (const [u0, u1, h] of [[2.2, 2.6, 2.2], [2.6, 3.05, 1.6]]) {
+      const lo = Math.min(s * u0, s * u1), hi = Math.max(s * u0, s * u1); b.box([34 + lo, 12.4, 34 - h], [34 + hi, 13, 34 + h], 'glow').box([34 - h, 12.4, 34 + lo], [34 + h, 13, 34 + hi], 'glow');
+    }
     // shaft, with rings of light, and the last room with its window over everything
-    b.carve([31, 25, 31], [37, 46, 37], { walls: 'hull', floor: 'hull', ceil: 'brass' });
-    for (const y of [28, 32, 36, 40, 44]) for (const d of ['+x', '-x', '+z', '-z'] as const) b.paint(d, [31, y, 31], [37, y + 1, 37], 'glow');
-    b.carve([27, 36, 37], [41, 46, 43], { floor: 'graphite', ceil: 'brass', walls: 'concrete' }).paint('-y', [28, 45, 38], [40, 46, 39], 'glow');
-    b.carve([28, 37, 43], [40, 45, 44], { walls: 'brass', floor: 'brass', ceil: 'brass' }).glass([28, 37, 43.6], [40, 45, 43.75]);
+    b.fill([27, 25, 27], [41, 41, 41], 'graphite');
+    b.carve([31, 25, 31], [37, 40, 37], { walls: 'hull', floor: 'hull', ceil: 'brass' });
+    for (const y of [26, 30, 34, 38]) for (const d of ['+x', '-x', '+z', '-z'] as const) b.paint(d, [31, y, 31], [37, y + 1, 37], 'glow');
+    b.carve([28, 30, 37], [40, 40, 41], { floor: 'graphite', ceil: 'brass', walls: 'concrete' }).paint('-y', [29, 39, 38], [39, 40, 39], 'glow');
+    b.box([27.7, 29.7, 41], [40.3, 30, 43.2], 'graphite').box([27.7, 40, 41], [40.3, 40.3, 43.2], 'brass').box([27.7, 30, 41], [28, 40, 43.2], 'brass').box([40, 30, 41], [40.3, 40, 43.2], 'brass');
+    b.box([28, 30, 43], [40, 31, 43.2], 'brass').box([28, 39, 43], [40, 40, 43.2], 'brass').glass([28, 31, 43.02], [40, 39, 43.17]);
 
     // pips
     const N = [16, 34, 52], pip = (d: '+x' | '-x' | '-y' | '+z' | '-z', u: number, v: number, m: Mat = 'glow') => {
@@ -100,26 +114,26 @@ const def: LevelDef = {
       b.box([4, 63.92, q], [64, 64, q + 0.2], 'brass').box([q, 63.92, 4], [q + 0.2, 64, 64], 'brass');
     }
     for (const x of [14, 54]) for (const z of [14, 54]) for (const y of [15, 53]) b.light({ kind: 'point', pos: [x, y, z], color: '#e8ecff', intensity: 160, radius: 1 });
-    b.light({ kind: 'spot', pos: [34, 24.5, 34], dir: [0, -1, 0], angle: 24, color: '#fff2dc', intensity: 300 });
+    b.light({ kind: 'spot', pos: [34, 11.8, 34], dir: [0, -1, 0], angle: 26, color: '#fff2dc', intensity: 70 });
 
     b.add(
       { type: 'cube', id: 'c1', kind: 'weighted', pos: [31, 4.4, 52] }, { type: 'cube', id: 'c2', kind: 'weighted', pos: [37, 4.4, 52] },
       { type: 'cube', id: 'c3', kind: 'weighted', pos: [44, 20, 4.4], down: '-z' },
       { type: 'button', id: 'be', pos: [64, 5.35, 57], dir: '-x', accepts: 'cube' }, { type: 'button', id: 'bs', pos: [13, 21.5, 64], dir: '-z', accepts: 'cube' }, { type: 'button', id: 'bw', pos: [4, 31.25, 13.7], dir: '+x', accepts: 'cube' },
-      { type: 'door', id: 'hatch', box: { min: [31, 25.2, 31], max: [37, 25.6, 37] }, through: 'y', when: all },
+      { type: 'door', id: 'hatch', box: { min: [31.8, 12.5, 31.8], max: [36.2, 12.9, 36.2] }, through: 'y', when: all },
       { type: 'door', id: 'gate', box: { min: [3.6, 4, 55], max: [4, 8, 59] }, through: 'x', when: '!bw' },
       // the patch behind the gate is a plate that shifts when the gate shuts, so no rift can stay open in there and trap anyone
       { type: 'mover', id: 'plate', size: [1, 3, 2], from: [1, 4, 56], to: [1.2, 4, 56], speed: 1, mat: 'ceramic', when: 'bw' },
       { type: 'plumb', id: 'plNE', box: { min: [60, 4, 4], max: [64, 64, 8] }, down: '-y' }, { type: 'plumb', id: 'plSW', box: { min: [4, 4, 60], max: [8, 64, 64] }, down: '-y' },
       { type: 'plumb', id: 'plS', box: { min: [28, 4, 74], max: [40, 42, 77] }, down: '-y' },
-      { type: 'plumb', id: 'plX', box: { min: [27, 36, 38.5], max: [41, 46, 43] }, down: '-y' },
+      { type: 'plumb', id: 'plX', box: { min: [27, 30, 38.5], max: [41, 40, 43] }, down: '-y' },
       // when the third weight lands the bob lights up: dust falls upwards in the shaft, four beams reach for the four walls
-      { type: 'plumb', id: 'rise', box: { min: [31, 30, 31], max: [37, 45, 37] }, down: '+y', when: all },
-      { type: 'bridge', id: 'rayW', pos: [24, 39, 34], dir: '-x', side: 'z', when: all }, { type: 'bridge', id: 'rayE', pos: [44, 39, 34], dir: '+x', side: 'z', when: all },
-      { type: 'bridge', id: 'rayN', pos: [34, 39, 24], dir: '-z', side: 'x', when: all }, { type: 'bridge', id: 'rayS', pos: [34, 31, 44], dir: '+z', side: 'x', when: all },
-      { type: 'exit', id: 'exit', pos: [29, 36, 40.6], dir: '+x' },
+      { type: 'plumb', id: 'rise', box: { min: [31, 26, 31], max: [37, 39, 37] }, down: '+y', when: all },
+      { type: 'bridge', id: 'rayW', pos: [22.94, 39, 34], dir: '-x', side: 'z', when: all }, { type: 'bridge', id: 'rayE', pos: [45, 39, 34], dir: '+x', side: 'z', when: all },
+      { type: 'bridge', id: 'rayN', pos: [34, 39, 23], dir: '-z', side: 'x', when: all }, { type: 'bridge', id: 'rayS', pos: [34, 27.5, 45.06], dir: '+z', side: 'x', when: all },
+      { type: 'exit', id: 'exit', pos: [29.2, 30, 40.4], dir: '+x' },
       { type: 'trigger', id: 'say1', when: 'bs & be', say: 'l18_mid2' }, { type: 'trigger', id: 'say2', box: { min: [4, 8, 4], max: [60, 60, 6] }, say: 'l18_mid' },
-      { type: 'trigger', id: 'say3', when: all, say: 'l18_open' }, { type: 'trigger', id: 'say4', box: { min: [27, 36, 37], max: [41, 39, 43] }, say: 'l18_top' },
+      { type: 'trigger', id: 'say3', when: all, say: 'l18_open' }, { type: 'trigger', id: 'say4', box: { min: [27, 30, 37], max: [41, 33, 43] }, say: 'l18_top' },
       { type: 'sign', id: 'num', pos: [28, 7.5, 71], dir: '+x', icon: 'number', size: 3 },
       { type: 'sign', id: 's_c', pos: [40, 7, 70], dir: '-x', icon: 'cube', size: 1.6 }, { type: 'sign', id: 's_b', pos: [40, 7, 67.6], dir: '-x', icon: 'button', size: 1.6 },
       { type: 'sign', id: 's_j', pos: [4, 9.4, 57], dir: '+x', icon: 'gravity', size: 1.8 }, { type: 'sign', id: 's_ne', pos: [64, 6.5, 10], dir: '-x', icon: 'plumb', size: 1.8 }, { type: 'sign', id: 's_sw', pos: [4, 14, 62], dir: '+x', icon: 'plumb', size: 1.8 },
@@ -132,7 +146,7 @@ const def: LevelDef = {
       { type: 'prop', id: 'p9', model: 'arch', pos: [64, 34, 40], dir: '-x' }, { type: 'prop', id: 'p10', model: 'bench', pos: [64, 28, 30], dir: '-x' }, { type: 'prop', id: 'p11', model: 'planter', pos: [64, 44, 30], dir: '-x' },
       { type: 'prop', id: 'p12', model: 'arch', pos: [22, 40, 64], dir: '-z' }, { type: 'prop', id: 'p13', model: 'bench', pos: [48, 34, 64], dir: '-z' },
       { type: 'prop', id: 'p14', model: 'arch', pos: [46, 64, 26], dir: '-y' }, { type: 'prop', id: 'p15', model: 'bench', pos: [22, 64, 26], dir: '-y' },
-      { type: 'prop', id: 'bob', model: 'plumbbob', pos: [38, 46, 41.6], dir: '-y' }, { type: 'prop', id: 'chair', model: 'chair', pos: [39.6, 36, 40], yaw: -30 },
+      { type: 'prop', id: 'bob', model: 'plumbbob', pos: [38, 40, 41.4], dir: '-y' }, { type: 'prop', id: 'chair', model: 'chair', pos: [38.8, 30, 40], yaw: -30 },
     );
   },
   *solution(b) {
@@ -150,7 +164,7 @@ const def: LevelDef = {
     yield* b.shoot('a', Z, 0.4); yield* b.shoot('b', X, 0.6);
     yield* b.walk([13, 23, 4]); yield* b.look([13, 21.5, 4]); yield* b.wait(0.4); yield* b.drop(); yield* b.until(() => b.on('bw'), 'west button', 8); yield* b.wait(1.5);
     yield* b.shoot('b', Y, 0.8); yield* b.enter('a'); yield* b.land();
-    yield* b.walk([34, 46, 40], { run: true }); yield* b.land(); yield* b.exit();
+    yield* b.walk([34, 40, 40], { run: true }); yield* b.land(); yield* b.exit();
   },
 };
 export default def;

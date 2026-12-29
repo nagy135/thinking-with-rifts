@@ -9,7 +9,7 @@ const def: LevelDef = {
   hints: [
     'Count who needs to be where. Do you all need the same floor?',
     'A cube falling through a rift takes its own new down. You can stay behind.',
-    'Send one cube from the floor patch to the west wall. Carry the other to the east wall, drop it into the patch there and let it come out of the floor.',
+    'Link the framed patch in the floor with the one at the end of the long lying cage and drop a cube into the floor: it falls along the cage onto the plates. Then link the floor with the framed patch on the wall with the number, and fall through with the other cube. You now stand on the wall with the lift door. Link the patch beside you there with the floor again and drop the cube in: it falls to the ceiling.',
   ],
   build(b) {
     b.defaults = { floor: 'hull', ceil: 'hull', walls: 'hull' };
@@ -47,15 +47,15 @@ const def: LevelDef = {
     const ringX = (dir: '+x' | '-x', at: number, y0: number, y1: number, z0: number, z1: number) => b.paint(dir, [at, y0, z0], [at + 1, y0 + 1, z1], 'glow').paint(dir, [at, y1 - 1, z0], [at + 1, y1, z1], 'glow').paint(dir, [at, y0, z0], [at + 1, y1, z0 + 1], 'glow').paint(dir, [at, y0, z1 - 1], [at + 1, y1, z1], 'glow');
     const ringY = (dir: '+y' | '-y', at: number, x0: number, x1: number, z0: number, z1: number) => b.paint(dir, [x0, at, z0], [x1, at + 1, z0 + 1], 'glow').paint(dir, [x0, at, z1 - 1], [x1, at + 1, z1], 'glow').paint(dir, [x0, at, z0], [x0 + 1, at + 1, z1], 'glow').paint(dir, [x1 - 1, at, z0], [x1, at + 1, z1], 'glow');
     ringX('+x', 6, 16, 26, 24, 34); ringY('-y', 35, 23, 33, 14, 24); ringX('-x', 53, 24, 34, 6, 16);
-    b.paint('+y', [6, 2, 2], [54, 3, 3], 'glow').paint('+y', [6, 2, 39], [54, 3, 40], 'glow');
+    for (const [d, z] of [['+z', 2], ['-z', 39]] as const) b.paint(d, [6, 2, z], [54, 3, z + 1], 'brass').paint(d, [6, 3, z], [54, 4, z + 1], 'glow'); // low on the walls: strips in the floor bleached it
     for (const y of [2, 13]) b.paint('+x', [6, y, 36], [7, y + 9, 37], 'glow');
     for (const z of [22, 36]) b.paint('-x', [53, 4, z], [54, 18, z + 1], 'glow');
 
-    // Four white posts stand on each shrine floor, whichever way that floor points
+    // Four structural posts with a lamp on top stand on each shrine floor, whichever way that floor points
     for (const s of [-3.2, 3.2]) for (const t of [-3.2, 3.2]) {
       const post = (o: [number, number, number], ax: 0 | 1, d: 1 | -1) => {
         const seg = (a: number, e: number, r: number, m: 'ceramic' | 'brass' | 'glow') => { const lo: [number, number, number] = [o[0] - r, o[1] - r, o[2] - r], hi: [number, number, number] = [o[0] + r, o[1] + r, o[2] + r]; lo[ax] = Math.min(o[ax] + d * a, o[ax] + d * e); hi[ax] = Math.max(o[ax] + d * a, o[ax] + d * e); b.box(lo, hi, m); };
-        seg(0, 0.4, 0.45, 'brass'); seg(0.4, 4.4, 0.25, 'ceramic'); seg(4.4, 4.9, 0.32, 'glow');
+        seg(0, 0.4, 0.45, 'brass'); seg(0.4, 4.4, 0.25, 'brass'); seg(4.4, 4.9, 0.32, 'glow');
       };
       post([6, 21 + s, 29 + t], 0, 1); post([28 + s, 36, 19 + t], 1, -1); post([54, 29 + s, 11 + t], 0, -1);
     }

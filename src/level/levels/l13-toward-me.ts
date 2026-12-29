@@ -7,9 +7,9 @@ const def: LevelDef = {
   id: 'l13', index: 13, title: 'Toward Me', tagline: 'It is not falling after you. It is falling toward where you were.',
   theme: ACT4, size: [50, 42, 62], riftGravity: true, spawn: { pos: [23, 13, 52.5], yaw: -6 }, par: { time: 60, rifts: 3 },
   hints: [
-    'You landed behind yourself. Behind whom, exactly?',
-    'A rift in a floor drops you toward the side it was fired from. Where could you stand to be north of the pillar?',
-    'Fire at the pillar from the east ledge and walk into the south wall: that takes you to the east wall and the balcony. Fire at the pillar again from the balcony, then walk into the south wall once more.',
+    'You fell past the pillar and landed where you had been standing. What did the rift remember?',
+    'A rift on top of the pillar throws you toward the side it was fired from. To fall toward the doorway high in the wall, you have to fire from under that wall. First find a way up to the balcony there.',
+    'From the start, take the ledge on the right, fire at the pillar, then fire at the framed white door in the wall behind the start and walk in: you fall to the wall above that ledge. Walk along it to the balcony. Fire at the pillar from there, go back and use the white door again.',
   ],
   build(b) {
     b.defaults = { floor: 'hull', ceil: 'hull', walls: 'hull' };
@@ -42,11 +42,11 @@ const def: LevelDef = {
     panes('-z', 57, [17, 27, 37, 46], [12, 20, 28, 36]);
     panes('-y', 35, [3, 14, 25, 36, 46], [15, 26, 37, 48, 58]);
 
-    // white ribs, half a metre wide: portal frames that carry the panes (far too slim for a rift, low enough to step over)
-    for (const z of [25.5, 47.5]) b.box([2, 10, z - 0.25], [2.3, 36, z + 0.25], 'ceramic').box([2.3, 35.7, z - 0.25], [45.7, 36, z + 0.25], 'ceramic');
-    for (const z of [31.5, 42.5]) b.box([45.7, 10, z - 0.25], [46, 36, z + 0.25], 'ceramic');
-    for (const x of [15.5, 25.5, 35.5]) b.box([x - 0.25, 10, 14], [x + 0.25, 35.7, 14.3], 'ceramic');
-    for (const x of [16.5, 26.5, 36.5]) b.box([x - 0.25, 10, 57.7], [x + 0.25, 35.7, 58], 'ceramic');
+    // structural ribs: portal frames that carry the panes (never white: they take no rift; low enough to step over)
+    for (const z of [25.5, 47.5]) b.box([2, 10, z - 0.25], [2.3, 36, z + 0.25], 'brass').box([2.3, 35.7, z - 0.25], [45.7, 36, z + 0.25], 'brass');
+    for (const z of [31.5, 42.5]) b.box([45.7, 10, z - 0.25], [46, 36, z + 0.25], 'brass');
+    for (const x of [15.5, 25.5, 35.5]) b.box([x - 0.25, 10, 14], [x + 0.25, 35.7, 14.3], 'brass');
+    for (const x of [16.5, 26.5, 36.5]) b.box([x - 0.25, 10, 57.7], [x + 0.25, 35.7, 58], 'brass');
     // raised start: from up here the pillar, the balcony and the mouth fit into one view
     b.fill([19, 10, 50], [27, 13, 58], { top: 'brass', sides: 'graphite' }).stairs([15.4, 10, 51.5], 3, 3, '+x', 'graphite'); b.paint('-z', [20, 10, 49], [26, 11, 50], 'glow');
     // glow lines: the four compass axes run out from the pillar over floor, walls and ceiling

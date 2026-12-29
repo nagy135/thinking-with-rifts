@@ -28,11 +28,11 @@ function flat(b: LevelBuilder, x0: number, y0: number, north: boolean, kind: num
 
 const def: LevelDef = {
   id: 'l16', index: 16, title: 'The Tower Is Lying Down', tagline: 'This facility has no tall shafts. I checked. I checked in one direction.',
-  theme: ACT4, size: [70, 42, 82], riftGravity: true, spawn: { pos: [37, 16, 12.5], yaw: 188 }, par: { time: 60, rifts: 4 },
+  theme: ACT4, size: [70, 42, 82], riftGravity: true, spawn: { pos: [45.5, 16, 20], yaw: 178 }, par: { time: 60, rifts: 4 },
   hints: [
     'You need a longer drop. What is the longest distance in this building? Do not confuse it with the tallest.',
-    'Fall along the hall. Then fall along it again, without stopping in between, before you leave it.',
-    'Link the two small white patches that face each other at the ends of the hall and drop into the lower one. While you fall, move the upper opening to the big white square beside the chasm.',
+    'Two small white patches face each other from the ends of the hall. Link them and you never stop falling. The big framed square above the start faces the chasm: that is where you want to come out.',
+    'Link the white floor at one end with the small patch above it and fall along the hall. At the far end, move the rift from the white floor to the small patch there and drop in: now you fall the whole length again. While you fall past the start, put the other rift on the big framed square opposite the chasm.',
   ],
   build(b) {
     b.defaults = { floor: 'graphite', ceil: 'graphite', walls: 'hull' };
@@ -51,15 +51,18 @@ const def: LevelDef = {
       b.paint('+y', [x, 16, 10], [x + 1, 17, 24], 'brass');
     }
     for (let x = 3; x < 60; x += 8) b.paint('-y', [x === 3 ? 2 : x, 37, 13], [Math.min(x + 7, 62), 38, 21], 'void');
-    for (const [x, y, k] of [[11, 18, 0], [19, 18, 1], [27, 18, 2], [35, 18, 1], [43, 18, 0], [51, 18, 2], [11, 29, 1], [51, 29, 0]] as const) flat(b, x + 0, y, true, k);
+    for (const [x, y, k] of [[11, 18, 0], [19, 18, 1], [27, 18, 2], [35, 18, 1], [51, 18, 2], [11, 29, 1], [51, 29, 0]] as const) flat(b, x + 0, y, true, k);
     for (const [x, y, k] of [[3, 18, 1], [11, 18, 2], [19, 18, 0], [3, 29, 2], [11, 29, 0], [19, 29, 1], [57, 18, 1], [57, 29, 2]] as const) if (x < 57) flat(b, x, y, false, k);
 
     // rifts: a white foyer, the two patches that face each other over 64 m, the big square opposite the chasm and its idle twin
     b.paint('+y', [4, 16, 12], [10, 17, 22], 'ceramic').paint('+y', [11, 16, 12], [18, 17, 22], 'ceramic');
-    b.paint('+x', [2, 23, 15], [3, 28, 19], 'brass').paint('+x', [2, 24, 16], [3, 27, 18], 'ceramic');
+    b.paint('+x', [2, 24, 16], [3, 27, 18], 'ceramic');
+    b.box([2, 23.8, 15.8], [2.05, 24, 18.2], 'brass').box([2, 27, 15.8], [2.05, 27.2, 18.2], 'brass').box([2, 24, 15.8], [2.05, 27, 16], 'brass').box([2, 24, 18], [2.05, 27, 18.2], 'brass');
     b.paint('-x', [65, 16, 15], [66, 27, 19], 'brass').paint('-x', [65, 17, 16], [66, 23, 18], 'graphite').paint('-x', [65, 24, 16], [66, 27, 18], 'ceramic');
     b.paint('+x', [2, 16, 10], [3, 38, 11], 'glow').paint('+x', [2, 16, 23], [3, 38, 24], 'glow').paint('+x', [2, 37, 11], [3, 38, 23], 'glow');
-    for (const x of [27, 43]) b.paint('+z', [x, 27, 10], [x + 7, 34, 11], 'brass').paint('+z', [x + 1, 28, 10], [x + 6, 33, 11], 'ceramic');
+    b.paint('+z', [43, 27, 10], [50, 34, 11], 'brass').paint('+z', [44, 28, 10], [49, 33, 11], 'ceramic').paint('+z', [29, 29, 10], [32, 32, 11], 'ceramic');
+    // from the lip of the chasm a line runs back over the ledge and up the bare wall to the big square
+    b.paint('+y', [46, 16, 10], [47, 17, 24], 'brass').paint('+z', [46, 16, 10], [47, 27, 11], 'brass');
 
     // the chasm: a cross-shaft with nothing on three sides
     for (const [z0, z1] of [[27, 35], [36, 44], [45, 53], [54, 61]] as const) {
@@ -73,9 +76,13 @@ const def: LevelDef = {
     b.paint('-z', [34, 16, 61], [54, 18, 62], 'glow').paint('-z', [36, 20, 77], [52, 36, 78], 'void').paint('-z', [34, 37, 77], [54, 38, 78], 'glow');
     for (const x0 of [34, 53]) b.paint(x0 === 34 ? '+x' : '-x', [x0, 20, 64], [x0 + 1, 36, 76], 'void').paint(x0 === 34 ? '+x' : '-x', [x0, 18, 62], [x0 + 1, 19, 78], 'glow');
     b.paint('+z', [36, 5, 24], [52, 15, 25], 'void');
+    // the gravity curtain hangs in a portal: jambs, lintel and sill, seen from the hall and from inside the shaft
+    b.paint('-z', [33, 16, 23], [34, 38, 24], 'brass').paint('-z', [54, 16, 23], [55, 38, 24], 'brass').paint('-y', [33, 37, 22], [55, 38, 24], 'brass').paint('-y', [34, 37, 24], [54, 38, 26], 'brass');
+    b.paint('+x', [34, 4, 24], [35, 38, 26], 'brass').paint('-x', [53, 4, 24], [54, 38, 26], 'brass').paint('+y', [34, 4, 24], [54, 5, 26], 'brass');
+    for (const z of [24.02, 25.9]) b.box([34, 4, z], [34.06, 38, z + 0.08], 'glow').box([53.94, 4, z], [54, 38, z + 0.08], 'glow').box([34, 37.94, z], [54, 38, z + 0.08], 'glow');
 
     b.light({ kind: 'spot', pos: [44, 36, 70], dir: [0, -1, 0.1], angle: 40, color: '#ffffff', intensity: 700 });
-    b.light({ kind: 'spot', pos: [45.5, 35, 20], dir: [0, -0.45, -0.9], angle: 30, color: '#ffffff', intensity: 260 }).light({ kind: 'spot', pos: [29.5, 35, 20], dir: [0, -0.45, -0.9], angle: 30, color: '#ffffff', intensity: 200 });
+    b.light({ kind: 'spot', pos: [45.5, 35, 20], dir: [0.1, -0.45, -0.9], angle: 26, color: '#ffffff', intensity: 480 });
     b.light({ kind: 'spot', pos: [11, 30, 17], dir: [-1, -0.5, 0], angle: 26, color: '#ffffff', intensity: 220 }).light({ kind: 'spot', pos: [54, 27, 17], dir: [1, -0.15, 0], angle: 22, color: '#ffffff', intensity: 300 });
     b.light({ kind: 'point', pos: [44, 8, 48], color: '#ffd9a0', intensity: 60 });
 
@@ -88,10 +95,11 @@ const def: LevelDef = {
       { type: 'exit', id: 'exit', pos: [44, 18, 75], dir: '-z' },
       { type: 'trigger', id: 'at_foot', box: { min: [64, 20, 15], max: [66, 27, 19] } },
       { type: 'trigger', id: 'say_loop', box: { min: [4, 22, 14], max: [12, 29, 20] }, when: 'at_foot', say: 'l16_mid' },
-      { type: 'trigger', id: 'say_pit', box: { min: [34, 4, 40], max: [54, 6, 78] }, say: 'l16_pit' },
+      { type: 'trigger', id: 'say_pit', box: { min: [34, 4, 40], max: [54, 6, 78] }, say: 'l16_pit' }, { type: 'trigger', id: 'short', box: { min: [34, 4, 28], max: [54, 6, 62] }, when: 'say_flight', toast: 'One length of the hall carries you this far. The ledge is further.' },
       { type: 'trigger', id: 'say_flight', box: { min: [34, 20, 40], max: [54, 38, 62] }, say: 'l16_mid2' },
       { type: 'sign', id: 'num', pos: [44, 11, 62], dir: '-z', icon: 'number', size: 7 },
-      { type: 'sign', id: 's_fling', pos: [51, 27.6, 10], dir: '+z', icon: 'fling', size: 1.4 },
+      { type: 'sign', id: 's_fling', pos: [44.4, 23.6, 10], dir: '+z', icon: 'fling', size: 2.4 },
+      { type: 'sign', id: 's_curt1', pos: [32.2, 19, 24], dir: '-z', icon: 'plumb', size: 2 }, { type: 'sign', id: 's_curt2', pos: [55.8, 19, 24], dir: '-z', icon: 'plumb', size: 2 },
       { type: 'sign', id: 's_foot', pos: [66, 21.5, 17], dir: '-x', icon: 'arrow_up', size: 1.4 },
       { type: 'sign', id: 's_plumb', pos: [62, 20, 13], dir: '-x', icon: 'plumb', size: 1.6 }, { type: 'sign', id: 's_plumbw', pos: [2, 21, 21.5], dir: '+x', icon: 'plumb', size: 1.6 },
       { type: 'sign', id: 's_pad', pos: [44, 4, 51.4], dir: '+y', icon: 'pad', size: 1.8 },
