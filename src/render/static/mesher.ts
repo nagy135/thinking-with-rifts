@@ -4,6 +4,8 @@ import { RIFTABLE, type BrushDef, type Mat, type ThemeDef, type Vec3 } from '../
 
 /** bump to invalidate every bake */
 export const MESH_VERSION = 9;
+/** the same for the station alone */
+const STATION_VERSION = 4;
 export const PAD = 2;
 /** drawn 1.5 mm.. above coplanar rock so that flush brushes do not z-fight */
 const FLUSH = 0.003;
@@ -177,7 +179,7 @@ function markSkylights(level: LevelBuilder, quads: Quad[]) {
 }
 
 function hashOf(level: LevelBuilder, t: Pick<ThemeDef, 'look' | 'sun' | 'sky' | 'glow'>, density: number): string {
-  const theme = [t.look, t.sun, t.sky, t.glow]; // fog and exposure do not touch the bake
+  const theme = [t.look, t.sun, t.sky, t.glow, ...(t.look === 'meridian' ? [STATION_VERSION] : [])]; // fog and exposure do not touch the bake
   let a = 0x811c9dc5, b = 0x1b873593;
   const mix = (x: number) => { a = Math.imul(a ^ x, 0x01000193); b = Math.imul((b << 5 | b >>> 27) ^ x, 0x5bd1e995); };
   const str = (s: string) => { for (let i = 0; i < s.length; i++) mix(s.charCodeAt(i)); };
@@ -235,7 +237,7 @@ export function buildGroups(m: StaticMesh): Map<GroupKey, GroupData> {
     for (const [a, b] of [[0, 0], [1, 0], [1, 1], [0, 1]]) {
       const x = a ? q.w + E : -E, y = b ? q.h + E : -E;
       c.push(mad(mad(q.o, q.u, x), q.v, y)); uv.push(lamp ? [q.w < 0.7 ? 0.6 : q.pu + x, q.h < 0.7 ? 0.6 : q.pv + y] : [q.pu + x, q.pv + y]);
-      lm.push([(q.lx + x / q.w * q.lw) / m.atlasW, (q.ly + y / q.h * q.lh) / m.atlasH]);
+      lm.push(q.mat === 'glow' ? [x / q.w, y / q.h] : [(q.lx + x / q.w * q.lw) / m.atlasW, (q.ly + y / q.h * q.lh) / m.atlasH]);
     }
     pushQuad(get(q.mat), c, q.n, q.u, uv, lm);
   }

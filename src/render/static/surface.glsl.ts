@@ -3,11 +3,12 @@
 import type { Look } from '../../level/types';
 import { BUREAU } from './looks/bureau.glsl';
 import { INK } from './looks/ink.glsl';
+import { MERIDIAN } from './looks/meridian.glsl';
 import { BARS } from './looks/openings';
 import { TIDAL } from './looks/tidal.glsl';
 
 export const SURFACE_PARS = /* glsl */`
-uniform sampler2D uDetail; uniform float uTime; uniform vec3 uGlow; uniform vec3 uGlowShow; uniform vec3 uMull;
+uniform sampler2D uDetail; uniform float uTime; uniform vec3 uGlow; uniform vec3 uGlowShow; uniform vec4 uMull;
 struct Surf { vec3 alb; float rough; float metal; vec2 tilt; vec3 emit; };
 float h12(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 vec2 h22(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yzx + 33.33); return fract((q.xx + q.yz) * q.zy); }
@@ -31,4 +32,4 @@ vec2 chips(vec2 p, float f) {
 }
 ${BARS}`;
 
-export const SURFACES: Record<Look, Record<string, string>> = { bureau: BUREAU, tidal: TIDAL, ink: INK, meridian: BUREAU };
+export const SURFACES: Record<Look, Record<string, string>> = { bureau: BUREAU, tidal: TIDAL, ink: INK, meridian: MERIDIAN };

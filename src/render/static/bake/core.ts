@@ -3,7 +3,7 @@
 // Neighbouring texels use interleaved sample sets, so a phase-exact 5x5 filter removes the noise.
 import { DIR_VEC, DIRS, LevelBuilder, MATS } from '../../../level/builder';
 import type { BrushDef, LightDef, Look, Mat, ThemeDef, Vec3 } from '../../../level/types';
-import { MULLION_PASS } from '../looks/openings';
+import { MULLION_PASS, cornerOf } from '../looks/openings';
 import { buildMesh, dot, inObb, isOpening, lightmapped, type StaticMesh } from '../mesher';
 
 export interface BakeInput {
@@ -22,8 +22,8 @@ export const ALBEDO: Record<Look, Record<Mat, Vec3> & { /** floors of graphite a
     concrete: [0.21, 0.20, 0.185], concreteFloor: [0.21, 0.20, 0.185], brass: [0.57, 0.092, 0.027], hull: [0.035, 0.034, 0.034], spring: [0.3, 0.2, 0.1], glow: [0.5, 0.45, 0.36], void: [0, 0, 0],
   },
   meridian: {
-    ceramic: [0.78, 0.70, 0.575], tile: [0.73, 0.665, 0.55], plaster: [0.675, 0.645, 0.58], graphite: [0.123, 0.055, 0.026], graphiteFloor: [0.030, 0.064, 0.119],
-    concrete: [0.21, 0.20, 0.185], concreteFloor: [0.21, 0.20, 0.185], brass: [0.57, 0.092, 0.027], hull: [0.035, 0.034, 0.034], spring: [0.3, 0.2, 0.1], glow: [0.5, 0.45, 0.36], void: [0, 0, 0],
+    ceramic: [0.754, 0.758, 0.765], tile: [0.750, 0.754, 0.762], plaster: [0.748, 0.752, 0.760], graphite: [0.052, 0.054, 0.066], graphiteFloor: [0.032, 0.032, 0.037],
+    concrete: [0.050, 0.053, 0.077], concreteFloor: [0.034, 0.032, 0.043], brass: [0.50, 0.31, 0.12], hull: [0.046, 0.052, 0.067], spring: [0.3, 0.2, 0.1], glow: [0.40, 0.34, 0.26], void: [0, 0, 0],
   },
   tidal: {
     ceramic: [0.66, 0.65, 0.58], tile: [0.63, 0.64, 0.59], plaster: [0.64, 0.625, 0.55], graphite: [0.016, 0.073, 0.070], graphiteFloor: [0.048, 0.054, 0.058],
@@ -37,6 +37,10 @@ export const ALBEDO: Record<Look, Record<Mat, Vec3> & { /** floors of graphite a
 export const albedoOf = (look: Look, mat: Mat, ny: number): Vec3 => { const a = ALBEDO[look]; return ny > 0.5 && mat === 'graphite' ? a.graphiteFloor : ny > 0.5 && mat === 'concrete' ? a.concreteFloor : a[mat]; };
 /** light of the sky that a skylight and a window give, as a share of the glow panels */
 export function openingGlow(t: ThemeDef, window: boolean): Vec3 {
+  if (t.look === 'meridian') { // planet light: half the colour of what hangs outside, half the colour of its star
+    const a = srgb(t.sky.bottom), b = srgb(t.sun?.color ?? '#ffffff'), y = (c: Vec3) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2], e = t.glow.intensity * y(srgb(t.glow.color)) * (window ? 0.24 : 0.34);
+    return a.map((v, i) => (v / y(a) * 0.28 + b[i] / y(b) * 0.72) * e) as Vec3;
+  }
   const g = srgb(t.glow.color), s = srgb(t.sky.top), l = (c: Vec3) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2], k = t.glow.intensity * (window ? 0.35 : 1);
   return g.map((v, i) => (v * 0.6 + s[i] * l(g) / l(s) * 0.4) * k) as Vec3;
 }
@@ -267,7 +271,9 @@ export class Baker {
   private hitOpening = -1;
   private sunAt(x: number, y: number, z: number, e: number, f: number): number {
     const d = this.sun!.d, a = 0.0046 * e, b = 0.0046 * f, dx = d[0] + a, dy = d[1] + b, dz = d[2] - a, l = 1 / Math.hypot(dx, dy, dz), h = this.trace(x, y, z, dx * l, dy * l, dz * l, 1e9);
-    if (h < 0 || !isOpening(this.mesh.quads[h])) return 0; this.hitOpening = h; return this.trans;
+    if (h < 0 || !isOpening(this.mesh.quads[h])) return 0; this.hitOpening = h; const o = this.mesh.quads[h], R = this.input.theme.look === 'meridian' ? cornerOf(o.w, o.h, Math.abs(o.n[1]) < 0.5) : 0;
+    if (R) { const t = this.hitT, p: Vec3 = [x + dx * l * t - o.o[0], y + dy * l * t - o.o[1], z + dz * l * t - o.o[2]], u = dot(p, o.u), v = dot(p, o.v); if (Math.min(u, o.w - u) + Math.min(v, o.h - v) < R + 0.15) return 0; }
+    return this.trans;
   }
   private doSun(q: number, r0: number, r1: number) {
     const s = this.sun, c = this.mesh.quads[q]; if (!s || dot(s.d, c.n) <= 0.01) return;

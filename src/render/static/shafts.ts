@@ -8,7 +8,7 @@ import { cross, dot, isOpening, type StaticMesh } from './mesher';
 import { FOG_PARS } from './probe';
 import { SURFACE_PARS } from './surface.glsl';
 
-const STRENGTH = { bureau: 0.0036, tidal: 0.0110, ink: 0, meridian: 0.0050 }, STRIP = 2;
+const STRENGTH = { bureau: 0.0036, tidal: 0.0110, ink: 0, meridian: 0.0042 }, STRIP = 2;
 
 export function createShafts(m: StaticMesh, L: LevelBuilder, def: LevelDef): Mesh | null {
   const sun = def.theme.sun, k = STRENGTH[def.theme.look]; if (!sun || !k) return null;
@@ -28,13 +28,13 @@ export function createShafts(m: StaticMesh, L: LevelBuilder, def: LevelDef): Mes
   if (!idx.length) return null;
   const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('normal', new BufferAttribute(new Float32Array(nor), 3)); g.setAttribute('aQ', new BufferAttribute(new Float32Array(q4), 4)); g.setIndex(idx);
   const mat = new ShaderMaterial({
-    name: 'static-shafts', transparent: true, depthWrite: false, side: DoubleSide, blending: AdditiveBlending, uniforms: { ...levelUniforms, uK: { value: k } },
+    name: 'static-shafts', transparent: true, depthWrite: false, side: DoubleSide, blending: AdditiveBlending, uniforms: { ...levelUniforms, uK: { value: k }, /** metres until a shaft is there: windows of the station stay clear */ uFade: { value: def.theme.look === 'meridian' ? 5 : 1 } },
     vertexShader: /* glsl */`attribute vec4 aQ; varying vec3 vW; varying vec3 vN; varying vec4 vQ; void main() { vW = position; vN = normal; vQ = aQ; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }`,
-    fragmentShader: /* glsl */`uniform vec3 uSunCol; uniform float uK; varying vec3 vW; varying vec3 vN; varying vec4 vQ;
+    fragmentShader: /* glsl */`uniform vec3 uSunCol; uniform float uK, uFade; varying vec3 vW; varying vec3 vN; varying vec4 vQ;
     ${SURFACE_PARS}${FOG_PARS}
     void main() {
       vec3 V = vW - cameraPosition; float D = length(V), face = smoothstep(0.12, 0.65, abs(dot(V / D, vN))), P = vQ.w > 0.5 ? uMull.y : uMull.x, x = abs(mod(vQ.x + P * 0.5, P) - P * 0.5), blur = 0.10 + vQ.y * 0.03;
-      float panes = mix(0.45, 1.0, smoothstep(0.0, blur + 0.12, x)), a = uK * face * panes * exp(-vQ.y * 0.055) * smoothstep(0.0, 1.0, vQ.y) * smoothstep(0.0, 0.5, vQ.z + 0.05) * smoothstep(0.6, 5.0, D) * (1.0 - fogAmount(vW)) * (0.8 + 0.2 * sin(vQ.x * 2.3 + uTime * 0.21) * sin(vQ.x * 0.9 - uTime * 0.13));
+      float panes = mix(0.45, 1.0, smoothstep(0.0, blur + 0.12, x)), a = uK * face * panes * exp(-vQ.y * 0.055) * smoothstep(0.0, uFade, vQ.y) * smoothstep(0.0, 0.5, vQ.z + 0.05) * smoothstep(0.6, 5.0, D) * (1.0 - fogAmount(vW)) * (0.8 + 0.2 * sin(vQ.x * 2.3 + uTime * 0.21) * sin(vQ.x * 0.9 - uTime * 0.13));
       gl_FragColor = vec4(uSunCol * a, 1.0);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>

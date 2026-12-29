@@ -41,7 +41,7 @@ const cache = new Map<string, LevelDef>();
 export function styled(def: LevelDef, style: Style): LevelDef {
   if (style === 'acts') return def; const have = cache.get(def.id); if (have) return have;
   const outside = OUTSIDE[def.id] ?? 'earth', L = LIGHT[outside], sun = L.sun && { ...L.sun, dir: def.theme.sun?.dir ?? L.sun.dir };
-  const out: LevelDef = { ...def, theme: { act: def.theme.act, look: 'meridian', outside, sun, sky: L.sky, fog: L.fog, glow: { color: '#ffc98a', intensity: 10 }, exposure: 1 } };
+  const out: LevelDef = { ...def, theme: { act: def.theme.act, look: 'meridian', outside, sun, sky: L.sky, fog: L.fog, glow: { color: '#fff2e2', intensity: 10 }, exposure: 1 } };
   cache.set(def.id, out); return out;
 }
 /** file of the baked light under public/lightmaps/<id>/ */
