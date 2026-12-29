@@ -9,7 +9,7 @@ const def: LevelDef = {
   hints: [
     'Notice where you land, not where you come out.',
     'Fall into a rift, and whatever faces the exit becomes your floor. The lift is above the ceiling, so you want to land up there.',
-    'Drop through the floor patch and out of the white strip on the west wall. You land on the street. Drop into the white patch there, and come out of the floor patch.',
+    'Drop through the floor patch and out of the tall white strip on the wall behind the starting point. You land on the street. Drop into the white patch there, and come out of the floor patch.',
   ],
   build(b) {
     b.carve([2, 2, 11], [62, 28, 39]);

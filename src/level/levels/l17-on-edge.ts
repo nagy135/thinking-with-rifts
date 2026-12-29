@@ -9,7 +9,7 @@ const def: LevelDef = {
   hints: [
     'The bridge is there. It is just not lying the way you are.',
     'If both shots are fired with the same down, the bridge stays as it was. Make the downs differ.',
-    'Fire at the framed patch in the loft while standing on the wall, and press the switch up there: it opens the gate below. Then fire at the framed patch at the north end of the road while standing on the ground.',
+    'Fire at the framed patch in the loft while standing on the wall, and press the switch up there: it opens the gate below. Then fire at the framed patch beyond the crack, where the road ends, while standing on the ground.',
   ],
   build(b) {
     b.carve([2, 2, 2], [50, 20, 60], { floor: 'graphite', ceil: 'hull', walls: 'hull' });
