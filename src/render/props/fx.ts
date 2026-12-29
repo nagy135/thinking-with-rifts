@@ -8,6 +8,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import type { LevelBuilder } from '../../level/builder';
 import type { BeamSeg } from '../../sim/state';
 import { FOG_PARS, fogUniforms } from '../static/probe';
+import { currentLook } from './kit';
 import { clock } from './material';
 
 export const COL = { mint: new Color('#2ff3c0'), coral: new Color('#ff3d81'), amber: new Color('#ffb347'), white: new Color('#ffffff'), laser: new Color('#ff5320'), flow: new Color('#4aa3ff'), back: new Color('#ff9a3d'), red: new Color('#ff3018') };
@@ -131,6 +132,17 @@ void main() { vec2 q = vQ; vec2 e = vH - abs(q); float edge = exp(-min(e.x, e.y)
     vec2 d = vec2(q.x + q.y, q.x - q.y) * 3.2; float l = max(line(d.x, .07), line(d.y, .07)); vec2 id = floor(d + .5); float nd = smoothstep(.22, .1, length(fract(d + .5) - .5)); float pul = pow(.5 + .5 * sin(h21(floor(d)) * 6.28 + t * 2.), 3.);
     vec3 b = vK.x > .5 ? vec3(1., .4, .06) : vec3(.35, .5, 1.); c += b * (.12 + l * .55 + pul * .14 + edge * .9 + nd * .5); al = max(al, .55 + .25 * l); }
   emit(c * vK.w, al * vK.w); }`;
+// Skin of a gravity curtain: V points along the field's down. A lit line with a dark hem (so it reads on pale walls too) and a thin sheet of falling plumb lines.
+// iK: 1 on the faces where down points along the sheet, strength, metres between two falling lines
+const SKIN_F = `varying vec2 vQ; varying vec2 vH; varying vec4 vK;
+void main() { vec2 q = vQ, e = vH - abs(q); float m = min(e.x, e.y), px = fwidth(m), w = max(.022, px * .9), t = uClock; vec3 V = cameraPosition - vWpos; float near = smoothstep(.15, 1.6, length(V));
+  float line = smoothstep(w + px, w, m), hem = smoothstep(w * 4. + .03, w, m); vec3 gold = vec3(1., .66, .22); vec3 c = vec3(0.); float al = 0.;
+  if (vK.x > .5) { float n = max(1., floor(vH.x * 2. / vK.z)), u = (q.x / vH.x * .5 + .5) * n, id = floor(u), h = h11(id * 1.7 + vH.x), len = 2.6 + 1.6 * h; float s = (q.y + vH.y - t * (1.1 + .7 * h)) / len + h * 7., f = fract(s), x = abs(fract(u) - .5) * vK.z, ax = fwidth(u) * vK.z;
+    float tail = smoothstep(.25, .92, f) * smoothstep(1., .985, f), wd = .006 + .022 * smoothstep(.86, .93, f) * smoothstep(1., .95, f); float st = smoothstep(wd + ax, wd - ax * .3, x) * tail * clamp(.02 / max(ax, .001), .25, 1.);
+    float sheen = pow(.5 + .5 * sin((q.y - t * 1.4) * 1.9 + sin(q.x * .8) * .7), 6.);
+    c += gold * (.035 + .05 * sheen + st * 1.15); al += .05 + .04 * sheen + st * .55; }
+  else { float r = max(abs(q.x) / vH.x, abs(q.y) / vH.y), a = fwidth(r) * 1.5, k = abs(fract(r * 2. - t * .22) - .5); c += gold * smoothstep(.47 - a, .5, k) * .35; al += .05; }
+  c = c * near + (gold * 1.5 + vec3(.5, .45, .3)) * line; al = mix(al * near, .55, hem * (1. - line)) + line * .8; emit(c * vK.y, clamp(al, 0., 1.) * vK.y); }`;
 
 const MOTE_V = `attribute vec3 iMin, iSize, iDown; attribute vec4 iS; varying vec2 vQ; varying float vA;
 void main() { vec3 ab = abs(iDown); float len = dot(iSize, ab); float sp = .5 + .7 * iS.w; float t = fract(iS.z + uClock * sp / len); vec3 sd = iDown.y != 0. ? vec3(iS.x, 0., iS.y) : iDown.x != 0. ? vec3(0., iS.x, iS.y) : vec3(iS.x, iS.y, 0.);
@@ -147,14 +159,30 @@ const SHADOW_F = `varying vec2 vQ; varying float vA; void main() { float r = len
 const ACID_V = `varying vec3 vP; void main() { vec3 p = (modelMatrix * vec4(position, 1.)).xyz; vP = p; ${PROJ} }`;
 const ACID_F = `varying vec3 vP; uniform sampler2D uShore; uniform vec4 uRect;
 float hgt(vec2 p) { float t = uClock; return n21(p * .8 + vec2(t * .13, t * .07)) + .55 * n21(p * 1.9 - vec2(t * .17, -t * .11)) + .22 * n21(p * 4.7 + vec2(-t * .3, t * .26)); }
-float vein(vec2 p) { float t = uClock * .12; vec2 w = vec2(n21(p * .7 + t), n21(p * .7 - t + 9.)) * 1.6; float a = abs(n21(p * 1.1 + w + t) * 2. - 1.), b = abs(n21(p * 2.3 - w - t * 1.4) * 2. - 1.); return pow(1. - a, 9.) + .5 * pow(1. - b, 11.); }
-void main() { vec2 p = vP.xz; float e = .06; float h = hgt(p); vec3 n = normalize(vec3(h - hgt(p + vec2(e, 0.)), e * 3.2, h - hgt(p + vec2(0., e)))); vec3 V = normalize(cameraPosition - vP); if (!gl_FrontFacing) n.y *= -1.;
-  float f = .03 + .97 * pow(1. - clamp(dot(n, V), 0., 1.), 5.); float d = texture2D(uShore, (p - uRect.xy) / uRect.zw).r * 2.;
-  float ve = vein(p + n.xz * .5); vec3 deep = vec3(.035, .085, .004), lime = vec3(.42, .95, .04);
-  float wob = n21(p * 5. + uClock * .5) * .16; float foam = smoothstep(.34, .12, d + wob - .08) * (.55 + .45 * n21(p * 14. - uClock * .4)) + .5 * smoothstep(.04, .0, abs(d - .5 - .07 * sin(uClock * .8) - wob));
-  vec2 bc = p * 1.7; vec2 bi = floor(bc); float bh = h21(bi); float bt = fract(uClock * .35 + bh); float br = length(fract(bc) - .5 - (vec2(h21(bi + 7.), h21(bi + 3.)) - .5) * .5); float bub = step(.72, bh) * smoothstep(.03, .0, abs(br - bt * .16)) * (1. - bt);
-  vec3 R = reflect(-V, n); float sky = smoothstep(-.1, .9, R.y); vec3 c = deep * (1.2 + h) + lime * (ve * .75 + .07 + .16 * h) + vec3(.75, 1., .35) * foam * .75 + lime * bub * 1.3 + mix(vec3(.05, .09, .04), vec3(.55, .65, .55), sky) * f;
-  c += vec3(1., 1., .8) * pow(max(dot(R, normalize(vec3(.3, .8, .2))), 0.), 180.) * 1.5;
+// light net on the ground of moving water: distance between the two nearest wandering points
+float net(vec2 p) { vec2 i = floor(p), f = fract(p); float a = 9., b = 9.; for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 g = vec2(x, y); float h = h21(i + g); vec2 o = g + .5 + .42 * vec2(sin(h * 43. + uClock * .9), cos(h * 71. + uClock * .75)) - f; float d = dot(o, o); if (d < a) { b = a; a = d; } else b = min(b, d); } return smoothstep(.32, .0, sqrt(b) - sqrt(a)); }
+void main() { vec2 p = vP.xz; float e = .06, h = hgt(p); vec3 n = normalize(vec3(h - hgt(p + vec2(e, 0.)), e * SLOPE, h - hgt(p + vec2(0., e)))); vec3 V = normalize(cameraPosition - vP); if (!gl_FrontFacing) n.y *= -1.;
+  float f = .03 + .97 * pow(1. - clamp(dot(n, V), 0., 1.), 5.), d = texture2D(uShore, (p - uRect.xy) / uRect.zw).r * 2., far = length(cameraPosition - vP); vec3 R = reflect(-V, n), c;
+#if LOOK == 0
+  // bureau: a clear, glowing amber-green fluid with a clean warning edge
+  float ca = net(p * .8 + n.xz * .6); ca *= ca; float lim = smoothstep(.55, .0, d);
+  c = mix(vec3(.10, .17, .004), vec3(.42, .52, .015), .25 + .5 * h) * .8 + vec3(.75, .85, .06) * ca * .55 + vec3(1., .62, .03) * lim * lim * .9 + vec3(1., .92, .5) * smoothstep(.035, .0, abs(d - .16 - .02 * sin(uClock * 1.3 + p.x + p.y))) * .8;
+  float grid = smoothstep(.06, .12, abs(fract(R.x / max(R.y, .15) * 1.1) - .5)) * smoothstep(.06, .12, abs(fract(R.z / max(R.y, .15) * 1.1) - .5));
+  c += mix(vec3(.10, .08, .05), vec3(1., .93, .78) * (.35 + .65 * grid), smoothstep(.05, .7, R.y)) * f * 1.2 + vec3(1., .9, .6) * pow(max(dot(R, normalize(vec3(.4, .75, .35))), 0.), 240.) * 2.;
+#elif LOOK == 1
+  // tidal: deep green-teal water; the ground shimmers through it where one looks down, tall windows lie on it far away
+  vec2 sink = p - V.xz / max(abs(V.y), .3) * .45 + n.xz * 1.1; float ca = net(sink * .9), cb = net(sink * 1.9 + 5.); ca = pow(ca, 3.) + .3 * cb * cb;
+  float clear = 1. - f; vec3 deep = mix(vec3(.0025, .032, .036), vec3(.006, .10, .085), .3 + .5 * h);
+  c = deep + vec3(.05, .85, .55) * ca * .5 * clear * (.55 + .45 * n21(p * .35 + uClock * .05)) + vec3(.02, .16, .11) * smoothstep(1.3, 0., d) * .7;
+  float az = atan(R.x, R.z), el = R.y + n.x * .3, win = smoothstep(.62, .8, abs(sin(az * 5.))) * smoothstep(.12, .2, el) * smoothstep(.85, .6, el) * (.6 + .4 * step(.12, fract(el * 9.))) * smoothstep(.15, .6, n21(p * vec2(.5, .5) + 3.));
+  c += (mix(vec3(.02, .035, .045), vec3(.22, .32, .36), smoothstep(0., .8, el)) + vec3(.85, 1., 1.05) * win) * f * 1.3 + vec3(.9, 1., .95) * pow(max(dot(R, normalize(vec3(.35, .8, -.4))), 0.), 260.) * 2.2;
+  c += vec3(.35, .55, .48) * smoothstep(.07, .0, abs(d - .07 - .05 * n21(p * 3. + uClock * .4))) * .6;
+#else
+  // ink: flat black, cream lines drawn along the ripples, never thinner than a pixel
+  float k = h * 5.5 - uClock * .22, w = fwidth(k), q = abs(fract(k) - .5), th = .035 + .05 * n21(p * .9 + 3.); float gate = smoothstep(.46, .62, n21(vec2(p.x * .55, p.y * 1.6) + uClock * .06));
+  float ln = smoothstep(th + w, th, q) * gate * smoothstep(1.1, .3, w); float s1 = d - .24 - .035 * sin(p.x * 3. + p.y * 3. + uClock), s2 = d - .46 - .05 * sin(p.x * 2. - p.y * 2.3 - uClock * .8), sw = clamp(fwidth(d), .004, .05) + .008; ln = max(ln, max(smoothstep(sw, 0., abs(s1) - .012), smoothstep(sw, 0., abs(s2) - .004) * step(.35, n21(p * 2.2))));
+  c = mix(vec3(.004, .004, .005), vec3(.80, .66, .44), ln * mix(1., .35, smoothstep(12., 45., far)));
+#endif
   c = applyFog(c, vWpos);
   gl_FragColor = vec4(c, 1.);
   #include <tonemapping_fragment>
@@ -175,9 +203,10 @@ export class Fx {
   private bridges = new Inst(new BoxGeometry(1, 1, 1), { iA: 3, iD: 3, iW: 3, iL: 4 }, mat(BRIDGE_V, BRIDGE_F, DoubleSide), 12);
   private funnels = new Inst(tubes(), { iA: 3, iD: 3, iL: 4, iF: 1 }, mat(FUNNEL_V, FUNNEL_F), 14);
   private fields = new Inst(quad(), { iP: 3, iU: 3, iV: 3, iK: 4 }, mat(FIELD_V, FIELD_F), 16);
+  private skins = new Inst(quad(), { iP: 3, iU: 3, iV: 3, iK: 4 }, mat(FIELD_V, SKIN_F), 15);
   private motes = new Inst(quad(), { iMin: 3, iSize: 3, iDown: 3, iS: 4 }, mat(MOTE_V, MOTE_F), 18);
   private shadows = new Inst(quad(), { iP: 4, iN: 4 }, mat(SHADOW_V, SHADOW_F, FrontSide), 1);
-  private all = [this.lasers, this.glows, this.sparks, this.bridges, this.funnels, this.fields, this.shadows];
+  private all = [this.lasers, this.glows, this.sparks, this.bridges, this.funnels, this.fields, this.skins, this.shadows];
   private pools: Mesh[] = [];
   constructor() { this.group.add(this.motes.mesh); for (const i of this.all) this.group.add(i.mesh); }
   begin() { for (const i of this.all) i.begin(); }
@@ -195,6 +224,8 @@ export class Fx {
   bridge(s: BeamSeg, len: number, offset: number, tip: number, total: number) { const L = this.bridges, i = L.next(); L.v3('iA', i, s.from); L.v3('iD', i, s.dir); L.v3('iW', i, s.side); L.f('iL', i, 0, len); L.f('iL', i, 1, offset); L.f('iL', i, 2, tip); L.f('iL', i, 3, total); }
   funnel(s: BeamSeg, len: number, offset: number, tip: number, flow: number) { const L = this.funnels, i = L.next(); L.v3('iA', i, s.from); L.v3('iD', i, s.dir); L.f('iL', i, 0, len); L.f('iL', i, 1, offset); L.f('iL', i, 2, tip); L.f('iL', i, 3, 0); L.f('iF', i, 0, flow); }
   field(p: Vector3, u: Vector3, v: Vector3, rifts: boolean, cubes: boolean, solid: boolean, t: number) { const L = this.fields, i = L.next(); L.v3('iP', i, p); L.v3('iU', i, u); L.v3('iV', i, v); L.f('iK', i, 0, +rifts); L.f('iK', i, 1, +cubes); L.f('iK', i, 2, +solid); L.f('iK', i, 3, t); }
+  /** one face of a gravity curtain; `along`: v is the field's down */
+  skin(p: Vector3, u: Vector3, v: Vector3, along: boolean, k: number) { const L = this.skins, i = L.next(); L.v3('iP', i, p); L.v3('iU', i, u); L.v3('iV', i, v); L.f('iK', i, 0, +along); L.f('iK', i, 1, k); L.f('iK', i, 2, currentLook() === 'ink' ? .8 : .42); L.f('iK', i, 3, 0); }
   plumb(min: Vector3, size: Vector3, down: Vector3, count: number, seed: number) { const L = this.motes; const h = (x: number) => { const s = Math.sin(x * 127.1 + seed * 311.7) * 43758.5453; return s - Math.floor(s); };
     for (let q = 0; q < count; q++) { const i = L.next(); L.v3('iMin', i, min); L.v3('iSize', i, size); L.v3('iDown', i, down); L.f('iS', i, 0, h(q)); L.f('iS', i, 1, h(q + .33)); L.f('iS', i, 2, h(q + .57)); L.f('iS', i, 3, h(q + .81)); } }
   shadow(p: Vector3, n: Vector3, size: number, k: number) { const L = this.shadows, i = L.next(); L.v3('iP', i, p); L.f('iP', i, 3, size); L.v3('iN', i, n); L.f('iN', i, 3, k); }
@@ -208,7 +239,7 @@ export class Fx {
     for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { let best = 64; for (let b = -8; b <= 8; b++) for (let a = -8; a <= 8; a++) if (a * a + b * b < best) { const I = i + a + 8, J = j + b + 8; if (I >= 0 && J >= 0 && I < nx + 16 && J < nz + 16 && blk[I + J * (nx + 16)]) best = a * a + b * b; } out[i + j * nx] = Math.min(255, Math.max(0, Math.sqrt(best) - .5) / R / 2 * 255); }
     const t = new DataTexture(out, nx, nz, RedFormat); t.minFilter = t.magFilter = LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true;
     const m = mat(ACID_V, ACID_F, DoubleSide, { uShore: { value: t }, uRect: { value: new Vector4(min[0], min[2], w, d) } });
-    m.transparent = false; m.depthWrite = true;
+    const l = currentLook(); m.defines = { LOOK: ['bureau', 'tidal', 'ink'].indexOf(l), SLOPE: l === 'bureau' ? '5.' : l === 'tidal' ? '7.5' : '4.' }; m.transparent = false; m.depthWrite = true;
     const g = new PlaneGeometry(w, d); g.rotateX(-Math.PI / 2); g.translate((min[0] + max[0]) / 2, y - .03, (min[2] + max[2]) / 2);
     const mesh = new Mesh(g, m); mesh.renderOrder = 0; this.pools.push(mesh); this.group.add(mesh);
   }

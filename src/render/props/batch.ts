@@ -1,6 +1,6 @@
 import { BatchedMesh, DataTexture, FloatType, Matrix3, Matrix4, NearestFilter, Object3D, RGBAFormat, SphericalHarmonics3, Vector3, type IUniform, type Texture, type MeshStandardMaterial, type Plane } from 'three';
 import type { StaticWorld } from '../contracts';
-import { has, part } from './kit';
+import { has, part, variant } from './kit';
 import { STRIDE, T_CLIP, T_GLOW, T_PARAM, T_RIM, T_TINT, propMaterial } from './material';
 
 const HIDDEN = new Matrix4().makeScale(0, 0, 0);
@@ -89,7 +89,8 @@ export function probe(stat: StaticWorld, p: Vector3, out = sh): SphericalHarmoni
 export class PartSet {
   private solid: Batch; private glass: Batch;
   constructor(viewSpace?: IUniform<Matrix3>) { this.solid = new Batch(false, viewSpace); this.glass = new Batch(true, viewSpace); }
-  add(name: string): Part {
+  add(plain: string): Part {
+    const name = variant(plain);
     const g = has(`${name}#glass`) ? new Part(this.glass, this.glass.add(name), null) : null;
     if (g && !has(name)) return g;
     part(name);

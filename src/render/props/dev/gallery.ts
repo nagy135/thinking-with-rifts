@@ -7,7 +7,7 @@ import type { BeamSeg, EntityState, PlayerState, RiftState, WorldView } from '..
 import { mapDir, mapPoint } from '../../../sim/rift';
 import { fogUniforms } from '../../static/probe';
 import type { StaticWorld } from '../../contracts';
-import { VM } from '../actors';
+import { TOOLS } from '../actors';
 import { PROP_MODELS, SIGN_ICONS, createProps, preloadProps } from '../index';
 
 const Q = new URLSearchParams(location.search), size: Vec3 = [64, 14, 44];
@@ -26,9 +26,9 @@ const y = 2; const d: EntityDef[] = [
   { id: 's1', type: 'sentry', pos: [58, y, 18], yaw: 180 }, { id: 's2', type: 'sentry', pos: [60, y, 18], yaw: 160 }, { id: 'ex', type: 'exit', pos: [57, y, 6], dir: '+z', when: 'b1 & r1' }, { id: 'dr', type: 'dropper', pos: [12, 12, 14], dir: '-y', kind: 'weighted', cube: 'c1' },
   ...['number', ...SIGN_ICONS.filter((k) => !['rifts', 'down', 'arrow_right'].includes(k))].map((icon, i): EntityDef => ({ id: `sg${i}`, type: 'sign', icon, pos: [2, y + 1.2 + 1.3 * (i % 5), 5.5 + 1.3 * Math.floor(i / 5)], dir: '+x', size: 1.1 })), { id: 'big', type: 'sign', icon: 'number', text: '07', pos: [9, y + 4, 2], dir: '+z', size: 5 }, { id: 'txt', type: 'sign', icon: 'gravity', text: 'Down is down', pos: [16, y + 2, 2], dir: '+z', size: 1.6 },
 ];
-Object.keys(PROP_MODELS).forEach((m, i) => { const what = PROP_MODELS[m as keyof typeof PROP_MODELS] as string, big = /loom|spool|arch|bob|shuttle|wheel|protr|vines|stairs/.test(m), wall = what.startsWith('wall'), ceil = what.startsWith('ceil');
-  const small = Object.keys(PROP_MODELS).slice(0, i).filter((k) => !/loom|spool|arch|bob|shuttle|wheel|protr|vines|stairs/.test(k)).length; d.push({ id: `pr_${m}`, type: 'prop', model: m, yaw: 0, pos: big ? [5, 2, 40] : [4 + small * 2.3, wall ? y + 1.2 : ceil ? y + 3.4 : y, 26] }); });
-const bigs: Record<string, Vec3> = { loom: [12, y, 34], loom_wheel: [24, y + 3, 33], spool: [29, y, 34], shuttle: [34, y, 34], bobbins: [39, y, 34], arch: [44, y, 34], plumbbob: [49, 9, 34], protractor: [53, y + 1, 34], vines: [57, y + 5, 34], stairs_fragment: [60, y, 34] };
+Object.keys(PROP_MODELS).forEach((m, i) => { const what = PROP_MODELS[m as keyof typeof PROP_MODELS] as string, big = /loom|spool|arch|bob|shuttle|wheel|protr|vines|stairs|rail|lantern|globe|papers/.test(m), wall = what.startsWith('wall'), ceil = what.startsWith('ceil');
+  const small = Object.keys(PROP_MODELS).slice(0, i).filter((k) => !/loom|spool|arch|bob|shuttle|wheel|protr|vines|stairs|rail|lantern|globe|papers/.test(k)).length; d.push({ id: `pr_${m}`, type: 'prop', model: m, yaw: 0, pos: big ? [5, 2, 40] : [4 + small * 2.3, wall ? y + 1.2 : ceil ? y + 3.4 : y, 26] }); });
+const bigs: Record<string, Vec3> = { loom: [12, y, 34], loom_wheel: [24, y + 3, 33], spool: [29, y, 34], shuttle: [34, y, 34], bobbins: [39, y, 34], arch: [44, y, 34], plumbbob: [49, 9, 34], protractor: [53, y + 1, 34], vines: [57, y + 5, 34], stairs_fragment: [60, y, 34], railing: [20, y, 13], railing1: [21.5, y, 13], lantern: [27, y + 1.7, 2], globe: [18, y + 3.2, 12.5], papers: [20, y + 2.4, 13] };
 for (const e of d) if (e.type === 'prop' && bigs[e.model]) e.pos = bigs[e.model];
 
 const quat = (dir: Dir) => { const n = new Vector3(...DIR_VEC[dir]), q = new Quaternion(); return Math.abs(n.y) > .5 ? q.setFromEuler(new Euler(-Math.PI / 2 * n.y, 0, 0)) : q.setFromEuler(new Euler(0, Math.atan2(n.x, n.z), 0)); };
@@ -39,7 +39,7 @@ for (const def of d) { const a = def as { pos?: Vec3; dir?: Dir; yaw?: number; d
 const seg = (a: Vec3, b: Vec3, side: Vec3, end: BeamSeg['end']): BeamSeg => { const from = new Vector3(...a), to = new Vector3(...b); return { from, to, dir: to.clone().sub(from).normalize(), side: new Vector3(...side), end }; };
 es.get('l1')!.beams = [seg([23, 3.5, 2.3], [23, 3.5, 14], [1, 0, 0], 'solid')]; es.get('br')!.beams = [seg([29, 3, 2.2], [29, 3, 14], [1, 0, 0], 'solid')]; es.get('f1')!.beams = [seg([33, 4, 2.2], [33, 4, 14], [1, 0, 0], 'solid')]; es.get('f2')!.beams = [seg([37, 4, 2.2], [37, 4, 14], [1, 0, 0], 'solid')]; es.get('f2')!.value = -1;
 const rift = (id: 'a' | 'b', p: Vec3, n: Vec3): RiftState => { const N = new Vector3(...n), up = new Vector3(0, 1, 0); return { id, open: false, pos: new Vector3(...p), normal: N, up, right: up.clone().cross(N), bornAt: 0 }; };
-const def = { id: 'gallery', index: 7, title: '', tagline: '', size, gun: 'both', theme: { act: 1, fog: { color: '#99aabb', density: 0 }, sky: { top: '', bottom: '', intensity: 1 }, glow: { color: '#fff', intensity: 1 } } } as unknown as LevelDef;
+const def = { id: 'gallery', index: 7, title: '', tagline: '', size, gun: 'both', theme: { act: 1, look: Q.get('look') ?? 'bureau', fog: { color: '#99aabb', density: 0 }, sky: { top: '', bottom: '', intensity: 1 }, glow: { color: '#fff', intensity: 1 } } } as unknown as LevelDef;
 const pp = new Vector3(4, y + .875, 12);
 const player: PlayerState = { pos: pp, prevPos: pp.clone(), vel: new Vector3(), down: new Vector3(0, -1, 0), yaw: 0, pitch: 0, view: new Quaternion(), eye: pp.clone(), onGround: true, health: 1, dead: false, holding: null, useTarget: null, inFunnel: false, aimOk: true };
 const rifts = { a: rift('a', [4, 3.2, 2], [0, 0, 1]), b: rift('b', [2, 3.2, 12], [1, 0, 0]) };
@@ -47,7 +47,7 @@ const world: WorldView = { def, level: lv, time: 0, alpha: 1, player, rifts, ent
 const stat: StaticWorld = { group: new Group(), update() {}, setEnvironment() {}, dispose() {}, probe(p: Vector3, o: SphericalHarmonics3) { o.zero(); const k = p.x > 30 ? .8 : 1; o.coefficients[0].set(2.3 * k, 2.35 * k, 2.4 * k); o.coefficients[1].set(1.1 * k, 1.12 * k, 1.15 * k); o.coefficients[3].set(.5, .47, .42); o.coefficients[2].set(.35, .35, .36); } };
 
 const canvas = document.getElementById('c') as HTMLCanvasElement, r = new WebGLRenderer({ canvas, antialias: true, stencil: true }); r.toneMapping = ACESFilmicToneMapping; r.toneMappingExposure = 1; r.autoClear = false;
-const scene = new Scene(), cam = new PerspectiveCamera(60, 1, .04, 300), hud = new Scene(), hc = new PerspectiveCamera(54, 1, .01, 10); scene.background = new Color('#8fa3ad'); cam.position.set(8, 4.4, 14); fogUniforms.uFogDensity.value = .002;
+const scene = new Scene(), cam = new PerspectiveCamera(60, 1, .04, 300), hud = new Scene(), hc = new PerspectiveCamera(58, 1, .01, 10); scene.background = new Color('#8fa3ad'); cam.position.set(8, 4.4, 14); fogUniforms.uFogDensity.value = .002;
 scene.add(new HemisphereLight('#ffffff', '#8b929c', 2.2)); const sun = new DirectionalLight('#fff6e8', 1.1); sun.position.set(3, 8, 5); scene.add(sun);
 const wm = (c: string) => new MeshStandardMaterial({ color: c, roughness: .8 }), mats = { ceramic: wm('#d3d7d8'), graphite: wm('#2b323a') };
 for (const f of lv.faces()) { const n = new Vector3(...DIR_VEC[f.dir]), a = new Vector3(...f.min), b = new Vector3(...f.max), s = b.clone().sub(a), g = n.x ? new PlaneGeometry(s.z, s.y) : n.y ? new PlaneGeometry(s.x, s.z) : new PlaneGeometry(s.x, s.y), m = new Mesh(g, f.mat === 'ceramic' ? mats.ceramic : mats.graphite); m.quaternion.copy(quat(f.dir)); m.position.copy(a.add(b).multiplyScalar(.5)); scene.add(m); }
@@ -64,4 +64,4 @@ const step = (dt: number) => {
   player.vel.set(0, G.air ? 2 : 0, -G.walk); player.onGround = !G.air; props.update(dt, cam); r.clear(); r.render(scene, cam); G.info = { calls: r.info.render.calls, tris: r.info.render.triangles }; if (G.hand) { r.clearDepth(); r.render(hud, hc); }
 };
 r.setAnimationLoop(() => { const n = performance.now(), dt = Math.min(.05, (n - last) / 1000); last = n; ctl.update(); step(dt); });
-Object.assign(window, { G, VM, world, props, step, rifts, shot(...a: number[]) { cam.position.set(a[0], a[1], a[2]); ctl.target.set(a[3], a[4], a[5]); ctl.update(); }, ready: true });
+Object.assign(window, { G, TOOLS, world, props, step, rifts, shot(...a: number[]) { cam.position.set(a[0], a[1], a[2]); ctl.target.set(a[3], a[4], a[5]); ctl.update(); }, ready: true });

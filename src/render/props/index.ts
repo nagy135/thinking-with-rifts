@@ -1,6 +1,6 @@
 // Entity visuals. Every solid piece is an instance in one batched mesh (see batch.ts), every effect an instance in fx.ts,
 // so a level's props cost about ten draw calls per view however many entities it has.
-import { Group, type Mesh, type MeshStandardMaterial, SphericalHarmonics3, type BufferGeometry, Matrix4, Object3D, Plane, Quaternion, Vector3, type Color, type PerspectiveCamera, type Texture } from 'three';
+import { Group, type Mesh, type MeshStandardMaterial, SphericalHarmonics3, type BufferGeometry, Matrix4, Euler, Object3D, Plane, Quaternion, Vector3, type Color, type PerspectiveCamera, type Texture } from 'three';
 import type { DefOf, EntityType, RiftId, SignDef } from '../../level/types';
 import { CUBE, RIFT_H, RIFT_W, type EntityState, type SimEvent, type WorldView } from '../../sim/state';
 import type { CreateProps, PropsWorld, Quality, StaticWorld } from '../contracts';
@@ -9,7 +9,7 @@ import { Avatar, Viewmodel } from './actors';
 import { type Part, PartSet } from './batch';
 import { COL, Fx } from './fx';
 import { clock, peek } from './material';
-import { define, has, loadKit, part } from './kit';
+import { currentLook, define, has, loadKit, part, setLook } from './kit';
 import { doorLeaf, moverTrim, GLYPHS, glyph } from './built';
 import { PROP_MODELS, resolveModel } from './models';
 import { buildSigns } from './signs';
@@ -26,14 +26,14 @@ const v = new Vector3(), w3 = new Vector3(), q = new Quaternion(), q2 = new Quat
 const tr = (x: number, y: number, z: number) => L.makeTranslation(x, y, z);
 const damp = (a: number, b: number, k: number, dt: number) => b + (a - b) * Math.exp(-k * dt);
 const ease = (t: number) => t * t * (3 - 2 * t);
-/** idle amber -> active mint */
-const sigC = COL.amber.clone();
-const signal = (t: number): Color => sigC.copy(COL.amber).lerp(COL.mint, t);
+/** idle amber (vermilion in ink) -> active mint */
+const sigC = COL.amber.clone(), IDLE = COL.amber.clone();
+const signal = (t: number): Color => sigC.copy(IDLE).lerp(COL.mint, t);
 const vec = (a: readonly number[]) => new Vector3(a[0], a[1], a[2]);
 
 export function preloadProps(): Promise<void> { return loadKit(); }
 
-export const createProps: CreateProps = (world, stat, quality): PropsWorld => new Props(world, stat, quality);
+export const createProps: CreateProps = (world, stat, quality): PropsWorld => { setLook(world.def.theme.look ?? 'bureau'); IDLE.set(currentLook() === 'ink' ? '#ff4a1a' : '#ffb347'); return new Props(world, stat, quality); };
 
 /** furniture that is not fixed to anything */
 const LOOSE = new Set(['chair', 'desk', 'terminal', 'planter', 'plant', 'stool', 'crate', 'bench', 'fern', 'bush', 'stairs_fragment']);
@@ -141,7 +141,7 @@ class Props implements PropsWorld {
   }
   protected laser(e: EntityState) {
     const base = this.add('laser.base', e); let t = 0;
-    this.on((dt) => { const on = e.beams.length > 0 && e.on; t = damp(t, on ? 1 : 0, 12, dt); base.glow(on ? COL.laser : COL.amber, on ? 4 : .5); this.beam(e); });
+    this.on((dt) => { const on = e.beams.length > 0 && e.on; t = damp(t, on ? 1 : 0, 12, dt); base.glow(on ? COL.laser : IDLE, on ? 4 : .5); this.beam(e); });
   }
   /** `at`: drawn (interpolated) position of a moving source, so the beam leaves a carried lens cube and not where the last tick had it */
   private beam(e: EntityState, at?: Vector3) {
@@ -162,18 +162,18 @@ class Props implements PropsWorld {
   protected bridge(e: EntityState) {
     // the emitter's long side follows the bridge width
     const s = (e.def as DefOf<'bridge'>).side, m = new Matrix4(), z = v.set(0, 0, 1).applyQuaternion(e.quat).clone(), x = new Vector3(+(s === 'x'), +(s === 'y'), +(s === 'z')), base = this.add('bridge.base', e).set(m.makeBasis(x, z.clone().cross(x), z).setPosition(e.pos));
-    this.on(() => { base.glow(e.on ? COL.mint : COL.amber, e.on ? 3 : 1.2); this.follow(e, (i, len, off, tip, total) => this.fx.bridge(e.beams[i], len, off, tip, total)); });
+    this.on(() => { base.glow(e.on ? COL.mint : IDLE, e.on ? 3 : 1.2); this.follow(e, (i, len, off, tip, total) => this.fx.bridge(e.beams[i], len, off, tip, total)); });
   }
   protected funnel(e: EntityState) {
     const base = this.add('funnel.base', e), rotor = this.add('funnel.rotor', e), m = this.mount(e); let a = 0, s = 0, flow = 1;
-    this.on((dt) => { const dir = e.value < 0 ? -1 : 1; flow = damp(flow, dir, 5, dt); s = damp(s, e.on ? 3.2 * dir : 0, 3, dt); a += s * dt; const c = e.on ? (dir > 0 ? COL.flow : COL.back) : COL.amber;
+    this.on((dt) => { const dir = e.value < 0 ? -1 : 1; flow = damp(flow, dir, 5, dt); s = damp(s, e.on ? 3.2 * dir : 0, 3, dt); a += s * dt; const c = e.on ? (dir > 0 ? COL.flow : COL.back) : IDLE;
       base.glow(c, e.on ? 3 : 1.2); rotor.set(M.copy(m).multiply(L.makeRotationZ(a))).glow(c, e.on ? 2.4 : .5); this.follow(e, (i, len, off, tip) => this.fx.funnel(e.beams[i], len, off, tip, dir)); });
   }
   protected pad(e: EntityState<DefOf<'pad'>>) {
     // the tongue points at the target
     const m = this.mount(e), n = v.set(0, 0, 1).applyQuaternion(e.quat).clone(), to = vec(e.def.target).sub(e.pos); to.addScaledVector(n, -to.dot(n)); if (to.lengthSq() > .01) { to.normalize(); m.makeBasis(new Vector3().crossVectors(to, n), to, n).setPosition(e.pos); }
     const base = this.add('pad.base', e).set(m), tongue = this.add('pad.tongue', e);
-    this.on((dt) => { let k = this.launches.get(e.id) ?? 0; if (k > 0) this.launches.set(e.id, Math.max(0, k - dt * 1.7)); k = k > .82 ? (1 - k) / .18 : k / .82; const on = e.def.when ? e.on : true, c = on ? COL.mint : COL.amber;
+    this.on((dt) => { let k = this.launches.get(e.id) ?? 0; if (k > 0) this.launches.set(e.id, Math.max(0, k - dt * 1.7)); k = k > .82 ? (1 - k) / .18 : k / .82; const on = e.def.when ? e.on : true, c = on ? COL.mint : IDLE;
       base.glow(c, on ? 2.2 : 1); tongue.set(M.copy(m).multiply(tr(0, .62, .09)).multiply(L.makeRotationX(-ease(Math.max(0, k)) * .62))).glow(c, (on ? 1.5 + 1.2 * Math.max(0, Math.sin(this.time * 4)) : .8) + k * 5); });
   }
   private bar(a: Vector3, b: Vector3, face: Vector3, name: string, scale = 1) { // unit bar along y stretched between two points
@@ -187,6 +187,7 @@ class Props implements PropsWorld {
       for (const j of [-1, 1]) { const p = this.set.add('post.cap'), o = at.clone().addScaledVector(V, j * hv); const y = V.clone().multiplyScalar(-j); p.set(M.makeBasis(new Vector3().crossVectors(y, N), y, N).setPosition(o)).light(this.stat, c.x, c.y, c.z); posts.push(p); } }
     this.on(() => { const k = f.when ? e.t : 1, col = f.rifts ? COL.amber : COL.white; for (const p of posts) p.glow(col, .3 + 1.6 * k); if (k > .01) this.fx.field(c, u, w, !!f.rifts, !!f.cubes, !!f.solid, k); });
   }
+  private solidAt(p: Vector3) { return this.world.level.isSolid(Math.floor(p.x), Math.floor(p.y), Math.floor(p.z)) || this.blocks.some((b) => p.x > b.min[0] && p.x < b.max[0] && p.y > b.min[1] && p.y < b.max[1] && p.z > b.min[2] && p.z < b.max[2]); }
   private plumbs: { e: EntityState; min: Vector3; size: Vector3; down: Vector3; n: number }[] = [];
   protected plumb(e: EntityState<DefOf<'plumb'>>) {
     const min = vec(e.def.box.min), size = vec(e.def.box.max).sub(min), d = e.def.down, down = new Vector3(+(d[1] === 'x'), +(d[1] === 'y'), +(d[1] === 'z')).multiplyScalar(d[0] === '+' ? 1 : -1), vol = size.x * size.y * size.z;
@@ -194,7 +195,14 @@ class Props implements PropsWorld {
     // emitters sit in the corners of the face the motes come from
     const c = min.clone().addScaledVector(size, .5), len = Math.abs(size.dot(down)), top = c.clone().addScaledVector(down, -len / 2), a = Math.abs(down.y) > .5 ? new Vector3(1, 0, 0) : UP.clone(), b = new Vector3().crossVectors(a, down).set(Math.abs(a.y * down.z - a.z * down.y), Math.abs(a.z * down.x - a.x * down.z), Math.abs(a.x * down.y - a.y * down.x)), ha = size.dot(a) / 2 - .25, hb = size.dot(b) / 2 - .25, ps: Part[] = [];
     q.setFromUnitVectors(ZP, down); for (const i of [-1, 1]) for (const j of [-1, 1]) { const o = top.clone().addScaledVector(a, i * ha).addScaledVector(b, j * hb); ps.push(this.set.add('plumb.emitter').set(M.compose(o, q, one)).light(this.stat, o.x + down.x * .4, o.y + down.y * .4, o.z + down.z * .4)); }
-    this.on(() => { const on = e.def.when ? e.on : true; for (const p of ps) p.glow(COL.amber, on ? 2.6 : .3); });
+    // the faces one can walk through (open space right outside) get a lit edge and a thin falling sheet, so nobody turns over by surprise
+    const faces: { p: Vector3; u: Vector3; v: Vector3; along: boolean }[] = []; let k = 0;
+    if (Math.min(size.x, size.y, size.z) > .5) for (const n of [new Vector3(1, 0, 0), new Vector3(-1, 0, 0), UP.clone(), DOWN.clone(), ZP.clone(), new Vector3(0, 0, -1)]) {
+      const along = Math.abs(n.dot(down)) < .5, vv = along ? down.clone() : a.clone(), uu = new Vector3().crossVectors(vv, n), hu = Math.abs(size.dot(uu)) / 2, hv = Math.abs(size.dot(vv)) / 2, p = c.clone().addScaledVector(n, Math.abs(size.dot(n)) / 2 - .015); let free = 0;
+      for (let i = 0; i < 6; i++) for (let j = 0; j < 6; j++) { v.copy(p).addScaledVector(n, .3).addScaledVector(uu, ((i + .5) / 3 - 1) * hu).addScaledVector(vv, ((j + .5) / 3 - 1) * hv); if (!this.solidAt(v)) free++; }
+      if (free > 3) faces.push({ p, u: uu.multiplyScalar(hu), v: vv.multiplyScalar(hv), along });
+    }
+    this.on((dt) => { const on = e.def.when ? e.on : true; for (const p of ps) p.glow(COL.amber, on ? 2.6 : .3); k = damp(k, on ? 1 : 0, 6, dt); if (k > .01) for (const f of faces) this.fx.skin(f.p, f.u, f.v, f.along, k); });
   }
   protected door(e: EntityState<DefOf<'door'>>) {
     const b = e.def.box, mn = vec(b.min), mx = vec(b.max), c = mn.clone().add(mx).multiplyScalar(.5), s = mx.clone().sub(mn), th = e.def.through, N = th === 'x' ? new Vector3(1, 0, 0) : th === 'z' ? ZP.clone() : UP.clone(), U = th === 'z' || th === 'y' ? new Vector3(1, 0, 0) : ZP.clone(), V = th === 'y' ? ZP.clone() : UP.clone(), W = s.dot(U), H = s.dot(V), D = Math.min(.24, s.dot(N) * .8);
@@ -241,14 +249,26 @@ class Props implements PropsWorld {
   protected prop(e: EntityState<DefOf<'prop'>>) {
     const n = resolveModel(e.def.model); // things that stand on a floor stand on any side: `dir` is their up
     if (e.def.dir && /^(floor|floating)/.test(PROP_MODELS[n])) { const d = e.def.dir, k = d[0] === '-' ? -1 : 1; e.quat.setFromUnitVectors(UP, w3.set(d[1] === 'x' ? k : 0, d[1] === 'y' ? k : 0, d[1] === 'z' ? k : 0)).multiply(q.setFromAxisAngle(UP, (e.def.yaw ?? 0) * Math.PI / 180)); }
+    if (n === 'papers') { this.papers(e, e.def.scale ?? 1); return; }
     const s = e.def.scale ?? 1, m = new Matrix4().compose(e.pos, e.quat, new Vector3(s, s, s)), g = part(`prop.${n}`); g.computeBoundingBox(); g.boundingBox!.getCenter(v).applyMatrix4(m); const at = v.clone();
-    const mk = (k: string) => this.set.add(k).set(m).light(this.stat, at.x, at.y, at.z).glow(COL.amber, 2), body = mk(`prop.${n}`); if (this.world.def.riftGravity && LOOSE.has(n)) this.drift(e, m, body, g);
+    const mk = (k: string) => this.set.add(k).set(m).light(this.stat, at.x, at.y, at.z).glow(IDLE, 2), body = mk(`prop.${n}`); if (this.world.def.riftGravity && LOOSE.has(n)) this.drift(e, m, body, g);
     // moving pieces: prop.<name>.spin turns about its local z, .sway swings about the origin, .slide moves along y
     const at2 = (k: string) => (part(k).boundingBox ?? (part(k).computeBoundingBox(), part(k).boundingBox))!.getCenter(new Vector3());
     if (has(`prop.${n}.spin`)) { const p = mk(`prop.${n}.spin`), c = at2(`prop.${n}.spin`), sp = n === 'fan' ? 2.4 : .25; this.on((_, t) => { p.set(M.copy(m).multiply(tr(c.x, c.y, c.z)).multiply(L.makeRotationZ(t * sp)).multiply(L.makeTranslation(-c.x, -c.y, -c.z))); }); }
     if (has(`prop.${n}.sway`)) { const p = mk(`prop.${n}.sway`), ph = e.pos.x * 1.7 + e.pos.z, k = n === 'plumbbob' ? .07 : .025; this.on((_, t) => { p.set(M.copy(m).multiply(L.makeRotationX(Math.sin(t * .8 + ph) * k)).multiply(M2.makeRotationZ(Math.sin(t * .63 + ph * 2) * k))); }); }
     for (const i of [0, 1]) if (has(`prop.${n}.slide${i}`)) { const p = mk(`prop.${n}.slide${i}`); this.on((_, t) => { p.set(M.copy(m).multiply(tr(0, Math.sin(t * .9 + i * Math.PI) * .45, 0))); }); }
     if (has(`prop.${n}.hour`)) { const h = mk(`prop.${n}.hour`), mi = mk(`prop.${n}.minute`); this.on((_, t) => { h.set(M.copy(m).multiply(L.makeRotationZ(-(1.1 + t / 600)))); mi.set(M.copy(m).multiply(L.makeRotationZ(-Math.floor(t) * .105))); }); }
+  }
+
+  /** loose sheets carried round by a slow draught; they vanish where the level is solid */
+  private papers(e: EntityState, spread: number) {
+    const W = 8 * spread, H = 5 * spread, h = (i: number, k: number) => { const x = Math.sin(i * 127.1 + k * 311.7 + e.pos.x * 7.3 + e.pos.z * 3.1) * 43758.5; return x - Math.floor(x); }, wrap = (x: number, w: number) => x - Math.floor(x / w + .5) * w, eu = new Euler();
+    for (let i = 0; i < 14; i++) { const p = this.set.add('prop.paper.sheet'), sp = .25 + .5 * h(i, 1), ph = h(i, 2) * 6.28, m = new Matrix4(), at = new Vector3(), sc = new Vector3().setScalar(.7 + h(i, 6) * .8), qq = new Quaternion(); let tick = i;
+      this.on((_, t) => {
+        const x = wrap(h(i, 3) * W + t * sp, W), z = wrap(h(i, 4) * W + t * sp * .35 + Math.sin(t * .3 + ph) * .8, W), y = wrap(h(i, 5) * H - t * .06 + Math.sin(t * .9 * sp + ph) * .5, H);
+        at.set(e.pos.x + x, e.pos.y + y, e.pos.z + z); const edge = Math.min(W / 2 - Math.abs(x), W / 2 - Math.abs(z), H / 2 - Math.abs(y)), inside = this.world.level.isSolid(Math.floor(at.x), Math.floor(at.y), Math.floor(at.z)); p.show(!inside); if (inside) return;
+        qq.setFromEuler(eu.set(Math.sin(t * .8 * sp + ph) * .9 + .3, t * .35 * (h(i, 7) - .5) + ph, Math.cos(t * .65 * sp + ph * 2) * .8)); p.set(m.compose(at, qq, w3.copy(sc).multiplyScalar(Math.min(1, Math.max(.001, edge * 2.5))))); if (++tick % 16 === 0) p.light(this.stat, at.x, at.y, at.z);
+      }); p.light(this.stat, e.pos.x, e.pos.y, e.pos.z); }
   }
 
   /** ending: furniture that nobody holds down any more, and later falls wherever the player says */

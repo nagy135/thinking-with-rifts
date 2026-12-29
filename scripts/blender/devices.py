@@ -5,7 +5,7 @@ from lib import *
 FACES = [(0, 0, 0), (0, 180, 0), (0, 90, 0), (0, -90, 0), (90, 0, 0), (-90, 0, 0)]
 
 # ---- weighted cube: ballast block with a gimballed plumb bob behind six portholes
-c = Part('cube.body', ao=.22); c.box((.8, .8, .8), 'enamel', r=.075, n=4)
+c = Part('cube.body', ao=.22); c.lift = {'enamel': .82, 'graphite2': .8, 'brass': .6}; c.box((.8, .8, .8), 'enamel', r=.075, n=4)
 k = Part('k'); k.ball(.345, 'graphite', seg=40, n=24); c.cut(k)
 for i, r in enumerate([(0, 0, 0), (90, 0, 0), (0, 90, 0)]):
     for s in (1, -1): k = Part('k'); k.lathe([(0, s * .2), (.25, s * .2), (.25, s * .5), (0, s * .5)], 'graphite', rot=r, seg=48); c.cut(k)
@@ -28,7 +28,7 @@ for a in range(3): b.xf = S @ T(rot=(0, 120 * a, 0)); b.cyl(.004, .004, .085, .1
 b.xf = Matrix.Identity(4)
 
 # ---- lens cube: camera-like body, forward is -z
-c = Part('lens.body', ao=.22); c.box((.8, .8, .8), 'enamel2', r=.075, n=4)
+c = Part('lens.body', ao=.22); c.lift = {'enamel2': .82, 'graphite2': .8, 'brass': .6}; c.box((.8, .8, .8), 'enamel2', r=.075, n=4)
 k = Part('k'); k.cyl(.285, .285, -.5, .5, 'graphite', seg=56, b=0); c.cut(k)
 for r in [(90, 0, 0), (0, 90, 0)]:
     k = Part('k'); k.box((.36, .36, 1), 'graphite', rot=r, r=.09, n=4); c.cut(k)

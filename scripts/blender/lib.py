@@ -33,7 +33,7 @@ def fil(pts, r=.01, n=3, closed=False):
 class Part:
     all = []
     def __init__(s, name, ao=.3, angle=38, weighted=True):
-        s.name, s.ao, s.angle, s.weighted = name, ao, angle, weighted; s.bm = bmesh.new(); s.mats = []; s.xf = Matrix.Identity(4); Part.all.append(s)
+        s.name, s.ao, s.angle, s.weighted = name, ao, angle, weighted; s.bm = bmesh.new(); s.mats = []; s.xf = Matrix.Identity(4); s.lift = {}; Part.all.append(s)     # lift: least occlusion value per material, for big faces whose corners all hide under trim
     def mi(s, mat):
         if mat not in s.mats: s.mats.append(mat)
         return s.mats.index(mat)
@@ -137,7 +137,11 @@ class Part:
         Part.all.remove(other); a, b = s.obj('a'), other.obj('b'); m = a.modifiers.new('b', 'BOOLEAN'); m.object = b; m.operation = 'DIFFERENCE'; m.solver = 'EXACT'
         try: m.material_mode = 'TRANSFER'
         except Exception: pass
-        me = bpy.data.meshes.new_from_object(a.evaluated_get(bpy.context.evaluated_depsgraph_get())); s.mats = [x.name for x in me.materials]; s.bm.free(); s.bm = bmesh.new(); s.bm.from_mesh(me)
+        for i in range(6):     # the exact solver now and then returns nothing (or a slot without a material); a nudge of some microns helps
+            b.location = (3e-6 * i, -4e-6 * i, 5e-6 * i); bpy.context.view_layer.update(); me = bpy.data.meshes.new_from_object(a.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+            if len(me.polygons) and all(me.materials) and any(me.materials[p.material_index].name == s.mats[0] for p in me.polygons): break
+        else: raise RuntimeError(f'boolean failed in {s.name}')
+        s.mats = [x.name for x in me.materials]; s.bm.free(); s.bm = bmesh.new(); s.bm.from_mesh(me)
         bmesh.ops.remove_doubles(s.bm, verts=s.bm.verts, dist=1e-5); bpy.data.objects.remove(a); bpy.data.objects.remove(b); return s
     def add(s, other):
         Part.all.remove(other); idx = [s.mi(m) for m in other.mats]
@@ -183,6 +187,7 @@ class Part:
                             if h[0] is not None: occ += w * (1 - h[3] / s.ao) ** .7
                         a = max(.12, 1 - occ / W * 1.15); cache[key] = a
                     if p.material_index in emis: a = 1
+                    elif s.lift: a = max(a, s.lift.get(me.materials[p.material_index].name.split('.')[0], 0))
                     for c in range(3): vals[li * 4 + c] = a
             ca.data.foreach_set('color', vals)
         return o

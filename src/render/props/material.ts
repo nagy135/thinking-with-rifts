@@ -57,14 +57,26 @@ export function propMaterial(data: IUniform<DataTexture | null>, o: PropMaterial
           if (k > 0. && fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(.06711056, .00583715)))) < k * .94) discard; }`}
         float burn = 0.;
         if (pPar.y > 0.) { float n = vnoise(vWp * 9.) * .7 + vnoise(vWp * 27.) * .3; float e = n - pPar.y * 1.15 + .08; if (e < 0.) discard; burn = smoothstep(.12, 0., e); }`)
-      .replace('#include <color_fragment>', `diffuseColor.rgb = vCol.rgb * vCol.rgb * mix(vec3(1.), pTint.rgb, pTint.a);`)
+      .replace('#include <color_fragment>', `diffuseColor.rgb = vCol.rgb * vCol.rgb * mix(vec3(1.), pTint.rgb, pTint.a);
+        // surface patterns (looks.ts PAT); q is in centimetres on the tool, in decimetres on furniture
+        float mw = floor(vMat.w * 255. + .5), pat = floor(mw / 16.), emi = (mw - pat * 16.) / 15., mRough = vMat.x, mMetal = vMat.y, bump = 0.; vec3 pq = vOp * ${o.viewSpace ? '100.' : '10.'};
+        if (pat > .5) {
+          if (pat < 2.5) { vec3 g = pat < 1.5 ? pq * vec3(3.2, .28, 3.2) : pq * vec3(.28, 3.2, 3.2); float n = vnoise(g + vnoise(pq * .5) * 2.4), l = vnoise(g * 4.7); diffuseColor.rgb *= .5 + .85 * n * (.7 + .6 * l); mRough *= .85 + .4 * l; }
+          else if (pat < 3.5) { float n = vnoise(pq * 7.), c = vnoise(pq * 1.1); bump = (n * .6 + vnoise(pq * 15.) * .4) * .010 + c * .03; diffuseColor.rgb *= .8 + .3 * c + .12 * n; mRough *= .85 + .3 * n; }
+          else if (pat < 4.5) { float n = vnoise(pq * vec3(9.)), c = vnoise(pq * 24.); bump = n * .03; diffuseColor.rgb *= .55 + .6 * n + .35 * c; }
+          else if (pat < 5.5) { float n = vnoise(pq * 1.3) * .55 + vnoise(pq * 4.1) * .3 + vnoise(pq * 12.) * .15; float w = smoothstep(.69, .74, n); diffuseColor.rgb *= .78 + .4 * vnoise(pq * .8 + 7.); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.30, .17, .06), w * .9); mMetal = mix(mMetal, .8, w); mRough = mix(mRough * (.8 + .5 * n), .5, w); bump = -w * .012; }
+          else if (pat < 6.5) { float n = vnoise(pq * 2.2) * .5 + vnoise(pq * 9.) * .5, d = smoothstep(.48, .85, n) * .7 + smoothstep(.7, .3, vCol.a) * .8; diffuseColor.rgb *= mix(vec3(1.1), vec3(.45, .38, .30), clamp(d * .75, 0., 1.)); mRough = clamp(mRough + d * .2, .05, 1.); }
+          else { mRough *= .75 + .5 * vnoise(pq * vec3(14., 14., .6)); }
+        }`)
       .replace('#include <roughnessmap_fragment>', `float grain = vnoise(vOp * 38.) * .5 + vnoise(vOp * 9.) * .5;
-        float roughnessFactor = clamp(vMat.x * (.86 + .28 * grain), .05, 1.);`)
-      .replace('#include <metalnessmap_fragment>', `float metalnessFactor = vMat.y;`)
+        float roughnessFactor = clamp(mRough * (.86 + .28 * grain), .05, 1.);`)
+      .replace('#include <metalnessmap_fragment>', `float metalnessFactor = mMetal;`)
+      .replace('#include <normal_fragment_maps>', `if (bump != 0. || pat > 2.5) { vec3 sx = dFdx(vViewPosition), sy = dFdy(vViewPosition); float unit = ${o.viewSpace ? '.01' : '.1'}; vec2 dh = vec2(dFdx(bump), dFdy(bump)) * unit;
+          vec3 r1 = cross(sy, normal), r2 = cross(normal, sx); float det = dot(sx, r1); vec3 gr = sign(det) * (dh.x * r1 + dh.y * r2); normal = normalize(abs(det) * normal + gr * smoothstep(.0, 1., 1. - length(fwidth(pq)) * 3.)); }`)
       .replace('#include <emissivemap_fragment>', `
         float sig = vMat.z;
         if (pPar.z < 1.) { float a = atan(vOp.x, vOp.y) / 6.2831853; a = fract(a + 1.); sig *= mix(.06, 1., step(a, pPar.z)); }
-        totalEmissiveRadiance = pGlow.rgb * (pGlow.a * .5) * sig + diffuseColor.rgb * vMat.w * 6.;
+        totalEmissiveRadiance = pGlow.rgb * (pGlow.a * .5) * sig + diffuseColor.rgb * emi * 6.;
         diffuseColor.rgb *= 1. - .8 * sig;`)
       .replace('#include <lights_fragment_maps>', `
         vec3 sh[9]; for (int i = 0; i < 9; i++) sh[i] = part(i).rgb;
@@ -72,23 +84,23 @@ export function propMaterial(data: IUniform<DataTexture | null>, o: PropMaterial
         vec3 wn = toWorld(normal), wv = toWorld(normalize(vViewPosition)), wr = reflect(-wv, wn);
         irradiance += shIrr(wn, sh) * ao${o.viewSpace ? ' * (.62 + .3 * wn.y + .12 * normal.x)' : ''};
         // procedural studio reflections: long soft boxes overhead, dark floor line; keeps metals alive without an env map per room
-        float gl = 1. - vMat.x;
+        float gl = 1. - mRough;
         float el = wr.y, az = atan(wr.x, wr.z);
         float box = smoothstep(.25, .45, el) * smoothstep(.95, .7, el) * smoothstep(.1, .45, abs(sin(az * 2. + .5)));
         float band = smoothstep(-.12, .06, el) * smoothstep(.22, .06, el);
         float stud = mix(1., .55 + 1.7 * box + .5 * band - .35 * smoothstep(0., -.5, el), gl);
-        float so = clamp(pow(clamp(dot(wn, wv), 0., 1.) + ao, exp2(-16. * vMat.x - 1.)) - 1. + ao, 0., 1.);
+        float so = clamp(pow(clamp(dot(wn, wv), 0., 1.) + ao, exp2(-16. * mRough - 1.)) - 1. + ao, 0., 1.);
         vec3 refl = shRad(wr, sh) * stud;
         #ifdef USE_ENVMAP
           refl = mix(refl, getIBLRadiance(geometryViewDir, geometryNormal, material.roughness) * clamp(lum3(shIrr(wr, sh)) / max(uMeanLight, 1e-3), 0., 1.6), .5);
         #endif
-        radiance += refl * so;
+${o.viewSpace ? '        refl *= 1.35; refl += shIrr(vec3(0., 1., 0.), sh) * .09 * smoothstep(-.4, .5, wr.y);\n' : ''}        radiance += refl * so;
         // highlight from the dominant probe direction
         vec3 L1 = vec3(dot(sh[3], vec3(.3, .6, .1)), dot(sh[1], vec3(.3, .6, .1)), dot(sh[2], vec3(.3, .6, .1)));
         float l1 = length(L1);
-        if (l1 > 1e-4) { vec3 L = L1 / l1, H = normalize(L + wv); float nl = max(dot(wn, L), 0.), nh = max(dot(wn, H), 0.), a2 = pow(max(vMat.x, .16), 4.);
+        if (l1 > 1e-4) { vec3 L = L1 / l1, H = normalize(L + wv); float nl = max(dot(wn, L), 0.), nh = max(dot(wn, H), 0.), a2 = pow(max(mRough, .16), 4.);
           float D = a2 / (3.14159 * pow(nh * nh * (a2 - 1.) + 1., 2.));
-          vec3 F0 = mix(vec3(.04), diffuseColor.rgb, vMat.y), F = F0 + (1. - F0) * pow(1. - max(dot(H, wv), 0.), 5.);
+          vec3 F0 = mix(vec3(.04), diffuseColor.rgb, mMetal), F = F0 + (1. - F0) * pow(1. - max(dot(H, wv), 0.), 5.);
           reflectedLight.directSpecular += min(D * .25, 6.) * F * nl * ao * sh[0] * min(l1 / (dot(sh[0], vec3(.3, .6, .1)) + 1e-4), 1.) * 1.4; }`)
       .replace('#include <opaque_fragment>', `
         float fres = pow(1. - clamp(dot(wn, wv), 0., 1.), 3.);
