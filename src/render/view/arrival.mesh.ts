@@ -75,7 +75,7 @@ function band(m: Mesher, t0: number, t1: number, d: number, k: number, whole: bo
 
 function random(seed: number) { return () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; }; }
 
-/** everything that does not move. `fine` angles (from, to) get the small parts the camera comes close to */
+/** everything that does not move, without the weight. `fine` angles (from, to) get the small parts the camera comes close to */
 export function buildStation(fine: [number, number]): BufferGeometry {
   const m = new Mesher(), rnd = random(7), T = 2 * PI, near = (t: number, pad = 0) => t > fine[0] - pad && t < fine[1] + pad;
   sweep(m, loop(RING), 0, T, 576);
@@ -110,7 +110,7 @@ export function buildStation(fine: [number, number]): BufferGeometry {
     m.box(polar(t, p[0], p[1]).addScaledVector(nn, d * 0.5), nn.clone().multiplyScalar(d), up.multiplyScalar(h), new Vector3().crossVectors(nn, up).normalize().multiplyScalar(w), k, 0, rnd() * 400, 2);
   };
   for (let i = 0; i < 2600; i++) { const t = rnd() * T, f = (t / C) % 1; if (f < 0.06 || f > 0.94) continue; const k = rnd(); plate(t, rnd() < 0.5, rnd() < 0.35 ? -(0.15 + 0.7 * rnd()) : 0.12 + 0.76 * rnd(), 3 + 9 * rnd() * rnd(), 1 + 4 * rnd(), 0.6 + 1.6 * rnd(), k < 0.22 ? M.FIN : k < 0.27 ? M.BRASS : M.FRAME); }
-  for (let i = 0; i < 2600; i++) { const t = fine[0] + (fine[1] - fine[0]) * rnd(), f = (t / C) % 1; if (f < 0.05 || f > 0.95) continue; const k = rnd(), z = rnd() * rnd(); plate(t, rnd() < 0.62, rnd() < 0.5 ? -(0.05 + 0.9 * rnd()) : 0.05 + 0.9 * rnd(), 0.5 + 6 * z, 0.3 + 1.6 * rnd() * rnd(), 0.25 + 0.9 * rnd(), k < 0.12 ? M.FIN : k < 0.2 ? M.BRASS : M.FRAME); }
+  if (fine[1] > fine[0]) for (let i = 0; i < 2600; i++) { const t = fine[0] + (fine[1] - fine[0]) * rnd(), f = (t / C) % 1; if (f < 0.05 || f > 0.95) continue; const k = rnd(), z = rnd() * rnd(); plate(t, rnd() < 0.62, rnd() < 0.5 ? -(0.05 + 0.9 * rnd()) : 0.05 + 0.9 * rnd(), 0.5 + 6 * z, 0.3 + 1.6 * rnd() * rnd(), 0.25 + 0.9 * rnd(), k < 0.12 ? M.FIN : k < 0.2 ? M.BRASS : M.FRAME); }
 
   // six spokes: hexagonal, tapering, with a tram line of light on each flank
   for (let i = 0; i < 6; i++) {
@@ -130,15 +130,14 @@ export function buildStation(fine: [number, number]): BufferGeometry {
   }
   for (let i = 0; i < 12; i++) { const t = (i + 0.5) * T / 12 + 0.13, a = polar(t, 250, 420), b = polar(t, 940, 694), d = b.clone().sub(a), c = a.clone().add(b).multiplyScalar(0.5), A = along(t); m.box(c, d.clone().multiplyScalar(0.5), new Vector3().crossVectors(A, d).normalize().multiplyScalar(9), A.clone().multiplyScalar(-7), M.FRAME); }
 
-  // mast, hub and the weight, turned like a plumb bob
+  // mast and hub
   const axis: [number, number, number, number?][] = [
-    [0.5, -3160, M.BRASS], [16, -3080, M.BRASS], [40, -2960, M.SHELL], [150, -2560, M.BRASS], [153, -2548, M.SHELL], [262, -2150, M.LAMP], [263, -2144, M.CITY], [300, -1985, M.BRASS], [303, -1975, M.SHELL], [300, -1900, M.CITY], [272, -1800, M.BRASS], [262, -1794, M.SHELL], [150, -1730, M.SHELL], [150, -1640, M.BRASS], [146, -1634, M.SHELL], [72, -1600, M.SHELL],
-    [72, -1150, M.LAMP], [72, -1144, M.SHELL], [72, -700, M.BRASS], [96, -690, M.SHELL], [110, -560, M.CITY], [230, -420, M.SHELL], [330, -350, M.BRASS], [338, -344, M.CITY], [430, -200, M.SHELL], [440, -80, M.LAMP], [440, -74, M.CITY], [440, 74, M.LAMP], [440, 80, M.SHELL], [430, 200, M.CITY], [330, 344, M.BRASS], [322, 350, M.SHELL], [240, 400, M.CITY],
+    [0.5, -1150, M.FRAME], [72, -1150, M.LAMP], [72, -1144, M.SHELL], [72, -700, M.BRASS], [96, -690, M.SHELL], [110, -560, M.CITY], [230, -420, M.SHELL], [330, -350, M.BRASS], [338, -344, M.CITY], [430, -200, M.SHELL], [440, -80, M.LAMP], [440, -74, M.CITY], [440, 74, M.LAMP], [440, 80, M.SHELL], [430, 200, M.CITY], [330, 344, M.BRASS], [322, 350, M.SHELL], [240, 400, M.CITY],
     [240, 560, M.BRASS], [234, 566, M.SHELL], [130, 640, M.CITY], [104, 900, M.BRASS], [100, 906, M.SHELL], [58, 960, M.SHELL], [44, 1500, M.LAMP], [44, 1506, M.SHELL], [20, 1540, M.FRAME], [9, 2050, M.BRASS], [0.5, 2110, M.BRASS],
   ];
-  sweep(m, loop(axis, false), 0, T, 96, 330);
-  // flanges round the shaft and girdles round the weight
-  for (const [r, y, h, k] of [[86, -900, 6, M.BRASS], [86, -1000, 6, M.BRASS], [86, -1300, 6, M.BRASS], [86, -1400, 6, M.BRASS], [86, -1500, 6, M.BRASS], [62, 1100, 5, M.BRASS], [58, 1250, 5, M.BRASS], [54, 1400, 5, M.BRASS]] as const) sweep(m, loop([[r, y - h, k], [r, y + h, M.FRAME], [r - 30, y + h, M.FRAME], [r - 30, y - h, M.FRAME]]), 0, T, 64, 330);
+  sweep(m, loop(axis, false), 0, T, 192, 330);
+  // flanges round the shaft
+  for (const [r, y, h, k] of [[86, -900, 6, M.BRASS], [86, -1000, 6, M.BRASS], [62, 1100, 5, M.BRASS], [58, 1250, 5, M.BRASS], [54, 1400, 5, M.BRASS]] as const) sweep(m, loop([[r, y - h, k], [r, y + h, M.FRAME], [r - 30, y + h, M.FRAME], [r - 30, y - h, M.FRAME]]), 0, T, 64, 330);
   for (let i = 0; i < 24; i++) { const t = i * T / 24, R = out(t), A = along(t); m.box(polar(t, 440, 0), R.clone().multiplyScalar(14), UP.clone().multiplyScalar(190), A.clone().multiplyScalar(-7), M.FRAME); m.box(polar(t, 455, 0), R.clone().multiplyScalar(1.5), UP.clone().multiplyScalar(170), A.clone().multiplyScalar(-1.6), M.BRASS); }
 
   // piers for ships, away from the stretch we fly along
@@ -146,6 +145,23 @@ export function buildStation(fine: [number, number]): BufferGeometry {
     const t = deg * PI / 180, R = out(t), A = along(t); m.box(polar(t, RIM + 90, -132), R.clone().multiplyScalar(130), UP.clone().multiplyScalar(9), A.clone().multiplyScalar(-14), M.CITY); m.box(polar(t, RIM + 224, -132), R.clone().multiplyScalar(6), UP.clone().multiplyScalar(26), A.clone().multiplyScalar(-34), M.FRAME);
     for (const e of [-1, 1]) m.box(polar(t, RIM + 100, -120).addScaledVector(A, e * 15), R.clone().multiplyScalar(118), UP.clone().multiplyScalar(1), A.clone().multiplyScalar(-1), M.LAMP);
   }
+  return m.build();
+}
+/** the weight at the lower end, turned like a plumb bob, hanging where it always hung */
+export function buildWeight(): BufferGeometry {
+  const m = new Mesher(), T = 2 * PI, rnd = random(3), axis: [number, number, number, number?][] = [
+    [0.5, -3160, M.BRASS], [16, -3080, M.BRASS], [40, -2960, M.SHELL], [150, -2560, M.BRASS], [153, -2548, M.SHELL], [262, -2150, M.LAMP], [263, -2144, M.CITY], [300, -1985, M.BRASS], [303, -1975, M.SHELL], [300, -1900, M.CITY], [272, -1800, M.BRASS], [262, -1794, M.SHELL], [150, -1730, M.SHELL], [150, -1640, M.BRASS], [146, -1634, M.SHELL], [72, -1600, M.SHELL], [72, -1172, M.BRASS], [60, -1165, M.FRAME], [0.5, -1165, M.FRAME],
+  ];
+  sweep(m, loop(axis, false), 0, T, 192, 330); for (const y of [-1300, -1400, -1500]) sweep(m, loop([[86, y - 6, M.BRASS], [86, y + 6, M.FRAME], [56, y + 6, M.FRAME], [56, y - 6, M.FRAME]]), 0, T, 96, 330);
+  // ribs down the cone, thinning towards the tip, and housings between them
+  const cone = (y: number) => y < -2960 ? 40 : y < -2560 ? 40 + (y + 2960) * 0.275 : 153 + (y + 2548) * 0.2739;
+  for (let i = 0; i < 32; i++) {
+    const t = i * T / 32, R = out(t), A = along(t), low = i % 4 ? i % 2 ? -2300 : -2540 : -2950, n = 6;
+    for (let j = 0; j < n; j++) { const y0 = low + (-2160 - low) * j / n, y1 = low + (-2160 - low) * (j + 1) / n, a = polar(t, cone(y0), y0), b = polar(t, cone(y1), y1), d = b.clone().sub(a).multiplyScalar(0.5); m.box(a.add(b).multiplyScalar(0.5), d, new Vector3().crossVectors(A, d).normalize().multiplyScalar(i % 4 ? 2.4 : 4.5), A.clone().multiplyScalar(i % 4 ? 1.2 : 2.2), i % 4 ? M.FRAME : M.BRASS); }
+    m.box(polar(t, 302, -1937), R.clone().multiplyScalar(5), UP.clone().multiplyScalar(34), A.clone().multiplyScalar(3), M.FRAME);
+  }
+  for (let i = 0; i < 900; i++) { const t = rnd() * T, y = -2900 + 740 * Math.sqrt(rnd()), r = cone(y), R = out(t), A = along(t), d = new Vector3().addScaledVector(R, 0.2645).addScaledVector(UP, 0.9644), k = rnd(), z = 0.35 + 0.65 * r / 260; m.box(polar(t, r, y), d.multiplyScalar((2 + 9 * rnd() * rnd()) * z), new Vector3().crossVectors(A, d).normalize().multiplyScalar(0.8 + 1.6 * rnd()), A.clone().multiplyScalar((1 + 4 * rnd()) * z), k < 0.15 ? M.FIN : k < 0.24 ? M.BRASS : M.FRAME, 0, rnd() * 300); }
+  for (const [r, y] of [[70, -2870], [97, -2770], [124, -2670], [181, -2446], [209, -2345], [236, -2245]]) sweep(m, loop([[r + 3, y - 2.2, M.BRASS], [r + 4, y + 2.2, M.BRASS], [r - 6, y + 3, M.BRASS], [r - 6, y - 3, M.BRASS]]), 0, T, 128, 330);
   return m.build();
 }
 export const DOCKS = [38, 58, 72, 128, 146, 165, 190, 215, 250, 300, 335];

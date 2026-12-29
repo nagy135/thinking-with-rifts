@@ -39,13 +39,13 @@ export const STATION_VERT = /* glsl */`
     #ifdef USE_INSTANCING
       p = instanceMatrix * p; n = normalize(mat3(instanceMatrix) * n); vSeed = aSeed;
     #endif
-    vP = p.xyz; vN = n; vS = aSurf; gl_Position = projectionMatrix * viewMatrix * p;
+    p = modelMatrix * p; n = mat3(modelMatrix) * n; vP = p.xyz; vN = n; vS = aSurf; gl_Position = projectionMatrix * viewMatrix * p;
   }`;
 export const DEPTH_FRAG = /* glsl */`void main() { gl_FragColor = vec4(1.0); }`;
 
 export const STATION_FRAG = /* glsl */`
   precision highp sampler2DShadow;
-  varying vec3 vP, vN; varying vec4 vS; uniform samplerCube uSpace; uniform vec3 uSunDir, uSunC, uEye; uniform mat4 uShA, uShB; uniform sampler2DShadow tShA, tShB; uniform float uTime, uGoal, uGoalLit; varying float vSeed;
+  varying vec3 vP, vN; varying vec4 vS; uniform samplerCube uSpace; uniform vec3 uSunDir, uSunC, uEye; uniform mat4 uShA, uShB; uniform sampler2DShadow tShA, tShB; uniform float uTime, uGoal, uGoalLit, uWake; varying float vSeed;
   const float PI = 3.14159265, HALL = 52.35988;
   float sat(float x) { return clamp(x, 0.0, 1.0); }
   float h1(float n) { return fract(sin(n * 12.9898) * 43758.5453); }
@@ -98,7 +98,10 @@ export const STATION_FRAG = /* glsl */`
 
   void main() {
     int kind = int(vS.z + 0.5); vec2 q = vS.xy, px = max(vec2(length(vec2(dFdx(q.x), dFdy(q.x))), length(vec2(dFdx(q.y), dFdy(q.y)))), 1e-4); float p1 = max(px.x, px.y);
-    vec3 V = normalize(uEye - vP), N = normalize(vN); if (dot(N, V) < 0.0) N = -N; vec3 n = N; float dist = length(uEye - vP), glow = vS.w, seed = vSeed;
+    vec3 V = normalize(uEye - vP), N = normalize(vN); if (dot(N, V) < 0.0) N = -N; vec3 n = N; float dist = length(uEye - vP), glow = vS.w, seed = vSeed, on = 1.0;
+    if (uWake < 2.0 && seed == 0.0) { // the lights go on one sector of the ring after another, both ways round, then spokes, hub and halo
+      float r = length(vP.xz), sector = floor(abs(fract(atan(vP.z, vP.x) / (2.0 * PI) - 0.34 + 0.5) - 0.5) * 48.0 + 0.5) / 24.0, w = r > 1800.0 ? 0.74 * sector : 1.02 - 0.24 * r / 1800.0 + 0.0001 * max(vP.y, 0.0), d = uWake - w; on = smoothstep(0.0, 0.010, d) * (1.0 + 1.1 * exp(-max(d, 0.0) * 45.0)); }
+    glow *= on;
     // surface: base colour of the metal (reflection), of what is painted (diffuse), roughness, own light
     vec3 F0 = vec3(0.17, 0.175, 0.19), diff = vec3(0.020, 0.021, 0.024), own = vec3(0.0); float rough = 0.42, seam = 0.0, a = 0.5, b = 0.5, c = 0.5;
     vec3 t0 = normalize(abs(N.y) < 0.98 ? vec3(-N.z, 0.0, N.x) : vec3(1.0, 0.0, 0.0)), t1 = cross(N, t0);
@@ -143,14 +146,14 @@ export const STATION_FRAG = /* glsl */`
     float occ = kind == 1 ? 0.55 : 1.0 - 0.45 * sat(glow); col += (E * Fe * 1.5 + amb * (diff * 5.0 + F0 * 0.12)) * occ + F0 * vec3(0.010, 0.014, 0.024);
     // lamps of the gallery on its own soffit and sill
     if (glow > 0.0) { float e = 58.0 - abs(vP.y), w = (length(vP.xz) - 2366.0) / 24.0; col += vec3(1.0, 0.72, 0.46) * glow * (F0 * 0.55 + diff * 2.0) * (kind == 2 ? 0.55 : 1.0) * (0.012 + 3.0 / (1.0 + max(e, 0.0) * 0.55 + max(e, 0.0) * max(e, 0.0) * 0.012 + (1.0 - sat(w)) * 7.0)) * (0.55 + 0.45 * sat(1.0 - abs(N.y))); }
-    gl_FragColor = vec4(col + own, 1.0);
+    gl_FragColor = vec4(col + own * on, 1.0);
   }`;
 
 export const SKY_VERT = /* glsl */`varying vec3 vDir; uniform mat4 uInv; void main() { vec4 p = uInv * vec4(position.xy, 1.0, 1.0); vDir = p.xyz / p.w; gl_Position = vec4(position.xy, 1.0, 1.0); }`;
-export const SKY_FRAG = /* glsl */`uniform samplerCube uSpace; uniform vec3 uSunDir, uDownTo; varying vec3 vDir;
+export const SKY_FRAG = /* glsl */`uniform samplerCube uSpace; uniform vec3 uSunDir, uDownTo; uniform float uFlare; varying vec3 vDir;
   void main() { // the star is drawn here and not in the cube: a sharp disc and an even glow
     vec3 d = normalize(vDir), c = textureLod(uSpace, d, 0.0).rgb; float a = length(d - uSunDir), clear = smoothstep(0.928, 0.934, length(cross(uDownTo, d))), px = fwidth(a);
-    c += vec3(1.0, 0.86, 0.66) * (26.0 * clamp((0.0105 - a) / px + 0.5, 0.0, 1.0) * clear + (0.62 * exp(-a / 0.022) + 0.105 * exp(-a / 0.10)) * mix(0.35, 1.0, clear)); gl_FragColor = vec4(c, 1.0);
+    c += vec3(1.0, 0.86, 0.66) * (26.0 * clamp((0.0105 - a) / px + 0.5, 0.0, 1.0) * clear + ((0.62 + uFlare * 4.0) * exp(-a / (0.022 + 0.006 * uFlare)) + 0.105 * exp(-a / 0.10)) * mix(0.35, 1.0, clear)); gl_FragColor = vec4(c, 1.0);
   }`;
 
 /** navigation lights: points of light with a fixed size on the screen that shrink no further than a pixel */

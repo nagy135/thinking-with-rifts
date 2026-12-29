@@ -132,7 +132,7 @@ const MOON = /* glsl */`
   vec3 scene(vec3 d) {
     float T = 1e9; vec3 col = deep(d, vec3(0.55, 0.66, 1.0), 0.9) + sunDisc(d, 0.012);
     // a blue crescent planet far away
-    { vec3 P = aim(6.0, 8.0) * 4.2, L = normalize(uL * 0.55 + vec3(0.75, 0.35, 0.35)); vec2 t = ball(-P, d, 1.0); float b = length(cross(P, d)); vec3 at = normalize(d * dot(P, d) - P); float day = smoothstep(-0.25, 0.4, dot(at, L));
+    { vec3 P = aim(5.0, 1.0) * 6.2, L = normalize(uL * 0.55 + vec3(0.75, 0.35, 0.35)); vec2 t = ball(-P, d, 1.0); float b = length(cross(P, d)); vec3 at = normalize(d * dot(P, d) - P); float day = smoothstep(-0.25, 0.4, dot(at, L));
       if (t.x > 0.0) { vec3 n = d * t.x - P; float l = dot(n, L), v = -dot(n, d), cl = fbm(n * vec3(3.0, 6.0, 3.0) + 2.0 * fbm(n * 3.0, 5), 8); vec3 c = mix(vec3(0.010, 0.055, 0.20), vec3(0.75, 0.82, 0.92), smoothstep(0.44, 0.72, cl)); c = c * smoothstep(-0.06, 0.6, l) * 1.3; c += vec3(0.16, 0.38, 1.0) * pow(1.0 - v, 2.6) * day * 1.4; col = c + vec3(0.001, 0.002, 0.005); }
       else col += vec3(0.16, 0.40, 1.1) * exp(-(b - 1.0) / 0.020) * day * 1.2; }
     ring(d, aim(-48.0, 38.0) * 1.35, turn(1.15, -0.5, 0.15), 1.20, 0.050, 0.050, 6.0, col, T);
@@ -336,7 +336,7 @@ const BELT = /* glsl */`
     // stones: near ones in reach of the mines, more and smaller behind
     for (int i = 0; i < 26; i++) { vec3 h = h33(vec3(float(i), 3.0, 1.0)), k = h33(vec3(float(i), 9.0, 4.0)); float az = (h.x - 0.5) * 360.0, dist = 2.2 + 7.0 * k.x; if (i < 11) az *= 0.36; vec3 p = aim(az, 0.0); p = normalize(p - A * dot(p, A) + A * ((h.y - 0.5) * 0.36 - 0.02)) * dist; if (dot(p, aim(6.0, 6.0)) / dist > 0.90 && dist < 6.0) continue; rock(d, p, 0.05 + 0.20 * pow(k.y, 3.0), float(i) + 2.0, L, col, T); }
     // the great one: hollowed, lit from inside its shafts, a ring of works round its waist
-    vec3 P = aim(8.0, 7.0) * 3.0; if (rock(d, P, 0.80, 11.0, L, col, T)) { vec3 q = (d * T - P) / 0.80; float px = T * TEX; for (int i = 0; i < 9; i++) { vec3 c = normalize(h33(vec3(float(i), 6.0, 2.0)) - vec3(0.5, 0.5, 0.15)); c = normalize(c - normalize(P) * 0.7); float a = length(normalize(q) - c), R = 0.055 + 0.075 * h1(float(i) + 2.0), x = a / R; if (x < 1.0) { float st = floor(x * 5.0) / 5.0; col = mix(col * 0.35, vec3(1.0, 0.46, 0.13) * (0.10 + 1.5 * pow(1.0 - st, 3.0)), 0.75); col += vec3(1.0, 0.62, 0.28) * step(0.80, h2(floor(vec2(atan(q.y - c.y, q.x - c.x) * 14.0, x * 10.0)) + float(i))) * step(0.3, x) * 0.7; } else col += vec3(1.0, 0.50, 0.18) * exp(-(x - 1.0) * 5.0) * 0.10; } vec2 g = q.xy * 26.0; col += vec3(1.0, 0.72, 0.42) * step(0.93, h2(floor(g))) * smoothstep(0.16, 0.10, length(fract(g) - 0.5)) * 1.4 * step(0.45, n3(q * 3.0)); }
+    vec3 P = aim(8.0, 7.0) * 3.8; if (rock(d, P, 0.80, 11.0, L, col, T)) { vec3 q = (d * T - P) / 0.80; float px = T * TEX; for (int i = 0; i < 9; i++) { vec3 c = normalize(h33(vec3(float(i), 6.0, 2.0)) - vec3(0.5, 0.5, 0.15)); c = normalize(c - normalize(P) * 0.7); float a = length(normalize(q) - c), R = 0.055 + 0.075 * h1(float(i) + 2.0), x = a / R; if (x < 1.0) { float st = floor(x * 5.0) / 5.0; col = mix(col * 0.35, vec3(1.0, 0.46, 0.13) * (0.10 + 1.5 * pow(1.0 - st, 3.0)), 0.75); col += vec3(1.0, 0.62, 0.28) * step(0.80, h2(floor(vec2(atan(q.y - c.y, q.x - c.x) * 14.0, x * 10.0)) + float(i))) * step(0.3, x) * 0.7; } else col += vec3(1.0, 0.50, 0.18) * exp(-(x - 1.0) * 5.0) * 0.10; } vec2 g = q.xy * 26.0; col += vec3(1.0, 0.72, 0.42) * step(0.93, h2(floor(g))) * smoothstep(0.16, 0.10, length(fract(g) - 0.5)) * 1.4 * step(0.45, n3(q * 3.0)); }
     ring(d, P, turn(0.42, 0.2, 0.30), 1.16, 0.050, 0.045, 0.0, col, T);
     for (int i = 0; i < 3; i++) { vec3 Q = i == 0 ? aim(-30.0, -4.0) * 3.4 : i == 1 ? aim(36.0, 17.0) * 4.6 : aim(-13.0, 21.0) * 5.4; float R = i == 0 ? 0.36 : 0.30; rock(d, Q, R, 21.0 + float(i) * 3.0, L, col, T); ring(d, Q, turn(1.1 - float(i) * 0.5, 0.5 * float(i), 0.2), R * 1.42, 0.020, 0.022, 0.0, col, T); }
     return col;
@@ -371,7 +371,7 @@ const STORM = /* glsl */`
 const BINARY = /* glsl */`
   vec3 scene(vec3 d) {
     // the small hot star stands where the light comes from; the swollen red one lower, near the hero. Gas falls from one to the other
-    vec3 B1 = heroStar(aim(18.0, 14.0)), G = aim(-14.0, 7.0), Y = normalize(cross(B1, G)), X = normalize(G - B1 * dot(G, B1)), col = deep(d, vec3(0.45, 0.50, 1.0), 1.1); float sep = acos(clamp(dot(B1, G), -1.0, 1.0));
+    vec3 B1 = heroStar(aim(18.0, 14.0)), G = B1.x > 0.0 ? aim(-14.0, 7.0) : aim(15.0, 7.0), Y = normalize(cross(B1, G)), X = normalize(G - B1 * dot(G, B1)), col = deep(d, vec3(0.45, 0.50, 1.0), 1.1); float sep = acos(clamp(dot(B1, G), -1.0, 1.0));
     { float c = fbm(d * 2.4 + 9.0, 7), f = ridge(d * 3.4 + c * 2.0, 7); col += mix(vec3(0.03, 0.05, 0.16), vec3(0.17, 0.040, 0.030), smoothstep(-0.3, 0.9, dot(d, G))) * smoothstep(0.42, 0.75, c) * f * 1.2; }
     float ds = acos(clamp(dot(d, B1), -1.0, 1.0)); vec2 p = normalize(vec2(dot(d, X), dot(d, Y)) + 1e-6) * ds; // the picture plane: small star at 0, giant at (sep, 0)
     // the giant: a drop drawn out towards its companion
@@ -386,23 +386,30 @@ const BINARY = /* glsl */`
   }`;
 const REMNANT = /* glsl */`
   vec3 scene(vec3 d) {
-    // the shell of a star that blew up: torn threads in many colours round a hollow, a white cinder in the middle
-    vec3 C = aim(-4.0, 13.0) * 1.0, col = deep(d, vec3(0.42, 0.50, 1.0), 1.25), sum = vec3(0.0); const float R = 0.60; float jit = h3(d * 5000.0), Tr = 1.0; vec2 t = ball(-C, d, R * 1.22);
-    if (t.y > 0.0) { float a = max(t.x, 0.0), dt = (t.y - a) / 34.0; for (int i = 0; i < 34; i++) { vec3 p = (d * (a + (float(i) + jit) * dt) - C) / R; float r = length(p); vec3 n = p / max(r, 1e-3); float lump = 0.20 * (fbm(n * 2.4 + 3.0, 4) - 0.5), sh = exp(-pow((r - 0.86 - lump) / 0.10, 2.0)), inn = exp(-pow((r - 0.62 - lump) / 0.13, 2.0)); if (sh + inn < 0.02) continue; vec3 w = p * 3.0 + 0.9 * vec3(n3(p * 5.0), n3(p * 5.0 + 4.0), n3(p * 5.0 + 8.0)); float f = pow(ridge(w, 7) * 1.12, 3.0), f2 = pow(ridge(w * 1.7 + 6.0, 6) * 1.12, 3.0), hue = n3(n * 3.1 + 2.0);
-      vec3 c1 = mix(vec3(0.07, 0.62, 0.66), vec3(0.16, 0.26, 0.95), smoothstep(0.35, 0.65, hue)), c2 = mix(vec3(1.0, 0.18, 0.12), vec3(1.0, 0.58, 0.18), smoothstep(0.40, 0.68, n3(n * 4.0 + 8.0))); sum += Tr * (c1 * (f * f * 5.0 + 0.010) * sh + c2 * f2 * f2 * 6.5 * (inn + 0.35 * sh)) * dt * 1.7; Tr *= 1.0 - 0.10 * (f + f2) * (sh + inn) * 0.5; } }
-    col = col * Tr + sum; float b = length(cross(C, d)); if (dot(C, d) > 0.0) { col += vec3(0.10, 0.17, 0.42) * exp(-b * b / 0.06) * 0.24; float a = length(d - C); col += vec3(0.8, 0.9, 1.2) * (14.0 * exp(-a * a / (TEX * TEX * 6.0)) + 0.35 * exp(-a / 0.010)); } col += sunDisc(d, 0.009) * 0.8;
+    // the shell of a star that blew up: torn threads in three thin skins, bright where we look along them, a hollow full of blue haze, a white cinder in the middle
+    vec3 C = aim(-4.0, 13.0), col = deep(d, vec3(0.42, 0.50, 1.0), 1.1), sum = vec3(0.0); const float R = 0.30; const int STEPS = 72; float Tr = 1.0, b = length(cross(C, d)), jit = h3(d * 5000.0); vec2 t = ball(-C, d, R * 1.2);
+    if (t.x > 0.0) {
+      float dt = (t.y - t.x) / float(STEPS), len = dt / R; for (int i = 0; i < STEPS; i++) { vec3 p = (d * (t.x + (float(i) + jit) * dt) - C) / R; float r = length(p); vec3 n = p / max(r, 1e-3);
+        float lump = 0.30 * (fbm(n * 1.7 + 3.0, 4) - 0.5) + 0.10 * (n3(n * 6.0) - 0.5), x = r - 0.95 - lump, torn = smoothstep(0.34, 0.62, fbm(n * 1.9 + 7.0, 4)); vec3 w = p * 3.4 + 1.1 * vec3(n3(p * 4.0), n3(p * 4.0 + 4.0), n3(p * 4.0 + 8.0));
+        float outer = exp(-pow((x - 0.05) / 0.045, 2.0)), mid = exp(-pow((x + 0.05) / 0.060, 2.0)), inner = exp(-pow((x + 0.20) / 0.080, 2.0)); if (outer + mid + inner < 0.03) continue;
+        float f = pow(min(ridge(w, 8) * 1.16, 1.25), 8.0), f2 = pow(min(ridge(w * 1.9 + 6.0, 7) * 1.16, 1.25), 8.0), hue = n3(n * 2.3 + 2.0);
+        vec3 cold = mix(vec3(0.05, 0.62, 0.74), vec3(0.12, 0.26, 1.10), smoothstep(0.35, 0.65, hue)), hot = mix(vec3(1.10, 0.11, 0.10), vec3(1.15, 0.50, 0.12), smoothstep(0.38, 0.66, n3(n * 3.6 + 8.0)));
+        sum += Tr * (cold * (f * 2.6 + 0.020) * outer * (0.35 + 0.9 * torn) + hot * (f2 * 3.2 + f * 0.8) * mid * torn + vec3(1.15, 0.78, 0.40) * f2 * f * 5.0 * inner) * len * 7.0; Tr *= 1.0 - min(3.0 * len * (f * outer + f2 * mid), 0.5); }
+      sum += mix(vec3(0.075, 0.11, 0.42), vec3(0.20, 0.10, 0.40), fbm(d * 9.0, 5)) * smoothstep(R, R * 0.2, b) * (0.12 + 0.55 * pow(fbm(d * 14.0 + 2.0, 6), 2.0));
+    }
+    col = col * Tr + sum; if (dot(C, d) > 0.0) { col += vec3(0.06, 0.12, 0.34) * exp(-b * b / 0.10) * 0.10; float a = length(d - C); col += vec3(0.8, 0.9, 1.2) * (14.0 * exp(-a * a / (TEX * TEX * 6.0)) + 0.40 * exp(-a / 0.008) + 0.05 * exp(-a / 0.040)); } col += sunDisc(d, 0.009) * 0.8;
     float T = 1e9; ring(d, aim(56.0, 34.0) * 1.35, turn(1.05, 0.7, -0.1), 1.18, 0.050, 0.050, 6.0, col, T); return col;
   }`;
 const COLLISION = /* glsl */`
   vec3 scene(vec3 d) {
-    vec3 col = deep(d, vec3(0.48, 0.45, 1.0), 1.2) + sunDisc(d, 0.009) * 0.8, sum = vec3(0.0), P = aim(-15.0, 11.0), Q = aim(19.0, 21.0); float ext = 1.0; vec3 w = d + 0.05 * (vec3(fbm(d * 5.0, 4), fbm(d * 5.0 + 4.0, 4), fbm(d * 5.0 + 9.0, 4)) - 0.5); w = normalize(w);
+    vec3 col = deep(d, vec3(0.48, 0.45, 1.0), 1.2) + sunDisc(d, 0.009) * 0.8, real = d; { vec3 m = aim(2.0, 14.0); d = normalize(m + (d - m) * 1.5); } vec3 sum = vec3(0.0), P = aim(-15.0, 11.0), Q = aim(19.0, 21.0); float ext = 1.0; vec3 w = d + 0.05 * (vec3(fbm(d * 5.0, 4), fbm(d * 5.0 + 4.0, 4), fbm(d * 5.0 + 9.0, 4)) - 0.5); w = normalize(w);
     // two discs, each bent towards the other
     vec3 mid = normalize(P + Q); float near = exp(-pow(length(d - mid) / 0.24, 2.0)); spiral(w, P, turn(0.62, 0.35, 0.50), 0.66, 2.5, 3.0, vec3(0.18, 0.40, 1.2), sum, ext); spiral(w, Q, turn(1.12, -0.5, -0.62), 0.50, -2.7, 8.0, vec3(0.35, 0.34, 1.1), sum, ext);
     // tidal tails and the bridge: arcs of stars and gas
     for (int i = 0; i < 3; i++) { vec3 c = i == 0 ? aim(-26.0, 34.0) : i == 1 ? aim(32.0, 0.0) : mid; vec3 X = normalize(cross(c, vec3(0, 1, 0))), Y = cross(X, c); vec2 p = vec2(dot(d, X), dot(d, Y)); if (dot(d, c) < 0.0) continue; float I = 0.0, f = fbm(d * 11.0 + float(i), 7), k = pow(fbm(d * 70.0, 5), 3.0) * 9.0; if (i < 2) { float r = length(p), a = atan(p.y, p.x) * (i == 0 ? 1.0 : -1.0) + (i == 0 ? 2.2 : -0.9); a = mod(a + PI, 2.0 * PI) - PI; float R = 0.36 + 0.07 * a, wd = 0.022 + 0.020 * abs(a); I = exp(-pow((r - R + 0.05 * (f - 0.5)) / wd, 2.0)) * smoothstep(1.9, 0.2, abs(a)) * 0.40; } else { vec2 u = mat2(0.94, 0.34, -0.34, 0.94) * p; I = exp(-pow((u.y + 0.06 * (f - 0.5)) / 0.040, 2.0)) * exp(-pow(u.x / 0.24, 2.0)) * 0.75; }
       sum += (mix(vec3(0.30, 0.42, 1.0), vec3(1.0, 0.22, 0.42), i == 2 ? smoothstep(0.42, 0.62, f) : 0.25 * f)) * I * (0.25 + 0.55 * k) * smoothstep(0.18, 0.62, f) * 0.8; }
-    sum *= 1.0 + 0.9 * near; col = col * mix(1.0, ext, 0.7) + sum + starLayer(d, 330.0, sat(dot(sum, vec3(0.8))), 0.9, 21.0);
-    float T = 1e9; ring(d, aim(-60.0, 34.0) * 1.35, turn(1.05, -0.75, 0.0), 1.18, 0.050, 0.050, 6.0, col, T); return col;
+    sum *= 1.0 + 0.9 * near; col = col * mix(1.0, ext, 0.7) + sum + starLayer(real, 330.0, sat(dot(sum, vec3(0.8))), 0.9, 21.0);
+    float T = 1e9; ring(real, aim(-60.0, 34.0) * 1.35, turn(1.05, -0.75, 0.0), 1.18, 0.050, 0.050, 6.0, col, T); return col;
   }`;
 const WHEEL = /* glsl */`${GLOBE}
   vec3 scene(vec3 d) {

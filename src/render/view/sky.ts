@@ -155,7 +155,7 @@ export class Sky {
   private space: Space | null = null;
   constructor(private scene: Scene, def: LevelDef, centre: Vector3, radius: number) {
     const isVoid = def.theme.look === 'ink', { uniforms: u, fragmentShader } = domeShader(def);
-    if (def.theme.look === 'meridian') { const space = this.space = spaceOf(def); this.junk.push(space); scene.onBeforeRender = (gl) => space.ready(gl); }
+    if (def.theme.look === 'meridian') { const space = this.space = spaceOf(def); space.shown = true; this.junk.push(space); scene.onBeforeRender = (gl) => space.ready(gl); }
     const tri = new BufferGeometry(); tri.setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
     const mk = (vertexShader: string, fragmentShader: string, o: object = {}) => { const m = new ShaderMaterial({ vertexShader, fragmentShader, toneMapped: false, ...o }); m.uniforms = u; this.junk.push(m); return m; };
     const dome = new Mesh(tri, mk(domeVert, fragmentShader, { depthWrite: false, depthFunc: LessEqualDepth, side: DoubleSide }));
