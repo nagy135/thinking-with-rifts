@@ -1,0 +1,72 @@
+// Hint slip. H opens it, H again asks, H once more confirms. Nothing is revealed by a single stray press except the first nudge.
+import type { Settings } from '../render/contracts';
+import type { LevelDef } from '../level/types';
+import { h, reduced, sound } from './dom';
+import { keyName } from './settings';
+import { TIERS } from './text';
+
+const ARM = 5, READ = 20;
+
+export class Hints {
+  readonly el = h('div', { class: 'hang hints', hidden: true });
+  /** tiers read in this chamber so far; a demonstration counts as one more */
+  used = 0; demo = false;
+  /** the demonstration restarts the chamber: that one start must not reset the count */
+  private carry = false;
+  private def: LevelDef | null = null;
+  private open = false; private armed = false; private left = 0;
+  private slip = h('div', { class: 'slip', role: 'status', 'aria-live': 'polite' });
+  private bar = h('i', { class: 'drain' });
+
+  constructor(private s: Settings, private onDemo: () => void) { this.el.append(this.slip); }
+  get isOpen(): boolean { return this.open; }
+
+  start(def: LevelDef, keep: boolean): void {
+    if (!keep && !(this.carry && this.def?.id === def.id)) { this.used = 0; this.demo = false; }
+    this.carry = false;
+    this.def = def; this.close(true);
+  }
+  private get tiers(): string[] { return this.def?.hints ?? []; }
+  private get read(): number { return Math.min(this.used, this.tiers.length); }
+
+  press(): void {
+    if (!this.def) return;
+    if (!this.open) {
+      this.open = true; this.armed = false;
+      if (!this.used && this.tiers.length) this.used = 1;
+      this.show(true);
+    } else if (!this.armed) this.armed = true;
+    else if (this.read < this.tiers.length) { this.used++; this.armed = false; }
+    else { this.demo = this.carry = true; this.close(); sound('click'); this.onDemo(); return; }
+    this.left = this.armed ? ARM : READ;
+    sound('hint'); this.paint();
+  }
+  private paint(): void {
+    const n = this.tiers.length, k = () => h('kbd', null, keyName(this.s.keys.hint)), more = this.read < n;
+    const ask = this.armed
+      ? more ? `again to read ${TIERS[this.read] ?? 'the next one'}. Sure?` : 'again: the chamber restarts and solves itself. Sure?'
+      : more ? `for ${TIERS[this.read] ?? 'the next one'}` : this.demo ? 'Show me again, from the start' : 'Show me, from the start';
+    this.slip.replaceChildren(
+      h('ol', { class: 'tiers' }, this.tiers.slice(0, this.read).map((t, i) => h('li', { class: i === this.read - 1 ? 'now' : '' }, h('span', { class: 'n' }, String(i + 1)), h('p', null, t)))),
+      h('div', { class: `ask${this.armed ? ' armed' : ''}` }, k(), h('span', null, ask)), this.bar);
+    this.bar.style.animation = 'none'; void this.bar.offsetWidth;
+    this.bar.style.animation = `drain ${this.armed ? ARM : READ}s linear forwards`;
+  }
+  private show(on: boolean): void {
+    if (on) this.el.hidden = false;
+    if (reduced()) { if (!on) this.el.hidden = true; return; }
+    this.el.getAnimations().forEach(a => a.cancel());
+    const a = this.el.animate(on ? [{ transform: 'translateY(-105%)' }, { transform: 'translateY(0) rotate(-.7deg)', offset: 0.55 }, { transform: 'translateY(0) rotate(.3deg)', offset: 0.8 }, { transform: 'none' }]
+      : [{ transform: 'none' }, { transform: 'translateY(-105%)' }], { duration: on ? 620 : 260, easing: on ? 'cubic-bezier(.2,.75,.3,1)' : 'ease-in', fill: on ? 'none' : 'forwards' });
+    if (!on) a.onfinish = () => { this.el.hidden = true; a.cancel(); };
+  }
+  close(now = false): void {
+    if (now) { this.el.getAnimations().forEach(a => a.cancel()); this.el.hidden = true; }
+    else if (this.open) this.show(false);
+    this.open = this.armed = false;
+  }
+  update(dt: number): void {
+    if (!this.open || (this.left -= dt) > 0) return;
+    if (this.armed) { this.armed = false; this.left = READ; this.paint(); } else this.close();
+  }
+}

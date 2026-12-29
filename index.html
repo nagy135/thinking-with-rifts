@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Thinking with Rifts</title>
+  <meta name="description" content="A first-person puzzle game about rifts, momentum and a very flexible idea of down.">
+  <meta name="theme-color" content="#13212b">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preload" href="/fonts/routed-gothic.ttf" as="font" type="font/ttf" crossorigin>
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #13212b; }
+    #game { position: fixed; inset: 0; width: 100%; height: 100%; display: block; outline: none; }
+    #ui { position: fixed; inset: 0; pointer-events: none; }
+  </style>
+</head>
+<body>
+  <canvas id="game"></canvas>
+  <div id="ui"></div>
+  <noscript style="position:fixed;inset:0;display:grid;place-items:center;color:#edf0ec;font:18px sans-serif">The Institute runs on JavaScript. Turn it on and reload this page.</noscript>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

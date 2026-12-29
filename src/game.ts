@@ -31,6 +31,7 @@ export class Game {
       onPlay: (i) => void this.play(i), onResume: () => this.resume(), onRestart: () => void this.play(this.index), onQuitToMenu: () => this.menu(),
       onNext: () => { if (this.index < LEVELS.length) void this.play(this.index + 1); else void this.ending(); }, onSettings: (s) => this.settings(s), onDemo: () => void this.demo(),
     });
+    uiRoot.addEventListener('twr:sound', (e) => { const n = (e as CustomEvent).detail; if (n !== 'results') { void this.audio.unlock(); this.audio.ui(n); } });
     this.settings(this.ui.settings); this.bind(); (window as any).__twr = this;
   }
   async start() {
@@ -65,14 +66,14 @@ export class Game {
   private async ending() { this.mode = 'ending'; const token = ++this.token; this.hush(); this.audio.stopLevel(); this.audio.endingMusic(true); this.ui.ending(this.progress); for (const l of ENDING) { if (token !== this.token) return; await this.speak(l); await new Promise((r) => setTimeout(r, 500)); } }
   /** the game plays the real solution; any key or button hands the controls over in exactly that state */
   private async demo() {
-    await this.play(this.index); if (this.mode !== 'play') return; const w = this.world!; this.demoing = true; this.autoplay(); (this.ui as any).demo?.(true);
+    await this.play(this.index); if (this.mode !== 'play') return; const w = this.world!; this.demoing = true; this.autoplay(); this.ui.demo(true);
     // the bot turns like a machine; let the eye follow softly
     const q = new Quaternion(), cam = World.prototype.camera; let first = true, lastT = 0; const pos = new Vector3();
     w.camera = (p, o) => { cam.call(w, p, o); const t = w.time + w.alpha * TICK, dt = Math.max(0, t - lastT); lastT = t; if (first || !this.demoing || p.distanceTo(pos) > 1.2) { q.copy(o); first = false; } else { q.slerp(o, 1 - Math.exp(-dt * 9)); o.copy(q); } pos.copy(p); };
   }
   private demoDone() { this.progress.unlocked = Math.max(this.progress.unlocked, Math.min(LEVELS.length, this.index + 1)); this.save(); void this.play(this.index).then(() => this.ui.toast('That was one way. Your turn.')); }
   private demoing = false;
-  private takeOver() { if (!this.demoing) return; this.demoing = false; this.driver = null; (this.ui as any).demo?.(false); this.ui.toast('You have the Bodkin.'); this.lock(); }
+  private takeOver() { if (!this.demoing) return; this.demoing = false; this.driver = null; this.ui.demo(false); this.ui.toast('You have the Bodkin.'); this.lock(); }
 
   // ---------------------------------------------------------------- voice
   private hush() { this.queue.length = 0; this.audio.stopVoice(); this.ui.clearSubtitle(); }

@@ -1,0 +1,129 @@
+// Interface of Thinking with Rifts: createUi(root, callbacks). See UiApi in src/render/contracts.ts.
+import './styles.css';
+import type { CreateUi, LevelBest, Progress, StoryLine, UiApi, UiCallbacks } from '../render/contracts';
+import type { LevelDef } from '../level/types';
+import type { SimEvent, WorldView } from '../sim/state';
+import { backdrop } from './backdrop';
+import { h, sound } from './dom';
+import { Hints } from './hints';
+import { Hud } from './hud';
+import { Nav } from './nav';
+import * as S from './screens';
+import { keyName, load, save } from './settings';
+
+/** What createUi returns on top of the shared contract. All of it is optional for the glue. */
+export interface UiExtras {
+  /** hints read in the current chamber, for LevelBest.hints (a demonstration counts as one more) */
+  readonly hintsUsed: number;
+  /** true when the player watched the ghost demonstration in this chamber */
+  readonly demoUsed: boolean;
+  /** true: a live level is drawn behind the menu, so the painted fallback goes away */
+  setBackdrop(live: boolean): void;
+  /** Pointer lock is watched through document.pointerLockElement. Pass a boolean to override, null to watch again */
+  setLocked(locked: boolean | null): void;
+  clearSubtitle(): void;
+  /** banner while the game plays the solution itself. May be set before or after startLevel; the menu, results and ending clear it */
+  demo(on: boolean): void;
+}
+
+type Sub = 'chambers' | 'settings' | 'controls' | 'credits';
+
+export const createUi = ((root: HTMLElement, cb: UiCallbacks): UiApi & UiExtras => {
+  const conf = load(), nav = new Nav(), hud = new Hud(conf);
+  let world: WorldView | null = null, levels: LevelDef[] = [], progress: Progress = { unlocked: 1, best: {} };
+  let visible: UiApi['visible'] = 'menu', live = false, unlockedFor = 0;
+  let lockOverride: boolean | null = new URLSearchParams(location.search).has('nolock') ? true : null;
+
+  const hints = new Hints(conf, () => cb.onDemo());
+  hud.el.append(hints.el);
+  const back = backdrop(), stage = h('div', { class: 'stage' });
+  const lock = h('button', { type: 'button', class: 'lock', hidden: true }, h('span', { class: 'lockcard' }, h('b', null, 'Click to resume'), h('span', null, 'The mouse is loose. The chamber is waiting.')));
+  lock.addEventListener('click', () => { sound('click'); cb.onResume(); });
+  root.classList.add('twr');
+  root.replaceChildren(hud.el, lock, stage, hud.subs);
+
+  // Everything is sized in rem. Growth is a little slower than the window, so 4K gets more air, not just bigger type.
+  const scale = () => {
+    const k = Math.min(innerWidth / 1280, innerHeight / 720);
+    document.documentElement.style.fontSize = `${Math.min(Math.max(16 * Math.pow(k, 0.85), 12), innerWidth / 62, 60).toFixed(2)}px`;
+  };
+  scale(); addEventListener('resize', scale);
+
+  let shown: S.Screen | null = null, load1: S.LoadingScreen | null = null;
+  const show = (s: S.Screen | null, enter = false) => {
+    shown = s;
+    stage.replaceChildren(...(s ? [s.el] : []));
+    root.classList.toggle('open', !!s);
+    if (s && enter) s.el.classList.add('enter');
+    nav.set(s?.el ?? null, s?.back ?? null, s?.focus);
+  };
+  const go = (v: UiApi['visible']) => {
+    visible = v; root.dataset.screen = v;
+    if (v !== 'loading') load1 = null;
+    if (v !== 'game') { lock.hidden = true; unlockedFor = 0; }
+    if (v === 'menu' && !live) { if (!back.isConnected) root.prepend(back); } else back.remove();
+    hud.el.hidden = v !== 'game';
+    if (v === 'menu' || v === 'results' || v === 'ending') hud.demo(false);
+  };
+  const changed = () => { save(conf); hud.paintSub(); cb.onSettings(conf); };
+
+  const sub = (what: Sub, home: () => void) => show(
+    what === 'chambers' ? S.chambers(levels, progress, i => cb.onPlay(i), home)
+      : what === 'settings' ? S.settings(conf, changed, nav, home)
+        : what === 'controls' ? S.controls(conf, home) : S.credits(home));
+  const focusItem = (label: string) => [...stage.querySelectorAll<HTMLElement>('.item')].find(b => b.textContent?.startsWith(label))?.focus();
+  const NAMES: Record<Sub, string> = { chambers: 'Chambers', settings: 'Settings', controls: 'Controls', credits: 'Credits' };
+  const home = (enter = false) => show(S.title(levels, progress, { play: i => cb.onPlay(i), open: s => sub(s, () => { home(); focusItem(NAMES[s]); }) }), enter);
+  const paused = (enter = false) => show(S.pause(world, {
+    resume: () => cb.onResume(), restart: () => cb.onRestart(), quit: () => cb.onQuitToMenu(),
+    open: s => sub(s, () => { paused(); focusItem(NAMES[s]); }),
+  }, keyName(conf.keys.restart)), enter);
+
+  return {
+    get settings() { return conf; },
+    get visible() { return visible; },
+    get hintsUsed() { return hints.used + (hints.demo ? 1 : 0); },
+    get demoUsed() { return hints.demo; },
+
+    showMenu(l, p) { levels = l; progress = p; world = null; hud.stop(); hints.close(true); go('menu'); home(true); },
+    showLoading(def, f, what) {
+      if (visible !== 'loading' || !load1) { hud.stop(); hints.close(true); go('loading'); load1 = S.loading(); show(load1); }
+      load1.set(def, f, what);
+    },
+    startLevel(w) {
+      // restarting the same unfinished chamber keeps the hint count
+      hints.start(w.def, world?.def.id === w.def.id && !world.complete);
+      world = w; go('game'); show(null); hud.start(w); sound('intro');
+    },
+    update(dt) {
+      if (visible === 'game' || visible === 'results' || visible === 'ending') hud.tickSubtitle(dt);
+      if (visible !== 'game') return;
+      hud.update(dt, hints.isOpen); hints.update(dt);
+      const locked = lockOverride ?? !!document.pointerLockElement;
+      unlockedFor = locked ? 0 : unlockedFor + dt;
+      const need = unlockedFor > 0.4 && !hud.isDemo; // during a demonstration any click takes over
+      if (lock.hidden === need) { lock.hidden = !need; nav.set(need ? lock.parentElement : null, null, need ? lock : null); if (!need) lock.blur(); }
+    },
+    onEvents(ev: SimEvent[]) { hud.events(ev); },
+    subtitle(line: StoryLine, seconds: number) { hud.subtitle(line, seconds); },
+    clearSubtitle() { hud.clearSubtitle(); },
+    demo(on) { if (on) hints.close(true); hud.demo(on); },
+    pause(on) {
+      if (on) { if (visible === 'pause') return; go('pause'); paused(true); } else if (visible === 'pause') { go('game'); show(null); }
+    },
+    hint() { if (visible === 'game' && world && !world.complete && !hud.isDemo) { hints.press(); hud.progress(); } },
+    results(w: WorldView, best: LevelBest | null, hasNext: boolean) {
+      world = w; hud.stop(); hints.close(true); go('results'); sound('results');
+      const next = levels.find(l => l.index === w.def.index + 1) ?? null;
+      show(S.results(w, hints.used, hints.demo, best, next, hasNext, { next: () => cb.onNext(), again: () => cb.onRestart(), quit: () => cb.onQuitToMenu() }), true);
+    },
+    ending(p) {
+      progress = p; hud.stop(); go('ending');
+      const end = (enter = false) => show(S.ending(levels, p, () => cb.onQuitToMenu(), () => sub('chambers', () => end())), enter);
+      end(true);
+    },
+    toast(t) { hud.toast(t); },
+    setBackdrop(on) { live = on; go(visible); },
+    setLocked(v) { lockOverride = v; },
+  };
+}) satisfies CreateUi;

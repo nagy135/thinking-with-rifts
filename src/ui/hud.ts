@@ -1,0 +1,160 @@
+import { Quaternion, Vector3 } from 'three';
+import type { Settings, StoryLine } from '../render/contracts';
+import type { SimEvent, WorldView } from '../sim/state';
+import { clamp, h, reduced, svg, two } from './dom';
+import { keyName } from './settings';
+import { ACTS } from './text';
+
+const USE: Partial<Record<string, string>> = { cube: 'Pick up', sentry: 'Pick up', pedestal: 'Press', button: 'Press' };
+
+export class Hud {
+  readonly el: HTMLElement;
+  private world: WorldView | null = null;
+  private cross = svg(`<svg class="cross" viewBox="-40 -40 80 80" aria-hidden="true">
+    <g class="ca"><path class="u" d="M-3 -17A10.500 17 0 0 0 -3 17"/><path class="c" d="M-3 -17A10.500 17 0 0 0 -3 17"/><path class="n" d="M-17.500 0h-4"/></g>
+    <g class="cb"><path class="u" d="M3 -17A10.500 17 0 0 1 3 17"/><path class="c" d="M3 -17A10.500 17 0 0 1 3 17"/><path class="n" d="M17.500 -3h4M17.500 3h4"/></g>
+    <circle class="dot" r="1.900"/><path class="no" d="M-2.600 -2.600L2.600 2.600M2.600 -2.600L-2.600 2.600"/></svg>`);
+  private halves = [this.cross.querySelector('.ca')!, this.cross.querySelector('.cb')!];
+  private pkey = h('kbd'); private ptext = h('span');
+  private prompt = h('div', { class: 'prompt' }, this.pkey, this.ptext);
+  private vig = h('div', { class: 'vig' });
+  /** lives outside the HUD: the voice goes on over the results and the ending */
+  readonly subs = h('div', { class: 'subs', 'aria-live': 'polite' });
+  private toasts = h('div', { class: 'toasts', role: 'status' });
+  private nudgeKey = h('kbd');
+  private nudge = h('div', { class: 'nudge' }, this.nudgeKey, 'for a hint');
+  private plumb = svg(`<svg class="plumb" viewBox="-50 -50 100 100" role="img" aria-label="Which way the world hangs"><circle class="p-bg" r="44"/><path class="p-ticks" d=""/>
+    <path class="p-feet" d="M-7 36h14"/><g class="p-bob"><path class="p-line" d="M0 0V20"/><path class="p-w" d="M-3 17h6v3h3.500v6L0 38l-6.500-12v-6H-3z"/></g><g class="p-in"><circle r="7"/><path d="M-5 -5L5 5M5 -5L-5 5"/></g><g class="p-out"><circle r="7"/><circle r="2.500" class="f"/></g><circle class="p-pin" r="2"/></svg>`);
+  private pbob = this.plumb.querySelector<SVGGElement>('.p-bob')!;
+  private pin = this.plumb.querySelector<SVGGElement>('.p-in')!; private pout = this.plumb.querySelector<SVGGElement>('.p-out')!;
+  private banner = h('div', { class: 'hang demo', hidden: true }, h('div', { class: 'slip', role: 'status' }, h('b', null, 'Demonstration in progress'), h('span', null, 'Press any key to take the Bodkin.')));
+  private demoOn = false;
+  private intro: HTMLElement | null = null;
+  // plumb pendulum
+  private ang = 0; private vel = 0; private q = new Quaternion(); private v = new Vector3(); private pos = new Vector3();
+  // stuck detection
+  private quiet = 0; private nudgeFor = 0; private seen = new Set<string>();
+  private queue: { line: StoryLine; text: string; left: number }[] = [];
+
+  constructor(private s: Settings) {
+    let d = '';
+    for (let a = 0; a < 360; a += 15) { const r = a * Math.PI / 180, i = a % 90 ? 41 : 37; d += `M${(44 * Math.sin(r)).toFixed(2)} ${(44 * Math.cos(r)).toFixed(2)}L${(i * Math.sin(r)).toFixed(2)} ${(i * Math.cos(r)).toFixed(2)}`; }
+    this.plumb.querySelector('.p-ticks')!.setAttribute('d', d);
+    this.el = h('div', { class: 'hud' }, this.vig, this.cross, this.prompt, this.plumb, this.nudge, this.banner, this.toasts);
+  }
+
+  start(w: WorldView): void {
+    this.world = w; this.quiet = 0; this.nudgeFor = 0; this.seen.clear(); this.vel = 0; this.ang = 0;
+    this.queue = []; this.paintSub(); this.toasts.replaceChildren();
+    const fixed = w.def.fixedRifts ?? {}, gun = w.def.gun ?? 'both';
+    this.halves[0].classList.toggle('off', gun === 'none' && !fixed.a);
+    this.halves[1].classList.toggle('off', gun !== 'both' && !fixed.b);
+    this.cross.classList.toggle('nogun', gun === 'none');
+    this.plumb.classList.toggle('on', !!w.def.riftGravity);
+    if (!this.demoOn) this.card(w);
+  }
+  /** the game is playing itself: say so, and keep everything that addresses the player out of the way */
+  demo(on: boolean): void {
+    this.demoOn = on; this.banner.hidden = !on; this.quiet = 0; this.nudgeFor = 0;
+    if (on) { this.intro?.remove(); this.intro = null; }
+  }
+  get isDemo(): boolean { return this.demoOn; }
+  stop(): void { this.world = null; this.intro?.remove(); this.intro = null; this.queue = []; this.paintSub(); }
+
+  /** chamber intro: a form lowered into view on the plumb line, then hoisted away */
+  private card(w: WorldView): void {
+    this.intro?.remove();
+    const d = w.def, el = this.intro = h('div', { class: 'hang intro' }, h('div', { class: 'slip' },
+      h('span', { class: 'bignum' }, two(d.index)),
+      h('div', { class: 'in-main' }, h('h1', null, d.title), h('p', { class: 'tag' }, d.tagline), h('p', { class: 'in-foot' }, `Act ${ACTS[d.theme.act].num}, ${ACTS[d.theme.act].name}`))));
+    this.el.append(el);
+    const done = () => { if (this.intro === el) this.intro = null; el.remove(); };
+    if (reduced()) { el.animate([{ opacity: 0 }, { opacity: 1, offset: 0.08 }, { opacity: 1, offset: 0.92 }, { opacity: 0 }], { duration: 5200 }).onfinish = done; return; }
+    el.animate([
+      { transform: 'translateY(-105%) rotate(0deg)', easing: 'cubic-bezier(.2,.75,.3,1)' },
+      { transform: 'translateY(0) rotate(.9deg)', offset: 0.15, easing: 'ease-in-out' }, { transform: 'translateY(0) rotate(-.55deg)', offset: 0.27, easing: 'ease-in-out' },
+      { transform: 'translateY(0) rotate(.25deg)', offset: 0.39, easing: 'ease-in-out' }, { transform: 'translateY(0) rotate(0deg)', offset: 0.5 },
+      { transform: 'translateY(0) rotate(0deg)', offset: 0.88, easing: 'cubic-bezier(.6,0,.9,.4)' }, { transform: 'translateY(-105%) rotate(0deg)' }], { duration: 5600 }).onfinish = done;
+  }
+
+  update(dt: number, hintOpen: boolean): void {
+    const w = this.world; if (!w) return;
+    const p = w.player, set = (e: Element, c: string, on: boolean) => { if (e.classList.contains(c) !== on) e.classList.toggle(c, on); };
+    set(this.halves[0], 'set', w.rifts.a.open); set(this.halves[1], 'set', w.rifts.b.open);
+    set(this.cross, 'bad', !p.aimOk && !p.holding);
+    set(this.cross, 'hold', !!p.holding);
+    set(this.cross, 'gone', p.dead);
+
+    const id = p.holding ?? p.useTarget, type = id ? w.entities.get(id)?.type : undefined;
+    set(this.prompt, 'on', !!id && !p.dead && !this.demoOn);
+    if (id) {
+      const text = p.holding ? 'Let go' : USE[type ?? ''] ?? 'Use', k = keyName(this.s.keys.use);
+      if (this.ptext.textContent !== text) this.ptext.textContent = text;
+      if (this.pkey.textContent !== k) this.pkey.textContent = k;
+    }
+    this.vig.style.opacity = String(p.dead ? 1 : clamp((1 - p.health) * 1.15, 0, 1));
+
+    if (w.def.riftGravity) {
+      w.camera(this.pos, this.q);
+      this.v.set(0, -1, 0).applyQuaternion(this.q.invert());
+      const len = Math.hypot(this.v.x, this.v.y), want = Math.atan2(this.v.x, -this.v.y);
+      const diff = Math.atan2(Math.sin(want - this.ang), Math.cos(want - this.ang));
+      if (reduced()) { this.ang = want; this.vel = 0; } else {
+        const st = Math.min(dt, 0.04), pull = 90 * clamp(len * 1.6, 0.05, 1);
+        this.vel += (diff * pull - this.vel * 7) * st; this.ang += this.vel * st;
+      }
+      this.pbob.setAttribute('transform', `rotate(${(-this.ang * 180 / Math.PI).toFixed(2)}) scale(1 ${Math.max(0.2, len).toFixed(3)})`);
+      const flat = clamp((0.45 - len) / 0.2, 0, 1);
+      this.pbob.style.opacity = String(1 - flat);
+      this.pin.style.opacity = String(this.v.z < 0 ? flat : 0); this.pout.style.opacity = String(this.v.z > 0 ? flat : 0);
+    }
+
+    // a quiet word after a while without anything new happening
+    if (!this.demoOn) this.quiet += dt;
+    this.nudgeFor -= dt;
+    if (this.s.hintsAuto && !hintOpen && !w.complete && this.quiet > 100) { this.nudgeFor = 14; this.quiet = -80; this.nudgeKey.textContent = keyName(this.s.keys.hint); }
+    set(this.nudge, 'on', this.nudgeFor > 0 && !hintOpen);
+  }
+  tickSubtitle(dt: number): void {
+    const head = this.queue[0];
+    if (head && (head.left -= dt) <= 0) { this.queue.shift(); this.paintSub(); }
+  }
+  progress(): void { this.quiet = Math.min(this.quiet, 0); this.nudgeFor = 0; }
+
+  events(ev: SimEvent[]): void {
+    for (const e of ev) {
+      if (e.t === 'shoot') this.kick(e.rift === 'a' ? 0 : 1, e.ok);
+      else if (e.t === 'toast') this.toast(e.text);
+      else if (e.t === 'checkpoint' || (e.t === 'signal' && e.on && e.type !== 'trigger')) { if (!this.seen.has(e.id)) { this.seen.add(e.id); this.progress(); } }
+    }
+  }
+  private kick(i: number, ok: boolean): void {
+    const s = i ? 1 : -1;
+    this.halves[i].animate(ok ? [{ transform: `translateX(${s * 7}px)` }, { transform: 'none' }]
+      : [{ transform: `translateX(${s * 5}px)` }, { transform: `translateX(${-s * 2}px)` }, { transform: `translateX(${s * 3}px)` }, { transform: 'none' }], { duration: ok ? 220 : 260, easing: 'ease-out' });
+  }
+
+  toast(text: string): void {
+    const el = h('p', null, text);
+    this.toasts.append(el);
+    while (this.toasts.childElementCount > 3) this.toasts.firstElementChild!.remove();
+    setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 400); }, 3200 + text.length * 45);
+  }
+
+  subtitle(line: StoryLine, seconds: number): void {
+    // long lines are split at sentence ends and timed by length
+    const parts: string[] = [];
+    for (const s of line.text.match(/[^.!?]+[.!?]+["”’]?\s*|[^.!?]+$/g) ?? [line.text]) {
+      if (parts.length && (parts.at(-1)! + s).length <= 118) parts[parts.length - 1] += s; else parts.push(s);
+    }
+    const total = line.text.length || 1, dur = Math.max(seconds, 1.4);
+    this.queue = parts.map((t, i) => ({ line, text: t.trim(), left: dur * t.length / total + (i === parts.length - 1 ? 0.35 : 0) }));
+    this.paintSub();
+  }
+  clearSubtitle(): void { this.queue = []; this.paintSub(); }
+  paintSub(): void {
+    const q = this.queue[0];
+    if (!q || !this.s.subtitles) { this.subs.replaceChildren(); return; }
+    this.subs.replaceChildren(h('p', { class: q.line.speaker === 'PLUMB' ? 'plumbsays' : 'syssays' }, h('b', null, q.line.speaker === 'PLUMB' ? 'PLUMB' : 'System'), h('span', null, q.text)));
+  }
+}
