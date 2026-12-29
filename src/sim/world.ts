@@ -455,17 +455,17 @@ export class World implements WorldView {
     outQuat.normalize(); this.crossEye(outPos, outQuat);
   }
   /** adopt a new gravity direction, keeping the view (given as world orientation) continuous */
-  private reframe(view: Quaternion, down: Vector3) {
+  private reframe(view: Quaternion, down: Vector3, level = false) {
     const p = this.player; p.down.copy(down); this.gq.copy(frameQuat(down)); const inv = this.gq.clone().invert();
     const f = new Vector3(0, 0, -1).applyQuaternion(view).applyQuaternion(inv);
     if (Math.abs(f.y) < 0.985) p.yaw = Math.atan2(-f.x, -f.z); else { const u = new Vector3(0, 1, 0).applyQuaternion(view).applyQuaternion(inv).multiplyScalar(-Math.sign(f.y)); p.yaw = Math.atan2(-u.x, -u.z); }
-    p.pitch = clamp(Math.asin(clamp(f.y, -1, 1)), -MAXPITCH, MAXPITCH);
+    p.pitch = clamp(Math.asin(clamp(f.y, -1, 1)), -MAXPITCH, MAXPITCH); if (level && Math.abs(p.pitch) > 0.8) p.pitch = 0.2 * Math.sign(p.pitch); // nobody should lie on the floor and take the ceiling for a wall
     this.resid.copy(view).multiply(this.baseView(new Quaternion()).invert()).normalize(); if (this.resid.w < 0) this.resid.set(-this.resid.x, -this.resid.y, -this.resid.z, -this.resid.w); this.residT = this.resid.w > 0.999999 ? 0 : 1;
     this.setHalf();
   }
   private setGravity(down: Vector3) {
     const view = this.baseView(new Quaternion()); if (this.residT > 0) view.premultiply(this.resid);
-    this.reframe(view, down); this.ground = null; this.player.onGround = false; this.launched = false;
+    this.reframe(view, down, !this.adrift); this.ground = null; this.player.onGround = false; this.launched = false;
     this.gather(1); depenetrate(this.near, this.player.pos, this.half, (s) => this.skipPlayer(s), 1); this.emit({ t: 'gravity', down: down.clone(), by: 'field' });
   }
   /** ending: Down is no longer held. Everything keeps the little motion it has */
