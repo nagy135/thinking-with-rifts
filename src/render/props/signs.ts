@@ -74,8 +74,8 @@ export function buildSigns(signs: EntityState<SignDef>[], world: WorldView, stat
       c.save(); c.translate(r.x, r.y); c.fillStyle = c.strokeStyle = '#fff'; c.lineCap = 'round'; c.lineJoin = 'round'; c.textAlign = 'center'; c.textBaseline = 'alphabetic';
       if (num) {
         const s = CELL / 100; c.scale(s, s); c.font = '600 78px "Avenir Next", "Helvetica Neue", Arial, sans-serif'; c.fillText(txt!, 50, 70, 92); c.lineWidth = 1.6; line(c, 5, 80, 95, 80);
-        for (let i = 0; i <= 24; i++) line(c, 5 + i * 3.75, 80, 5 + i * 3.75, i % 6 ? (i % 3 ? 82.5 : 84.5) : 88); // ruler under the number
-        poly(c, 5 + 90 * world.def.index / 24 - 3, 95, 5 + 90 * world.def.index / 24 + 3, 95, 5 + 90 * world.def.index / 24, 89);
+        if (Number(txt) === world.def.index) { c.font = '600 8.6px "Avenir Next", "Helvetica Neue", Arial, sans-serif'; if ('letterSpacing' in c) c.letterSpacing = '3.4px'; c.fillText('CHAMBER', 51.7, 91.5); } // a chamber number; a ruler belongs to a height
+        else for (let i = 0; i <= 24; i++) line(c, 5 + i * 3.75, 80, 5 + i * 3.75, i % 6 ? (i % 3 ? 82.5 : 84.5) : 88); // ruler under the number
       } else {
         const lines = txt ? (txt.length > 24 ? [txt.slice(0, txt.lastIndexOf(' ', 26)), txt.slice(txt.lastIndexOf(' ', 26) + 1)] : [txt]) : [];
         const k = ic ? (lines.length ? .66 : .84) : 0, s = CELL * k / 100;
