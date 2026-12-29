@@ -122,6 +122,7 @@ export class Game {
   private say(line: string, pri = 1) { if (!line || !(line in LINES)) return; if (pri < 2 && (this.speaking || this.queue.length)) return; this.queue.push({ line, pri }); void this.pump(); }
   private async speak(line: string) { const l = LINES[line]; if (!l) return; await this.audio.say(line, (s) => this.ui.subtitle(l, s)); }
   private async pump() { if (this.speaking) return; this.speaking = true; const token = this.token; while (this.queue.length && token === this.token) { await this.speak(this.queue.shift()!.line); this.quiet = 0; await new Promise((r) => setTimeout(r, 350)); } this.speaking = false; if (this.queue.length) void this.pump(); }
+  private views = new Set<string>(); private gaze = 0;
   private lost = false; private idle = 0; private settle = 0;
   private direct(dt: number, ev: SimEvent[]) {
     const w = this.world!, id = w.def.id; this.quiet += dt; this.stuckT += dt; this.idle += dt; if (this.keys.size || this.driver || this.look[0] || this.look[1]) this.idle = 0;
@@ -137,6 +138,8 @@ export class Game {
     }
     if (this.stuckT > 100 && this.quiet > 30 && this.stuckN < 2) { this.stuckN++; this.stuckT = 0; this.say(`${id}_stuck${this.stuckN}`); }
     if (w.time > this.sysAt && this.quiet > 20) { this.sysAt = Infinity; this.say(pick('sys')); }
+    // a few calm seconds at a window
+    const out = w.def.theme.outside; if (out && !this.views.has(out) && this.quiet > 6 && w.time > 12) { this.gaze = w.player.vel.length() < 3 && w.looksOut() ? this.gaze + dt : 0; if (this.gaze > 2.2) { this.views.add(out); this.gaze = 0; this.say(`view_${out}`); } }
     if (this.idle > 60 && this.quiet > 45) this.say(pick('idle'));
   }
 

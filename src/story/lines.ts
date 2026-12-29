@@ -326,6 +326,17 @@ export const LINES: Record<string, ScriptLine> = {
   fizzle_03: plumb('That panel is not being difficult. It is being graphite.'),
   fizzle_04: plumb('Something brighter, please. The Bodkin is particular.'),
 
+  // ───────────────────────────── The player stops to look out of a window (station style). One per view, see level/style.ts OUTSIDE.
+  view_earth: plumb('That is a planet. Everybody on it agrees about Down. They are pointing in every direction while they say so.'),
+  view_moon: plumb('A moon. It has about a sixth of a Down. It manages.'),
+  view_ring: plumb('The ring turns, so that everybody inside it has a floor. I was against it. It is cheating.'),
+  view_saturn: plumb('Those rings have been falling for a very long time. Nobody has told them what they are missing.'),
+  view_dyson: plumb('We built a shell around a star. Down was inside it the whole time. Quite warm.'),
+  view_nebula: plumb('That cloud has no Down at all. It seems happy. I find it hard to look at.'),
+  view_aurora: plumb('Those lights are particles, falling along lines. Not my lines. Somebody else has lines.'),
+  view_galaxy: plumb('Two hundred billion stars, all falling around the same point. You see. I am not the only one who insists.'),
+  view_hole: plumb('That is the most Down there has ever been. I would not stand too close. I have thought about it a great deal.'),
+
   /** a sentry was knocked over */
   topple_01: plumb('It has lost all sense of Down. I try not to take that personally.'),
   topple_02: plumb('Off duty at last. I shall make a note of the time.'),

@@ -261,5 +261,14 @@
  "topple_02": "1f9573f80936c4dd",
  "topple_03": "64409b88467f46b0",
  "topple_04": "f32c40442fee426b",
- "topple_05": "6505b6b34ef70183"
+ "topple_05": "6505b6b34ef70183",
+ "view_aurora": "bb980b0a522b2c90",
+ "view_dyson": "c4e002dc398fb96e",
+ "view_earth": "e9cb54daf65eee39",
+ "view_galaxy": "9c9c56c3b798f337",
+ "view_hole": "b1fe684b2a020af5",
+ "view_moon": "0b32e42bd5847bb6",
+ "view_nebula": "f6ab4c3fc0e74c7c",
+ "view_ring": "8602edcf5f6e05bd",
+ "view_saturn": "5202720fe988cccb"
 }

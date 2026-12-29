@@ -778,6 +778,12 @@ export class World implements WorldView {
     const p = this.player, d = q.clone().sub(p.eye).applyQuaternion(this.gq.clone().invert()), yaw = Math.atan2(-d.x, -d.z) + aside, pitch = clamp(Math.atan2(d.y, Math.hypot(d.x, d.z)), -MAXPITCH, MAXPITCH);
     let a = yaw - p.yaw; a = Math.atan2(Math.sin(a), Math.cos(a)); p.yaw += a * k; p.pitch += (pitch - p.pitch) * k;
   }
+  /** is the player looking out of a window, or into the open? */
+  looksOut(): boolean {
+    const p = this.player, d = new Vector3(0, 0, -1).applyQuaternion(p.view), h: RayHit = { t: Infinity, solid: null, n: new Vector3() };
+    this.solids.ray(p.eye, d, 500, (s) => s.kind === 'glass' || s.kind === 'grate' || s.kind === 'field' || s.kind === 'cube', true, h);
+    return h.solid ? this.matAt(h.solid, p.eye.clone().addScaledVector(d, h.t), h.n) === 'void' : !!this.def.openWorld;
+  }
   /** in the finished chamber's lift: turn round to its door */
   faceDoor(k: number) {
     const e = this.ents.find((x) => x.def.type === 'exit' && x.on); if (!e || e.def.type !== 'exit') return; const p = this.player;
