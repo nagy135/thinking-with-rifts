@@ -1,1 +1,52 @@
-# thinking-with-rifts
+# Thinking with Rifts
+
+A first-person puzzle game for the browser. You carry the Bodkin, a tool that opens two rifts. Walk into one and you leave through the other, with all the speed you had.
+
+It starts with weights, buttons and long falls. Later a rift also carries your personal *down* with it, and the wall you came out of is the floor you stand on.
+
+21 chambers in four acts, a voice that looks after gravity, and an ending.
+
+## Play
+
+Needs [Node.js](https://nodejs.org) 22 or newer and a desktop browser with WebGL 2. Chrome is what it was tested with.
+
+```sh
+npm install
+npm start
+```
+
+This builds the game and opens it at http://localhost:4173.
+
+| Key | |
+|---|---|
+| `W` `A` `S` `D`, mouse | move, look |
+| left / right mouse button | open the mint / coral rift |
+| `Space` | jump |
+| `E` | pick up, let go, press |
+| `R` | close both rifts |
+| `H` | hint: a nudge, then the method, then nearly everything. After the last one the game can show you a solution, and you can take over at any moment |
+| `Backspace` | restart the chamber |
+| `Esc` | pause |
+
+Keys, mouse speed, field of view, picture quality, camera motion and subtitles can be changed in the settings. Progress is kept in the browser.
+
+## How it is made
+
+TypeScript, [three.js](https://threejs.org) and [Rapier](https://rapier.rs) (for the cubes only). There is no backend and nothing is loaded from other sites.
+
+- `src/sim`: the rules. A deterministic 120 Hz simulation that knows nothing about graphics
+- `src/level`: chamber format, one file per chamber, each with a scripted solution
+- `src/render`: rifts drawn recursively through the stencil buffer, baked light, models and effects
+- `src/audio`: every sound and all music, synthesised in code
+- `src/story`: script and voice lines
+- `scripts`: light baker, model builders, voice rendering and tests
+
+```sh
+npm run dev          # development server
+npm test             # solves every chamber with its scripted solution
+npm run typecheck
+```
+
+`docs/LEVELS.md` explains how to build a chamber, `docs/SPEC.md` the rules of the world, `docs/CREDITS.md` where fonts, voices and tools come from.
+
+Not affiliated with or endorsed by any other game or its makers. All names, models, sounds and texts are original.
