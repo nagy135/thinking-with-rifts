@@ -91,8 +91,9 @@ export interface ExitDef extends Base { type: 'exit'; pos: Vec3; dir: Dir; when?
 export interface CheckpointDef extends Base { type: 'checkpoint'; box: Box; pos: Vec3; yaw: number; }
 /** Memory cell: becomes true when `set` is true, false when `reset` is true. */
 export interface LatchDef extends Base { type: 'latch'; set: Expr; reset?: Expr; }
+/** speed = fires instead when the player or a cube passes the box at least this fast. */
 /** Fires once when the player is in the box and `when` holds. say = voice line id. hint = unlocks nothing, only shows a toast. Signal stays true afterwards. */
-export interface TriggerDef extends Base { type: 'trigger'; box?: Box; when?: Expr; say?: string; toast?: string; }
+export interface TriggerDef extends Base { type: 'trigger'; box?: Box; when?: Expr; speed?: number; say?: string; toast?: string; }
 /** Pure decoration, no collision unless a brush is added too. model = name from public/models. */
 export interface PropDef extends Base { type: 'prop'; model: string; pos: Vec3; yaw?: number; scale?: number; dir?: Dir; }
 /** Wall sign/pictogram: icon name drawn by the renderer. */

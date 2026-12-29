@@ -4,7 +4,7 @@ import type { Bot } from '../../sim/bot';
 import { ACT3 } from '../themes';
 
 /** Undercroft daylight, as in l11 */
-const THEME = { ...ACT3, fog: { color: '#b4c4ba', density: 0.0045 }, sky: { top: '#dbe6df', bottom: '#8f9f97', intensity: 0.8 }, glow: { color: '#fff4de', intensity: 26 }, exposure: 1.55 };
+const THEME = { ...ACT3, exposure: 1.15 };
 
 /** glazed garden behind a wall of the well. The glass is flush with the wall, so there is no sill to stand on. */
 function garden(b: LevelBuilder, wall: 'n' | 'e' | 's' | 'w', u: number, y: number, w = 4, h = 5) {
@@ -37,7 +37,7 @@ const def: LevelDef = {
   id: 'l09', index: 10, title: 'Compound Interest', tagline: 'Deposits are made at the bottom.',
   theme: THEME, size: [66, 82, 40], spawn: { pos: [10, 11, 10], yaw: 226 }, par: { time: 75, rifts: 8 },
   hints: [
-    'The ledges are numbered in metres. Metres are money here.',
+    'Every ledge has a white slab leaning towards the next one. What would have to come out of it?',
     'The deepest fall is always available. Where you come out is up to you.',
     'Exit rift on the white plate beside you, entry rift on the floor of the well directly below. Step off, then steer. Repeat on every ledge.',
   ],
@@ -84,6 +84,8 @@ const def: LevelDef = {
       { type: 'trigger', id: 'say_50', box: { min: [8, 53, 12], max: [12, 56, 32] }, say: 'l09_top' },
       { type: 'trigger', id: 'say_26', box: { min: [12, 29, 28], max: [32, 32, 32] }, say: 'l09_mid2' },
       { type: 'sign', id: 'num', pos: [20, 15, 32], dir: '-z', icon: 'number', size: 8 },
+      { type: 'sign', id: 'f8', pos: [25.5, 14.4, 8], dir: '+z', icon: 'fling', size: 2 }, { type: 'sign', id: 'f14', pos: [32, 19.8, 26.6], dir: '-x', icon: 'fling', size: 2 },
+      { type: 'sign', id: 'f26', pos: [17.5, 32.6, 32], dir: '-z', icon: 'fling', size: 2 }, { type: 'sign', id: 'f50', pos: [8, 54.8, 23], dir: '+x', icon: 'fling', size: 2 },
       { type: 'sign', id: 'm8', pos: [18, 9.5, 12], dir: '+z', icon: '8', size: 2.8 }, { type: 'sign', id: 'm14', pos: [28, 15.5, 18], dir: '-x', icon: '14', size: 2.8 },
       { type: 'sign', id: 'm26', pos: [22, 27.5, 28], dir: '-z', icon: '26', size: 2.8 }, { type: 'sign', id: 'm50', pos: [12, 51.5, 20], dir: '+x', icon: '50', size: 2.8 },
       { type: 'prop', id: 'v1', model: 'vines', pos: [29, 26, 29.2], dir: '-y' }, { type: 'prop', id: 'v2', model: 'vines', pos: [14.5, 26, 29.2], dir: '-y' }, { type: 'prop', id: 'v3', model: 'vines', pos: [30.6, 14, 12], dir: '-y' }, { type: 'prop', id: 'v4', model: 'vines', pos: [9.4, 50, 26], dir: '-y' },

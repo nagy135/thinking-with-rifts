@@ -105,6 +105,7 @@ for (const z of [8.3, 19.1]) b.box([x - 0.45, 3, z], [x + 0.45, r2(y - 5.1), z +
       { type: 'trigger', id: 'v_mid', when: 'btn', say: 'l19_mid' },
       { type: 'trigger', id: 'v_tray', box: { min: [3, 62.9, 29], max: [8, 67, 36] }, when: '!v_mid', say: 'l19_tray' },
       { type: 'trigger', id: 'v_mid2', box: { min: [30, 6, 6], max: [50, 32, 22] }, when: 'btn', say: 'l19_mid2' },
+      { type: 'trigger', id: 'fast', box: { min: [12, 20, 22], max: [14, 32, 25] }, speed: 39, toast: 'Fast enough for the high tray.' },
       { type: 'sign', id: 's_num', pos: [3, 28, 32], dir: '+x', icon: 'number', size: 5 },
       { type: 'sign', id: 's_exit', pos: [3, 22.4, 12.6], dir: '+x', icon: 'exit', size: 2 }, { type: 'sign', id: 's_down', pos: [3, 22.4, 15.4], dir: '+x', icon: 'arrow_down', size: 2 },
       { type: 'sign', id: 's_btn', pos: [16, 24, 37], dir: '-z', icon: 'button', size: 2 }, { type: 'sign', id: 's_up', pos: [18.6, 24, 37], dir: '-z', icon: 'arrow_up', size: 2 },
@@ -112,7 +113,7 @@ for (const z of [8.3, 19.1]) b.box([x - 0.45, 3, z], [x + 0.45, r2(y - 5.1), z +
       { type: 'prop', id: 'p_loom', model: 'loom', pos: [43, 9, 43.5], yaw: 180 },
       { type: 'prop', id: 'p_s1', model: 'spool', pos: [31.5, 9, 41] }, { type: 'prop', id: 'p_s2', model: 'spool', pos: [55, 9, 41] }, { type: 'prop', id: 'p_s3', model: 'spool', pos: [31.5, 9, 45.5] },
       { type: 'prop', id: 'p_w1', model: 'loom_wheel', pos: [40.2, 24.5, 37], dir: '-z' }, { type: 'prop', id: 'p_w2', model: 'loom_wheel', pos: [47.8, 24.5, 37], dir: '-z' },
-      { type: 'prop', id: 'p_t', model: 'terminal', pos: [12.5, 20, 35.8], yaw: 180 }, { type: 'prop', id: 'p_b', model: 'bobbins', pos: [8.5, 20, 4], yaw: 0 }, { type: 'prop', id: 'p_be', model: 'bench', pos: [12.5, 20, 8.6], yaw: 0 },
+      { type: 'prop', id: 'p_t', model: 'planter', pos: [12.5, 20, 35.8], yaw: 180 }, { type: 'prop', id: 'p_b', model: 'bobbins', pos: [8.5, 20, 4], yaw: 0 }, { type: 'prop', id: 'p_be', model: 'bench', pos: [12.5, 20, 8.6], yaw: 0 },
     );
   },
   *solution(b) {
