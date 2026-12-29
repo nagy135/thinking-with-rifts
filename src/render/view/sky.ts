@@ -1,10 +1,11 @@
-// What lies outside the level: a soft gradient for sealed levels, and the void of act 4.
+// What lies outside the level: planets and galaxies round the station (space.ts), ministry gardens under a clear sky, mist over the waterworks, or black paper with a red sun.
 import {
   BoxGeometry, BufferAttribute, BufferGeometry, Color, CylinderGeometry, DoubleSide, Euler, Group, InstancedBufferAttribute as InstancedAttr, InstancedMesh, LessEqualDepth, Matrix4, Mesh, Quaternion, ShaderMaterial,
   TorusGeometry, Vector3, type Scene,
 } from 'three';
 import type { LevelDef } from '../../level/types';
 import { NOISE, shared } from './glsl';
+import { SPACE_FRAG, spaceOf, type Space } from './space';
 
 const domeVert = /* glsl */`
   varying vec3 vDir;
@@ -14,34 +15,47 @@ const domeVert = /* glsl */`
   }`;
 const domeFrag = /* glsl */`
   ${NOISE}
-  uniform vec3 uTop, uBottom; uniform float uTime, uVoid; varying vec3 vDir;
+  uniform vec3 uTop, uBottom, uSunAt, uSunTint; uniform float uTime, uLook, uOpenAir; varying vec3 vDir;
+  /** a row of ministry blocks: x = inside, y = window, z = random. a = azimuth in blocks, h = height */
+  vec3 blocks(float a, float h, float tall, float px) {
+    float id = floor(a), r = hash1(id * 7.31 + tall * 91.0), x = fract(a), w = 0.06 + 0.10 * fract(r * 17.0), top = tall * (0.35 + 0.65 * r);
+    float in1 = smoothstep(0.0, px, x - w) * smoothstep(0.0, px, 1.0 - w - x) * smoothstep(0.0, 0.002, top - h);
+    vec2 g = vec2((x - w) / (1.0 - 2.0 * w) * (6.0 + floor(r * 5.0)), h / 0.017), f = abs(fract(g) - 0.5); float win = smoothstep(0.34, 0.26, f.x) * smoothstep(0.36, 0.26, f.y) * step(g.y, floor(top / 0.017) - 0.6); return vec3(in1, win, r);
+  }
   void main() {
-    vec3 d = normalize(vDir); float h = d.y * 0.5 + 0.5;
-    vec3 c = mix(uBottom, uTop, smoothstep(0.05, 0.95, h));
-    if (uVoid > 0.5) {
-      // two slow curtains of haze and a scatter of far lamps
-      // folded over the horizon without a seam; the tilt keeps above and below from mirroring
-      vec2 p = vec2(dot(d, vec3(0.92, 0.38, 0.1)), dot(d, vec3(-0.1, 0.45, 0.89))) * 2.3 / (1.0 + 0.5 * d.y * d.y) + vec2(d.y * 1.9, d.y * -1.3);
-      float a = fbm(p + uTime * 0.006), b = fbm(p * 1.7 + a * 2.2 - uTime * 0.004);
-      vec3 mint = vec3(0.028, 0.90, 0.53), coral = vec3(1.0, 0.047, 0.22);
-      float band = exp(-pow((d.y - 0.18 * sin(d.x * 2.0 + 1.0)) * 2.6, 2.0));
-      c += mix(vec3(0.05, 0.10, 0.30), mix(coral, mint, smoothstep(-0.7, 0.7, d.x)) * 0.32, 0.55) * pow(b, 2.6) * (0.10 + 0.55 * band);
-      c *= 0.75 + 0.5 * a;
-      vec3 g = d * 46.0, i = floor(g), f = fract(g) - 0.5; float r = hash1(dot(i, vec3(1.0, 57.0, 113.0)));
-      c += vec3(0.75, 0.85, 1.0) * smoothstep(0.16, 0.0, length(f)) * step(0.985, r) * (0.35 + 0.35 * sin(uTime * (0.4 + r * 40.0 - 39.0) + r * 900.0));
-    }
-    else {
-      // high thin cloud on a plane overhead, and the rest of the Institute standing in the haze: two rows of blocks, further than anybody walked
-      if (d.y > 0.015) {
-        vec2 p = d.xz / (d.y + 0.16); float a = fbm(p * 0.9 + uTime * 0.004), b = fbm(p * vec2(2.4, 1.7) + a * 1.6 - uTime * 0.006), k = smoothstep(0.42, 0.78, a * 0.6 + b * 0.5) * smoothstep(0.015, 0.22, d.y);
-        c = mix(c * vec3(0.86, 0.94, 1.02), c * 1.32 + 0.02, k); c *= 1.0 - 0.10 * smoothstep(0.7, 0.95, b) * k;
+    vec3 d = normalize(vDir), c; float az = atan(d.x, d.z), toSun = max(dot(d, uSunAt), 0.0);
+    if (uLook > 1.5) {
+      // ink: black paper with a few flecks, and the sun: one flat disc
+      float fleck = step(0.9965, hash2(floor(vec2(az * 260.0, d.y * 420.0)))); c = vec3(0.0050, 0.0042, 0.0042) + vec3(0.10, 0.085, 0.065) * fleck * 0.5;
+      float ang = acos(clamp(dot(d, uSunAt), -1.0, 1.0)), e = fwidth(ang) + 1e-4, disc = clamp((0.50 - ang) / e + 0.5, 0.0, 1.0), grain = step(0.90, hash2(floor(gl_FragCoord.xy * 0.5))) * 0.35;
+      c = mix(c, vec3(0.86, 0.052, 0.010) * (1.0 - grain), disc);
+      // three rows of printed blocks, far ones small and grey, near ones big; they reach far down, so that windows in floors see them too
+      // where the level itself hangs in the open there is only the far row, low on the horizon: what can be walked on must stand out
+      for (int i = 0; i < 3; i++) {
+        if (uOpenAir > 0.5 && i > 0) break;
+        float n = i == 0 ? 6.4 : i == 1 ? 3.5 : 1.9, tall = i == 0 ? 0.20 : i == 1 ? 0.24 : 0.17, a = az * n + float(i) * 2.37, id = floor(a), r = hash1(id * 7.31 + float(i) * 91.0), x = fract(a), w = 0.03 + 0.10 * fract(r * 17.0), top = tall * (0.25 + 1.0 * r), foot = uOpenAir > 0.5 ? -0.16 - 0.10 * fract(r * 5.3) : -0.25 - 0.55 * fract(r * 5.3) - 0.10 * float(i);
+        if (x < w || x > 1.0 - w || d.y > top || d.y < foot) continue;
+        float shade = step(x, w + (0.5 - w) * (0.5 + 0.7 * fract(r * 29.0))), k = (i == 0 ? 0.26 : i == 1 ? 0.50 : 0.80), unit = (i == 0 ? 0.020 : i == 1 ? 0.034 : 0.056), g = hash2(floor(gl_FragCoord.xy * 0.5) + 7.0);
+        vec2 q = vec2((x - w) / n / unit * 0.8, (top - d.y) / unit), f = abs(fract(q) - 0.5); float win = step(f.x, 0.22) * step(f.y, 0.26) * step(0.22, hash2(floor(q) + id * 3.0)), slab = step(0.455, f.y);
+        float tone = mix(0.95 - 0.12 * step(0.92, g), 0.10 + 0.18 * step(0.72, g), shade); tone = mix(tone, 0.02, max(win, slab * 0.75)); tone *= mix(1.0, 0.25, smoothstep(-0.05, foot, d.y));
+        c = mix(vec3(0.010, 0.009, 0.009), vec3(0.80, 0.66, 0.47), tone * k); if (win > 0.5 && fract(r * 41.0 + floor(q.x) * 0.37 + floor(q.y) * 0.71) > 0.94) c = vec3(0.62, 0.042, 0.010) * k;
       }
-      float az = atan(d.x, d.z);
-      for (int i = 0; i < 2; i++) {
-        float n = i == 0 ? 41.0 : 23.0, u = az * n / 6.2831853 + float(i) * 3.3, id = floor(u), r = hash1(id * 7.31 + float(i) * 91.0), x = fract(u), top = (i == 0 ? 0.05 : 0.02) + r * r * (i == 0 ? 0.20 : 0.26), w = 0.12 + 0.2 * fract(r * 17.0);
-        float in1 = smoothstep(0.0, 0.01, x - w) * smoothstep(0.0, 0.01, 1.0 - w - x) * smoothstep(0.0, 0.0015, top - d.y), in2 = smoothstep(0.0, 0.01, x - 0.44) * smoothstep(0.0, 0.01, 0.56 - x) * smoothstep(0.0, 0.0015, top * 1.18 - d.y) * step(0.5, r);
-        float s = max(in1, in2), fl = 1.0 - 0.10 * smoothstep(0.42, 0.5, abs(fract(d.y * 95.0) - 0.5));
-        vec3 wall = mix(c, uBottom * vec3(0.62, 0.68, 0.76), i == 0 ? 0.20 : 0.38) * fl; c = mix(c, wall, s * smoothstep(-0.32, 0.02, d.y));
+    } else {
+      bool misty = uLook > 0.5; float h = max(d.y, 0.0);
+      c = mix(uBottom, uTop, misty ? smoothstep(0.0, 0.9, h) : pow(h, 0.55));
+      if (d.y > 0.0) { vec2 p = d.xz / (d.y + 0.18); float a = fbm(p * 0.8 + uTime * 0.004), b = fbm(p * vec2(2.1, 1.6) + a * 1.6 - uTime * 0.005), k = smoothstep(0.50, 0.86, a * 0.6 + b * 0.5) * smoothstep(0.02, 0.3, d.y); c = mix(c, misty ? uBottom * 1.25 : vec3(1.05, 0.98, 0.88) * (0.75 + 0.35 * b), k * (misty ? 0.7 : 0.8)); }
+      c += uSunTint * (0.30 * pow(toSun, 6.0) + 0.8 * pow(toSun, 60.0)) * (misty ? 0.5 : 0.35);
+      if (d.y < 0.30) {
+        float px = 0.012; vec3 far = blocks(az * 3.9 + 0.4, d.y, 0.17, px), near = blocks(az * 2.1 + 2.3, d.y, 0.115, px);
+        vec3 lit = misty ? uBottom * 0.80 : vec3(0.62, 0.50, 0.36), pane = misty ? uBottom * 0.62 : vec3(0.20, 0.23, 0.25);
+        c = mix(c, mix(mix(lit * (0.8 + 0.3 * far.z), pane, far.y * 0.7), uBottom, misty ? 0.72 : 0.50), far.x); c = mix(c, mix(mix(lit * (0.85 + 0.3 * near.z), pane, near.y * 0.85), uBottom, misty ? 0.5 : 0.12), near.x);
+        // trees: two soft rows of crowns, light on the side of the sun
+        for (int i = 0; i < 2; i++) {
+          float u = az * (i == 0 ? 9.0 : 5.0) + float(i) * 4.7, t = (i == 0 ? 0.045 : 0.015) + (i == 0 ? 0.095 : 0.150) * vnoise(vec2(u, 1.7)) + 0.030 * vnoise(vec2(u * 6.0, d.y * 60.0)) + 0.006 * vnoise(vec2(u * 23.0, d.y * 240.0));
+          float m = smoothstep(0.0, 0.004, t - d.y), leaf = fbm(vec2(az * 62.0 + float(i) * 9.0, d.y * 62.0)); vec3 g = mix(vec3(0.028, 0.062, 0.014), vec3(0.36, 0.38, 0.075), smoothstep(0.34, 0.70, leaf + (d.y - t * 0.5) * 3.0));
+          if (misty) g = mix(vec3(0.05, 0.10, 0.09), vec3(0.22, 0.30, 0.26), leaf); c = mix(c, mix(g, uBottom, (misty ? 0.62 : 0.24) * (i == 0 ? 1.0 : 0.35)), m);
+        }
+        vec3 lawn = misty ? uBottom * 0.55 : mix(vec3(0.16, 0.20, 0.06), vec3(0.42, 0.36, 0.22), smoothstep(-0.05, -0.6, d.y)); c = mix(c, mix(lawn, uBottom, exp(d.y * 14.0) * 0.45), smoothstep(0.0, -0.012, d.y));
       }
     }
     gl_FragColor = vec4(c, 1.0);
@@ -59,21 +73,16 @@ const farVert = /* glsl */`
     vec4 mv = viewMatrix * vec4(vW, 1.0); vD = length(mv.xyz); gl_Position = projectionMatrix * mv;
   }`;
 const farFrag = /* glsl */`
-  uniform vec3 uTop, uBottom, uHaze; uniform float uTime; varying vec3 vN, vW, vP, vO; varying float vD;
+  uniform vec3 uSunAt; uniform float uTime; varying vec3 vN, vW, vP, vO; varying float vD;
+  float h2(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
   void main() {
-    vec3 n = normalize(vN), v = normalize(cameraPosition - vW);
-    float rim = pow(1.0 - abs(dot(n, v)), 3.0);
-    vec3 key = mix(vec3(1.0, 0.30, 0.42), vec3(0.32, 1.0, 0.80), smoothstep(-0.6, 0.6, n.x)) ;
-    vec3 L1 = normalize(vec3(0.5, 0.6, -0.4)), L2 = normalize(vec3(-0.7, -0.35, 0.5));
-    vec3 c = uBottom * 0.5 + vec3(0.016, 0.019, 0.036) * (0.6 + 0.4 * n.y);
-    c += vec3(0.30, 0.85, 0.80) * 0.085 * max(dot(n, L1), 0.0) + vec3(1.0, 0.30, 0.55) * 0.055 * max(dot(n, L2), 0.0) + key * 0.16 * rim;
-    // panel joints, and here and there a lamp someone forgot to turn off
-    vec3 o = vP / 0.9, g = abs(fract(o) - 0.5); float near = smoothstep(190.0, 60.0, vD);
-    c *= 1.0 - 0.30 * near * smoothstep(0.46, 0.49, max(g.x * step(abs(vO.x), 0.7), max(g.y * step(abs(vO.y), 0.7), g.z * step(abs(vO.z), 0.7))));
-    vec3 id = floor(o + vO * 0.01); float r = fract(sin(dot(id, vec3(12.99, 78.23, 37.7))) * 43758.5);
-    c += vec3(1.0, 0.62, 0.28) * step(0.990, r) * 1.1 * near * step(max(g.x * (1.0 - abs(vO.x)), max(g.y * (1.0 - abs(vO.y)), g.z * (1.0 - abs(vO.z)))), 0.30);
-    float f = 1.0 - exp(-pow(vD / 200.0, 1.5));
-    gl_FragColor = vec4(mix(c, uHaze * 1.3, f), 1.0);
+    // printed blocks: cream where the light falls, black elsewhere, rows of windows, dark lines at the storeys
+    vec3 n = normalize(vN); float l = dot(n, normalize(vec3(-0.45, 0.75, 0.35))), grain = h2(floor(gl_FragCoord.xy * 0.5)), near = smoothstep(260.0, 90.0, vD);
+    vec3 cream = vec3(0.80, 0.66, 0.47), ink = vec3(0.016, 0.014, 0.014); float tone = l > 0.25 ? 1.0 - 0.10 * step(0.93, grain) : l > -0.35 ? 0.30 + 0.25 * step(0.60, grain) : 0.03 + 0.08 * step(0.88, grain);
+    vec3 a = abs(vO); vec2 q = a.x > 0.7 ? vP.zy : a.y > 0.7 ? vP.xz : vP.xy; vec2 g = abs(fract(q / vec2(1.5, 1.8)) - 0.5); vec2 id = floor(q / vec2(1.5, 1.8)); float side = step(a.y, 0.7), r = h2(id + 3.0);
+    float win = side * step(g.x, 0.24) * step(g.y, 0.28) * step(0.30, r), slab = step(0.46, max(g.y, a.y > 0.7 ? g.x : 0.0));
+    tone = mix(tone, 0.02, win * near); tone *= 1.0 - 0.75 * slab * near; vec3 c = mix(ink, cream, tone); c = mix(c, vec3(0.66, 0.045, 0.012), win * near * step(0.955, r));
+    gl_FragColor = vec4(mix(c, vec3(0.006, 0.005, 0.005), 1.0 - 0.62 * exp(-pow(vD / 170.0, 1.6))), 1.0);
   }`;
 const lineVert = /* glsl */`
   uniform float uTime; varying float vY, vD; varying vec2 vQ; attribute vec4 aDrift;
@@ -91,8 +100,8 @@ const lineVert = /* glsl */`
 const lineFrag = /* glsl */`
   varying float vY, vD; varying vec2 vQ;
   void main() {
-    float f = exp(-vD / 170.0); vec3 c = vec3(0.55, 0.75, 1.0) * 0.26 * (0.2 + vY * vY) * f;
-    if (vQ.x < 5.0) { float r = length(vQ); c = vec3(1.0, 0.72, 0.35) * (exp(-r * r * 14.0) * 1.6 + exp(-r * r * 3.0) * 0.10) * f * smoothstep(1.0, 0.7, r); }
+    float f = exp(-vD / 170.0); vec3 c = vec3(0.80, 0.66, 0.47) * 0.16 * (0.2 + vY * vY) * f;
+    if (vQ.x < 5.0) { float r = length(vQ); c = vec3(0.80, 0.055, 0.012) * f * smoothstep(0.62, 0.56, r); }
     gl_FragColor = vec4(c, 0.0);
   }`;
 
@@ -130,15 +139,26 @@ function architecture(): BufferGeometry[] {
   return [merge(stairs), merge(hall), merge(frame)];
 }
 
+/** where the red disc of the ink look hangs */
+const INK_SUN = new Vector3(-0.62, 0.34, -0.71).normalize();
+/** the sky as a shader that needs only vDir; windows and skylights draw the same one */
+export function domeShader(def: LevelDef): { fragmentShader: string; uniforms: Record<string, { value: unknown }> } {
+  if (def.theme.look === 'meridian') return { fragmentShader: SPACE_FRAG, uniforms: { ...spaceOf(def).uniforms } };
+  const t = def.theme, k = t.sky.intensity, sun = t.sun ? new Vector3(...t.sun.dir).normalize().negate() : INK_SUN;
+  return { fragmentShader: domeFrag, uniforms: { uTime: shared.uTime, uTop: { value: new Color(t.sky.top).multiplyScalar(k) }, uBottom: { value: new Color(t.sky.bottom).multiplyScalar(k) },
+    uSunAt: { value: sun }, uSunTint: { value: new Color(t.sun?.color ?? '#000') }, uOpenAir: { value: def.openWorld ? 1 : 0 }, uLook: { value: t.look === 'ink' ? 2 : t.look === 'tidal' ? 1 : 0 } } };
+}
+
 export class Sky {
   readonly group = new Group();
   private junk: { dispose(): void }[] = [];
+  private space: Space | null = null;
   constructor(private scene: Scene, def: LevelDef, centre: Vector3, radius: number) {
-    const t = def.theme, isVoid = t.act === 4, top = new Color(t.sky.top).multiplyScalar(t.sky.intensity), bottom = new Color(t.sky.bottom).multiplyScalar(t.sky.intensity);
+    const isVoid = def.theme.look === 'ink', { uniforms: u, fragmentShader } = domeShader(def);
+    if (def.theme.look === 'meridian') { const space = this.space = spaceOf(def); this.junk.push(space); scene.onBeforeRender = (gl) => space.ready(gl); }
     const tri = new BufferGeometry(); tri.setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
-    const u = { uTime: shared.uTime, uTop: { value: top }, uBottom: { value: bottom }, uHaze: { value: top.clone().lerp(bottom, 0.45).multiplyScalar(1.15) }, uVoid: { value: isVoid ? 1 : 0 } };
     const mk = (vertexShader: string, fragmentShader: string, o: object = {}) => { const m = new ShaderMaterial({ vertexShader, fragmentShader, toneMapped: false, ...o }); m.uniforms = u; this.junk.push(m); return m; };
-    const dome = new Mesh(tri, mk(domeVert, domeFrag, { depthWrite: false, depthFunc: LessEqualDepth, side: DoubleSide }));
+    const dome = new Mesh(tri, mk(domeVert, fragmentShader, { depthWrite: false, depthFunc: LessEqualDepth, side: DoubleSide }));
     dome.frustumCulled = false; dome.renderOrder = 1e6; this.group.add(dome); this.junk.push(tri);
     if (isVoid) this.buildVoid(mk, centre, radius);
     scene.add(this.group);
@@ -165,5 +185,5 @@ export class Sky {
     });
     lines.renderOrder = -10;
   }
-  dispose() { this.scene.remove(this.group); for (const j of this.junk) j.dispose(); }
+  dispose() { if (this.space) this.scene.onBeforeRender = () => {}; this.scene.remove(this.group); for (const j of this.junk) j.dispose(); }
 }
