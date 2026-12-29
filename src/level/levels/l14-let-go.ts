@@ -1,0 +1,119 @@
+import type { LevelDef } from '../types';
+import { ACT4 } from '../themes';
+
+// Three shrines on three different floors: west wall, ceiling, and the lift door in the east wall. At the end two cubes and you each
+// stand upright on one of them. Every patch faces the shrine a fall out of it should reach.
+const def: LevelDef = {
+  id: 'l14', index: 14, title: 'Let Go', tagline: 'The cube is not lost. It has simply formed an opinion.',
+  theme: ACT4, size: [70, 42, 44], riftGravity: true, spawn: { pos: [9, 2, 15], yaw: -90 }, par: { time: 70, rifts: 5 },
+  hints: [
+    'Count who needs to be where. Do you all need the same floor?',
+    'A cube falling through a rift takes its own new down. You can stay behind.',
+    'Send one cube from the floor patch to the west wall. Carry the other to the east wall, drop it into the patch there and let it come out of the floor.',
+  ],
+  build(b) {
+    b.defaults = { floor: 'hull', ceil: 'hull', walls: 'hull' };
+    b.carve([6, 2, 2], [54, 36, 40]);
+    b.carve([5, 19, 27], [6, 23, 31], { walls: 'brass', floor: 'brass', ceil: 'brass' });   // west shrine, faces P3
+    b.carve([26, 36, 17], [30, 37, 21], { walls: 'brass', ceil: 'brass' });                  // ceiling shrine, above P1
+    b.carve([54, 27, 9], [64, 31, 13], { walls: 'graphite', floor: 'brass', ceil: 'graphite' }); // goal mouth
+    b.carve([58, 27, 13], [64, 31, 24], { walls: 'graphite', floor: 'brass', ceil: 'graphite' });
+    b.paint('-y', [55, 30, 10], [62, 31, 12], 'glow').paint('-y', [60, 30, 15], [61, 31, 23], 'glow').paint('-x', [63, 27, 9], [64, 31, 24], 'brass');
+
+    // windows into nothing, hull grid between them
+    const panes = (dir: '+x' | '-x' | '+z' | '-z' | '-y' | '+y', at: number, us: number[], vs: number[], skip: string[] = []) => {
+      for (let i = 0; i + 1 < us.length; i++) for (let j = 0; j + 1 < vs.length; j++) {
+        if (skip.includes(`${i}${j}`)) continue; const [u0, u1, v0, v1] = [us[i], us[i + 1] - 1, vs[j], vs[j + 1] - 1];
+        if (dir[1] === 'x') b.paint(dir, [at, v0, u0], [at + 1, v1, u1], 'void');
+        else if (dir[1] === 'z') b.paint(dir, [u0, v0, at], [u1, v1, at + 1], 'void');
+        else b.paint(dir, [u0, at, v0], [u1, at + 1, v1], 'void');
+      }
+    };
+    panes('+z', 2, [7, 19, 31, 43, 54], [4, 15, 26, 36]);
+    panes('-z', 39, [7, 19, 31, 43, 54], [4, 15, 26, 36]);
+    panes('-y', 35, [7, 19, 31, 43, 54], [3, 13, 27, 40], ['11']);
+    panes('+y', 2, [31, 43, 54], [23, 32, 40]);
+
+    // patches: one rift each, any roll (3x3 with one brass corner)
+    b.paint('+y', [26, 2, 18], [29, 3, 21], 'ceramic').paint('+y', [26, 2, 20], [27, 3, 21], 'brass');
+    b.paint('+x', [6, 8, 8], [7, 11, 11], 'ceramic').paint('+x', [6, 10, 10], [7, 11, 11], 'brass');
+    b.paint('-x', [53, 20, 28], [54, 23, 31], 'ceramic').paint('-x', [53, 22, 30], [54, 23, 31], 'brass');
+
+    // signal lines from the lift door: over the ceiling to one shrine, round the north side to the other
+    b.paint('-x', [53, 31, 11], [54, 36, 12], 'brass').paint('-y', [31, 35, 11], [54, 36, 12], 'brass').paint('-y', [30, 35, 11], [31, 36, 20], 'brass');
+    b.paint('-x', [53, 28, 2], [54, 29, 8], 'brass').paint('+z', [6, 28, 2], [54, 29, 3], 'brass').paint('+x', [6, 28, 2], [7, 29, 30], 'brass').paint('+x', [6, 24, 29], [7, 28, 30], 'brass');
+
+    // Light frames round each shrine's floor
+    const ringX = (dir: '+x' | '-x', at: number, y0: number, y1: number, z0: number, z1: number) => b.paint(dir, [at, y0, z0], [at + 1, y0 + 1, z1], 'glow').paint(dir, [at, y1 - 1, z0], [at + 1, y1, z1], 'glow').paint(dir, [at, y0, z0], [at + 1, y1, z0 + 1], 'glow').paint(dir, [at, y0, z1 - 1], [at + 1, y1, z1], 'glow');
+    const ringY = (dir: '+y' | '-y', at: number, x0: number, x1: number, z0: number, z1: number) => b.paint(dir, [x0, at, z0], [x1, at + 1, z0 + 1], 'glow').paint(dir, [x0, at, z1 - 1], [x1, at + 1, z1], 'glow').paint(dir, [x0, at, z0], [x0 + 1, at + 1, z1], 'glow').paint(dir, [x1 - 1, at, z0], [x1, at + 1, z1], 'glow');
+    ringX('+x', 6, 16, 26, 24, 34); ringY('-y', 35, 23, 33, 14, 24); ringX('-x', 53, 24, 34, 6, 16);
+    b.paint('+y', [6, 2, 2], [54, 3, 3], 'glow').paint('+y', [6, 2, 39], [54, 3, 40], 'glow');
+    for (const y of [2, 13]) b.paint('+x', [6, y, 36], [7, y + 9, 37], 'glow');
+    for (const z of [22, 36]) b.paint('-x', [53, 4, z], [54, 18, z + 1], 'glow');
+
+    // Four white posts stand on each shrine floor, whichever way that floor points
+    for (const s of [-3.2, 3.2]) for (const t of [-3.2, 3.2]) {
+      const post = (o: [number, number, number], ax: 0 | 1, d: 1 | -1) => {
+        const seg = (a: number, e: number, r: number, m: 'ceramic' | 'brass' | 'glow') => { const lo: [number, number, number] = [o[0] - r, o[1] - r, o[2] - r], hi: [number, number, number] = [o[0] + r, o[1] + r, o[2] + r]; lo[ax] = Math.min(o[ax] + d * a, o[ax] + d * e); hi[ax] = Math.max(o[ax] + d * a, o[ax] + d * e); b.box(lo, hi, m); };
+        seg(0, 0.4, 0.45, 'brass'); seg(0.4, 4.4, 0.25, 'ceramic'); seg(4.4, 4.9, 0.32, 'glow');
+      };
+      post([6, 21 + s, 29 + t], 0, 1); post([28 + s, 36, 19 + t], 1, -1); post([54, 29 + s, 11 + t], 0, -1);
+    }
+    // Each shrine floor is paved with four plates, so any spot of it counts.
+    let n = 0; for (const s of [-0.8, 0.8]) for (const t of [-0.8, 0.8]) { n++; b.add({ type: 'button', id: `w${n}`, pos: [5, 21 + s, 29 + t], dir: '+x', accepts: 'cube' }, { type: 'button', id: `c${n}c`, pos: [28 + s, 37, 19 + t], dir: '-y', accepts: 'cube' }); }
+    // Cages from each patch to the shrine it faces. A dropped cube always clips the rift's rim and wanders; the cage brings it home anyway.
+    // Lattice, so you can shoot through, with room to walk under both ends.
+    // Each end has a doorway, two at the floor: the north side at the east patch, the south side at the west shrine, south on the ceiling.
+    const g = 0.1; for (const y of [19 - g, 23]) b.grate([6, y, 27 - g], [54, y + g, 31 + g]); b.grate([6, 19, 27 - g], [51.9, 23, 27]).grate([8.3, 19, 31], [54, 23, 31 + g]);
+    b.grate([26 - g, 4.1, 17 - g], [26, 36, 21 + g]).grate([30, 2, 17 - g], [30 + g, 36, 21 + g]).grate([26, 4.1, 17 - g], [30, 36, 17]).grate([26, 2, 21], [30, 33.7, 21 + g]);
+    // the shrine doorways are narrow, so that people get out and cubes rarely do
+    b.grate([6, 19, 31], [8.3, 20.2, 31 + g]).grate([6, 21.8, 31], [8.3, 23, 31 + g]);
+    b.grate([26, 33.7, 21], [27.2, 36, 21 + g]).grate([28.8, 33.7, 21], [30, 36, 21 + g]);
+    for (const x of [8.05, 19.2, 30.1, 41, 51.9]) for (const [y0, y1, z0, z1] of [[18.65, 18.9, 26.65, 31.35], [23.1, 23.35, 26.65, 31.35], [18.9, 23.1, 26.65, 26.9], [18.9, 23.1, 31.1, 31.35]]) b.box([x, y0, z0], [x + 0.25, y1, z1], 'brass');
+    for (const y of [4.1, 13.8, 23.6, 33.45]) for (const [x0, x1, z0, z1] of [[25.65, 25.9, 16.65, 21.35], [30.1, 30.35, 16.65, 21.35], [25.9, 30.1, 16.65, 16.9], [25.9, 30.1, 21.1, 21.35]]) b.box([x0, y, z0], [x1, y + 0.25, z1], 'brass');
+    // brass frames round the patches
+    b.box([25.85, 2, 17.85], [29.15, 2.06, 18], 'brass').box([25.85, 2, 21], [29.15, 2.06, 21.15], 'brass').box([25.85, 2, 18], [26, 2.06, 21], 'brass').box([29, 2, 18], [29.15, 2.06, 21], 'brass');
+    b.box([53.9, 19.85, 27.85], [54, 20, 31.15], 'brass').box([53.9, 23, 27.85], [54, 23.15, 31.15], 'brass').box([53.9, 20, 27.85], [54, 23, 28], 'brass').box([53.9, 20, 31], [54, 23, 31.15], 'brass');
+    b.box([6, 7.85, 7.85], [6.1, 8, 11.15], 'brass').box([6, 11, 7.85], [6.1, 11.15, 11.15], 'brass').box([6, 8, 7.85], [6.1, 11, 8], 'brass').box([6, 8, 11], [6.1, 11, 11.15], 'brass');
+    // plinth for the two cubes
+    b.box([15.6, 2, 12.4], [18.4, 2.2, 17.6], 'brass');
+
+    b.light({ kind: 'spot', pos: [27.5, 34, 19.5], dir: [0, -1, 0], angle: 9, color: '#ffffff', intensity: 2400 });
+    b.light({ kind: 'spot', pos: [30, 21.5, 29.5], dir: [1, 0, 0], angle: 12, color: '#ffffff', intensity: 900 });
+    b.light({ kind: 'spot', pos: [28, 9.5, 9.5], dir: [-1, 0, 0], angle: 13, color: '#ffffff', intensity: 800 });
+    b.light({ kind: 'spot', pos: [17, 20, 15], dir: [0, -1, 0], angle: 16, color: '#ffe6bf', intensity: 420 });
+    b.light({ kind: 'spot', pos: [36, 27, 11], dir: [1, 0.08, 0], angle: 20, color: '#ffe6bf', intensity: 360 });
+
+    b.add(
+      { type: 'cube', id: 'c1', kind: 'weighted', pos: [17, 2.6, 13.6] }, { type: 'cube', id: 'c2', kind: 'weighted', pos: [17, 2.6, 16.4] },
+      // signal relays, buried in the rock: true while any plate of a shrine is pressed
+      { type: 'plumb', id: 'bw', box: { min: [3, 21, 29], max: [3.1, 21.1, 29.1] }, down: '-y', when: 'w1 | w2 | w3 | w4' }, { type: 'plumb', id: 'bc', box: { min: [28, 39, 19], max: [28.1, 39.1, 19.1] }, down: '-y', when: 'c1c | c2c | c3c | c4c' },
+      { type: 'door', id: 'door', box: { min: [54.2, 27, 9], max: [54.6, 31, 13] }, through: 'x', when: 'bw & bc' },
+      { type: 'plumb', id: 'plE', box: { min: [51, 2, 36], max: [54, 10, 40] }, down: '-y' },
+      { type: 'plumb', id: 'plW', box: { min: [6, 2, 2], max: [9, 20, 6] }, down: '-y', when: '!bw' },
+      { type: 'plumb', id: 'plC', box: { min: [10, 33, 32], max: [18, 36, 40] }, down: '-y', when: '!bc' },
+      { type: 'plumb', id: 'plX', box: { min: [58, 27, 16], max: [64, 31, 24] }, down: '-y' },
+      { type: 'exit', id: 'exit', pos: [61, 27, 22], dir: '-z', when: 'bw & bc' },
+      { type: 'trigger', id: 'say_west', when: 'bw', say: 'l14_mid' }, { type: 'trigger', id: 'say_ceiling', when: 'bc', say: 'l14_mid2' },
+      { type: 'sign', id: 'num', pos: [6, 5.4, 15], dir: '+x', icon: 'number', size: 3.4 },
+      { type: 'sign', id: 's_exit', pos: [54, 29, 17.4], dir: '-x', icon: 'exit', size: 1.8 },
+      { type: 'sign', id: 's_cw', pos: [6, 14.6, 29], dir: '+x', icon: 'cube', size: 1.8 }, { type: 'sign', id: 's_cc', pos: [21.6, 36, 19], dir: '-y', icon: 'cube', size: 1.8 },
+      { type: 'sign', id: 's_down', pos: [54, 6, 34.5], dir: '-x', icon: 'plumb', size: 1.6 },
+      { type: 'prop', id: 'bob', model: 'plumbbob', pos: [42, 36, 33] },
+    );
+  },
+  *solution(b) {
+    yield* b.walk([14, 2, 19], { run: true }); yield* b.walk([22, 2, 19]);
+    yield* b.shoot('a', [27.6, 2, 19.4], 0.9); yield* b.shoot('b', [54, 21.4, 29.4], 0.9);
+    yield* b.walk([19, 2, 13.6]); yield* b.grab('c1'); yield* b.walk([20, 2, 18.5], { run: true }); const a = b.world.rifts.a.pos.clone(); yield* b.walk([a.x - 2.3, 2, a.z]); yield* b.look([a.x, 3, a.z]); yield* b.push(0, 0.12); yield* b.wait(0.2); yield* b.drop();
+    yield* b.until(() => b.on('bw'), 'the west plate');
+    yield* b.shoot('b', [6, 9.4, 9.4], 0.9);
+    yield* b.walk([19, 2, 16.4]); yield* b.grab('c2'); yield* b.walk([20, 2, 18.5], { run: true }); yield* b.enter('a'); yield* b.land();
+    yield* b.walk([54, 16.5, 20], { run: true }); yield* b.walk([54, 21.4, 25.6]); const s = b.world.rifts;
+    yield* b.shoot('b', [54, 21.4, 29.4], 0.9); const q = s.b.pos.clone(); yield* b.walk([54, q.y, q.z - 2.3]); yield* b.look([53, q.y, q.z]); yield* b.push(0, 0.12); yield* b.wait(0.2); yield* b.drop();
+    yield* b.until(() => b.on('bc'), 'the ceiling plate');
+    yield* b.walk([54, 24.5, 20], { run: true }); yield* b.walk([54, 29, 16.4], { run: true }); yield* b.walk([54, 29, 11.5], { run: true }); yield* b.land();
+    yield* b.walk([64, 29, 16.8], { run: true }); yield* b.land(); yield* b.exit();
+  },
+};
+export default def;
