@@ -3,7 +3,7 @@ import { ACT2 } from '../themes';
 
 const def: LevelDef = {
   id: 'l06', index: 6, title: 'Leave of Absence', tagline: 'Please arrange cover before removing a member of staff.',
-  theme: { ...ACT2, exposure: 1.15 }, size: [70, 30, 48], spawn: { pos: [18.6, 8, 28], yaw: 274 }, par: { time: 90, rifts: 2 },
+  theme: { ...ACT2, exposure: 1.15, sun: { ...ACT2.sun!, dir: [-0.8, -0.5, -0.15] } }, size: [70, 30, 48], spawn: { pos: [18.6, 8, 28], yaw: 274 }, par: { time: 90, rifts: 2 },
   hints: ['What does the walkway actually measure?', 'Two inlaid lines cross under the lens. The light comes in along one and has to leave along the other. Follow both past the lens to the walls.', 'One rift in each small pale panel at the end of an inlaid line. Take the lens from the corner beside the grating, step back, carry it over, and set it on the far plate facing the socket.'],
   build(b) {
     // two low workshops, one tall canal between them
@@ -21,8 +21,11 @@ const def: LevelDef = {
     b.paint('-z', [4, 11, 43], [22, 15, 44], 'ceramic').paint('+z', [4, 11, 4], [22, 15, 5], 'ceramic');
     for (const z of [7, 15, 23, 31, 39]) b.paint('-y', [6, 14, z], [20, 15, z + 2], 'glow').paint('-y', [44, 14, z], [58, 15, z + 2], 'glow');
 
-    // the reed: a comb of light over the canal, as tall as the hall
-    for (let z = 5; z < 43; z += 2) b.paint('-x', [41, 16, z], [42, 25, z + 1], 'glow').box([41.3, 15, z + 1.3], [42, 26, z + 1.7], 'brass');
+    // The reed: one window over the far deck, as wide as the hall. Its ribs draw the sun across the canal and the lens.
+    b.paint('-x', [41, 15, 4], [42, 26, 44], 'void');
+    for (let z = 9; z < 43; z += 5) b.box([41.4, 15, z - 0.2], [42, 26, z + 0.2], 'brass');
+    // and one tall window at the end of the canal, down to the water line; everything else stays dark
+    b.paint('+z', [23, 2, 4], [33, 13, 5], 'void').paint('+z', [33, 2, 4], [41, 26, 5], 'void');
     b.paint('+x', [22, 15, 4], [23, 26, 44], 'ceramic');
     b.paint('+z', [22, 13, 4], [33, 26, 5], 'ceramic').paint('-z', [22, 13, 43], [33, 26, 44], 'ceramic');
     b.paint('-y', [22, 25, 4], [34, 26, 44], 'ceramic').paint('-y', [25, 25, 6], [28, 26, 42], 'glow').paint('-y', [35, 25, 6], [38, 26, 42], 'glow');
@@ -30,6 +33,10 @@ const def: LevelDef = {
 
     // glazed store rooms behind the far deck
     b.carve([60, 5, 6], [66, 14, 42], { walls: 'ceramic', ceil: 'ceramic', floor: 'ceramic' }).paint('-y', [62, 13, 8], [63, 14, 40], 'glow').glass([60, 5, 6], [60.15, 14, 42]);
+    // a hexagonal frame with a seam of light round the lift
+    for (const [r, deep, thick, m] of [[2.9, 1.3, 0.5, 'graphite'], [2.84, 0.16, 0.06, 'glow']] as const) for (const a of [0, 60, 120, 180]) {
+      const t = a * Math.PI / 180, near = a <= 90; b.panel([53, Math.round((9.6 + r * Math.sin(t)) * 100) / 100, Math.round((26 + r * Math.cos(t)) * 100) / 100], near ? 180 : 0, near ? -a : a - 180, deep, Math.round(r * 115.47) / 100, m, thick);
+    }
     for (const z of [6, 14.9, 23.9, 32.9, 41.8]) b.box([59.85, 5, z], [60.2, 14, z + 0.2], 'brass');
 
     // the two white panels at the backward ends of the right angle, just larger than a rift
@@ -58,7 +65,6 @@ const def: LevelDef = {
       { type: 'sign', id: 's_lens', pos: [46.2, 9.6, 12], dir: '+z', icon: 'lens', size: 1.1 }, { type: 'sign', id: 's_recv', pos: [49.8, 9.6, 12], dir: '+z', icon: 'receiver', size: 1.1 },
       { type: 'sign', id: 's_relay', pos: [42, 6.4, 18], dir: '-x', icon: 'relay', size: 1.4 }, { type: 'sign', id: 's_span', pos: [4, 9.9, 24.4], dir: '+x', icon: 'bridge', size: 1.2 },
       { type: 'prop', id: 'sp1', model: 'spool', pos: [63, 5, 11] }, { type: 'prop', id: 'sp2', model: 'spool', pos: [63, 5, 37] }, { type: 'prop', id: 'bob1', model: 'bobbins', pos: [64, 5, 20], yaw: -90 }, { type: 'prop', id: 'bob2', model: 'bobbins', pos: [64, 5, 28.5], yaw: -90 },
-      { type: 'prop', id: 'wheel', model: 'loom_wheel', pos: [37.5, 14, 4], dir: '+z' }, { type: 'prop', id: 'wheel2', model: 'loom_wheel', pos: [37.5, 14, 44], dir: '-z' },
     );
   },
   *solution(b) {

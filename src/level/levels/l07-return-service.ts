@@ -3,7 +3,7 @@ import { ACT2 } from '../themes';
 
 const def: LevelDef = {
   id: 'l07', index: 7, title: 'The Return Service', tagline: 'There is no need to change trains. Change the station.',
-  theme: { ...ACT2, exposure: 1.15 }, size: [66, 34, 92], spawn: { pos: [22.6, 11, 42], yaw: 222 }, par: { time: 110, rifts: 3 },
+  theme: { ...ACT2, exposure: 1.15, sun: { ...ACT2.sun!, dir: [0.16, -0.95, 0.18] } }, size: [66, 34, 92], spawn: { pos: [22.6, 11, 42], yaw: 222 }, par: { time: 110, rifts: 3 },
   hints: ['Watch which stretch of wind exists with both rifts closed.', 'Ride backwards until you are in that stretch. One of the two colours is now on an empty platform.', 'Join the frame opposite the wind nozzle to the narrow frame beside your platform. Reverse the wind and ride in. While you drift along the long window, move that second rift to the wide frame.'],
   build(b) {
     b.carve([4, 2, 4], [60, 26, 74]);
@@ -21,7 +21,9 @@ const def: LevelDef = {
     b.paint('+x', [4, 21, 4], [5, 26, 74], 'ceramic').paint('-x', [59, 21, 4], [60, 26, 74], 'ceramic').paint('+z', [4, 21, 4], [60, 26, 5], 'ceramic').paint('-z', [4, 21, 73], [60, 26, 74], 'ceramic');
     // three skylights along the three lanes
     for (const [x0, x1, z, m] of [[7, 57, 9, 'ceramic'], [16, 48, 33, 'ceramic'], [16, 48, 57, 'brass']] as const) {
-      b.carve([x0, 26, z], [x1, 30, z + 6], { walls: m, ceil: m }).paint('-y', [x0 + 1, 29, z + 2], [x1 - 1, 30, z + 4], 'glow');
+      b.carve([x0, 26, z], [x1, 30, z + 6], { walls: m, ceil: m });
+      // the one over the far platform is open to the sky: its sun falls on the arrivals pad and the lift
+      if (m === 'brass') b.paint('-y', [x0 + 1, 29, z], [x1 - 1, 30, z + 6], 'void'); else b.paint('-y', [x0 + 1, 29, z + 2], [x1 - 1, 30, z + 4], 'glow');
       for (let x = x0 + 4; x < x1; x += 8) b.box([x, 25.4, z], [x + 0.6, 30, z + 6], 'brass');
     }
     b.paint('-y', [6, 25, 22], [58, 26, 24], 'glow').paint('-y', [6, 25, 48], [58, 26, 50], 'glow').paint('-y', [6, 25, 67], [58, 26, 69], 'glow');
@@ -37,7 +39,14 @@ const def: LevelDef = {
     for (const z of [18, 26, 34, 42, 49.8]) b.box([59.85, 5, z], [60.2, 20, z + 0.2], 'brass');
     // the big loom behind the far end
     b.carve([7, 7, 74], [25, 19, 88], { walls: 'ceramic', ceil: 'ceramic', floor: 'ceramic' }).glass([7, 7, 74], [25, 19, 74.15]).paint('-y', [9, 18, 76], [23, 19, 77], 'glow').paint('-y', [9, 18, 84], [23, 19, 85], 'glow');
-    b.paint('-z', [36, 11, 73], [50, 17, 74], 'brass').paint('-x', [49, 11, 56], [50, 17, 72], 'brass');
+    // two great windows: the whole length of the permanent wind lane, and the wall behind the lift
+    b.paint('+z', [8, 5, 2], [56, 20, 3], 'void').paint('-z', [27, 11, 73], [50, 21, 74], 'void');
+    b.paint('-x', [49, 11, 56], [50, 17, 72], 'brass');
+
+    // a hexagonal frame with a seam of light round the lift
+    for (const [r, deep, thick, m] of [[2.9, 1.3, 0.5, 'graphite'], [2.84, 0.16, 0.06, 'glow']] as const) for (const a of [0, 60, 120, 180]) {
+      const t = a * Math.PI / 180, near = a <= 90; b.panel([Math.round((44 + r * Math.cos(t)) * 100) / 100, Math.round((12.6 + r * Math.sin(t)) * 100) / 100, 65], near ? -90 : 90, near ? -a : a - 180, deep, Math.round(r * 115.47) / 100, m, thick);
+    }
     for (const x of [7, 12.9, 18.9, 24.8]) b.box([x, 7, 73.85], [x + 0.2, 19, 74.2], 'brass');
 
     // Three mouths in brass frames with a line that names their lane. Two are exactly one rift large;
@@ -74,7 +83,7 @@ const def: LevelDef = {
       { type: 'sign', id: 's_home', pos: [4, 12.5, 38.6], dir: '+x', icon: 'rift', size: 1.6 }, { type: 'sign', id: 's_away', pos: [4, 13.5, 69.4], dir: '+x', icon: 'rift', size: 2 },
       { type: 'sign', id: 's_throat', pos: [60, 12.5, 14.8], dir: '-x', icon: 'rift', size: 1.6 },
       { type: 'prop', id: 'loom', model: 'loom', pos: [16, 7, 81], yaw: 180 },
-      { type: 'prop', id: 'wheel', model: 'loom_wheel', pos: [31, 16, 74], dir: '-z' },
+      ...[57, 60, 63, 66, 69].map((z) => ({ type: 'prop' as const, id: `rail${z}`, model: 'railing', pos: [50.5, 17, z] as [number, number, number], yaw: 90 })),
       { type: 'sign', id: 's_nozzle', pos: [4, 12.5, 9.4], dir: '+x', icon: 'timer', size: 1.8 },
       { type: 'sign', id: 's_pad', pos: [38.5, 11.02, 62.5], dir: '+y', icon: 'funnel', size: 3 },
       { type: 'sign', id: 's_by', pos: [42.3, 14.9, 73.9], dir: '-z', icon: 'funnel', size: 2.3 }, { type: 'sign', id: 's_to', pos: [40, 14.9, 73.9], dir: '-z', icon: 'arrow_right', size: 1.9 }, { type: 'sign', id: 's_lift', pos: [37.7, 14.9, 73.9], dir: '-z', icon: 'exit', size: 2.3 },

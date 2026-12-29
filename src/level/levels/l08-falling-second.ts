@@ -21,7 +21,7 @@ function hours(b: LevelBuilder, r0: number, r1: number) {
 
 const def: LevelDef = {
   id: 'l08', index: 8, title: 'The Falling Second', tagline: 'A brief interruption has been extended indefinitely.',
-  theme: ACT2, size: [76, 36, 60], spawn: { pos: [6, 10, 35], yaw: 284 }, par: { time: 75, rifts: 2 },
+  theme: { ...ACT2, sun: { ...ACT2.sun!, dir: [0.1, -0.82, -0.56] } }, size: [76, 36, 60], spawn: { pos: [6, 10, 35], yaw: 284 }, par: { time: 75, rifts: 2 },
   hints: [
     'Press the pedestal and watch the beam, not the plate. Something happens to it on the way down.',
     'The gate wants that shadow to last until you arrive. A falling cube needs something to stand on, and your walkway carries on well past your destination.',
@@ -42,18 +42,20 @@ const def: LevelDef = {
     const vault = (x0: number, x1: number, z0: number, z1: number, h: number) => { b.carve([x0, 2, z0], [x1, h, z1], { floor: 'tile', walls: 'ceramic', ceil: 'ceramic' }); b.paint('-z', [x0, 3, z1 - 1], [x1, h - 1, z1], 'glow'); };
     vault(13, 16, 28, 33, 7); vault(40, 45, 25, 32, 8); vault(47, 52, 25, 32, 8);
     for (const x of [20, 26, 32, 56, 62]) vault(x, x + 4, 40, 44, 7);
-    // north wall: buttresses with light slots between them; the dial stays dark
+    // north wall: buttresses; a wall of window beyond the dial, light slots beside it
     for (const x of [8, 14, 44, 50, 56, 62, 68]) b.fill([x, 2, 4], [x + 2, 26, 6], 'ceramic');
-    for (const x of [6, 12, 17, 42, 47, 53, 59, 65, 70]) b.paint('+z', [x, 4, 4], [x + 1, 24, 5], 'glow');
+    for (const x of [6, 12, 17, 42, 70]) b.paint('+z', [x, 4, 4], [x + 1, 24, 5], 'glow');
+    for (const x of [46, 52, 58, 64]) b.paint('+z', [x, 2, 4], [x + 4, 26, 5], 'void'); // one great window, ribbed by the buttresses
     b.paint('+z', [16, 2, 4], [44, 6, 5], 'ceramic');
     // side walls
     b.paint('+x', [4, 2, 18], [5, 9, 28], 'ceramic').paint('+x', [4, 14, 18], [5, 24, 40], 'ceramic').paint('+x', [4, 17, 24], [5, 21, 38], 'glow');
-    b.paint('-x', [71, 2, 17], [72, 7, 40], 'ceramic').paint('-x', [71, 14, 18], [72, 24, 40], 'ceramic').paint('-x', [71, 17, 22], [72, 21, 38], 'glow');
+    b.paint('-x', [71, 2, 17], [72, 7, 40], 'ceramic').paint('-x', [71, 14, 18], [72, 24, 40], 'ceramic').paint('-x', [71, 17, 22], [72, 21, 38], 'void');
     b.paint('-z', [4, 10, 39], [10, 26, 40], 'ceramic').paint('-z', [10, 20, 39], [72, 26, 40], 'ceramic').paint('-z', [18, 2, 39], [72, 10, 40], 'ceramic');
     // ceilings
     b.paint('-y', [4, 25, 4], [20, 26, 40], 'ceramic').paint('-y', [40, 25, 4], [72, 26, 40], 'ceramic').paint('-y', [20, 25, 20], [40, 26, 40], 'ceramic');
     for (const z of [22, 34]) b.paint('-y', [6, 25, z], [70, 26, z + 2], 'glow');
     for (const x of [22, 36]) b.paint('-y', [x, 31, 6], [x + 2, 32, 18], 'glow');
+    b.paint('-y', [25, 31, 5], [35, 32, 19], 'void'); // a skylight that throws the sun across the dial
     b.paint('-y', [12, 19, 46], [70, 20, 48], 'glow').paint('-y', [12, 19, 52], [70, 20, 54], 'glow').paint('-z', [44, 10, 55], [48, 15, 56], 'glow');
     // the clock
     ring(b, 9.2, 32, 0.7, 0.9, 'brass'); ring(b, 8.45, 32, 0.12, 0.5, 'glow'); ring(b, 2.6, 20, 0.25, 0.35, 'brass'); hours(b, 6.2, 7.9);

@@ -3,7 +3,7 @@ import { ACT2 } from '../themes';
 
 const def: LevelDef = {
   id: 'l05', index: 5, title: 'Return Address', tagline: 'Both replies are due at once.',
-  theme: { ...ACT2, exposure: 1.15 }, size: [70, 30, 60], spawn: { pos: [8, 6, 27], yaw: 270 }, par: { time: 60, rifts: 2 },
+  theme: { ...ACT2, exposure: 1.15, sun: { ...ACT2.sun!, dir: [0.12, -0.75, 0.5] } }, size: [70, 30, 60], spawn: { pos: [8, 6, 27], yaw: 270 }, par: { time: 60, rifts: 2 },
   hints: ['Count the lamps and the sockets beside the loom window.', 'One opening can be an entrance and an exit at once.', 'One rift in each tall pale strip, both centred on the line that runs along that wall. Each beam then goes in at one strip and comes out of the other, level with a socket.'],
   build(b) {
     b.carve([4, 2, 4], [60, 22, 44]);
@@ -22,7 +22,9 @@ const def: LevelDef = {
     b.paint('-y', [4, 21, 4], [36, 22, 44], 'ceramic');
     for (const [x0, x1, m] of [[5, 15, 'ceramic'], [25, 35, 'ceramic'], [47, 59, 'brass']] as const) {
       b.carve([x0, 22, 13], [x1, 27, 39], { walls: m, ceil: m });
-      for (const z of [15, 21, 29, 35]) { // framed lamps, set apart from the plain panels
+      // the lantern over the lift is a real skylight: its sun falls on the goal
+      if (m === 'brass') b.paint('-y', [48, 26, 14], [58, 27, 30], 'void');
+      for (const z of m === 'brass' ? [35] : [15, 21, 29, 35]) { // framed lamps, set apart from the plain panels
         b.paint('-y', [x0 + 1, 26, z], [x1 - 1, 27, z + 2], 'glow');
         for (const e of [z - 0.3, z + 2]) b.box([x0 + 0.7, 26.75, e], [x1 - 0.7, 27, e + 0.3], 'brass');
         for (const e of [x0 + 0.7, x1 - 1]) b.box([e, 26.75, z], [e + 0.3, 27, z + 2], 'brass');
@@ -37,7 +39,14 @@ const def: LevelDef = {
     b.carve([60, 11, 8], [66, 20, 40], { walls: 'ceramic', ceil: 'ceramic', floor: 'ceramic' }).paint('-y', [62, 19, 10], [63, 20, 38], 'glow').glass([60, 11, 8], [60.15, 20, 40]);
     for (const x of [22, 27.2, 32.6, 37.8]) b.box([x, 4, 43.85], [x + 0.2, 15, 44.2], 'brass');
     for (const z of [8, 15.9, 23.9, 31.9, 39.8]) b.box([59.85, 11, z], [60.2, 20, z + 0.2], 'brass');
-    b.paint('-x', [59, 6, 18], [60, 10, 36], 'brass');
+
+    // Two great windows, dark walls everywhere else: one fills the end of the hall behind the lift, on both floors, one stands between the strips.
+    b.paint('-x', [59, 6, 18], [60, 10, 36], 'void').paint('-x', [65, 11, 8], [66, 20, 40], 'void').paint('+z', [22, 2, 4], [38, 16, 5], 'void');
+    b.paint('-y', [37, 21, 5], [46, 22, 43], 'void');
+    // a hexagonal frame with a seam of light round the lift
+    for (const [r, deep, thick, m] of [[2.9, 1.3, 0.5, 'graphite'], [2.84, 0.16, 0.06, 'glow']] as const) for (const a of [0, 60, 120, 180]) {
+      const t = a * Math.PI / 180, near = a <= 90; b.panel([56, Math.round((7.6 + r * Math.sin(t)) * 100) / 100, Math.round((27 + r * Math.cos(t)) * 100) / 100], near ? 180 : 0, near ? -a : a - 180, deep, Math.round(r * 115.47) / 100, m, thick);
+    }
 
     // Two tuning forks hold the white strips. The strips are barely wider than a rift, so only the height is left to choose.
     for (const x of [18, 42]) {
@@ -68,8 +77,7 @@ const def: LevelDef = {
       { type: 'sign', id: 's_send', pos: [20.4, 10.5, 44], dir: '-z', icon: 'laser', size: 1 }, { type: 'sign', id: 's_high', pos: [20.4, 11.7, 44], dir: '-z', icon: 'receiver', size: 1 },
       { type: 'sign', id: 's_reply', pos: [44.4, 11.7, 44], dir: '-z', icon: 'laser', size: 1 }, { type: 'sign', id: 's_low', pos: [44.4, 10.5, 44], dir: '-z', icon: 'receiver', size: 1 },
       { type: 'prop', id: 'loom', model: 'loom', pos: [30, 4, 50.5], yaw: 180 },
-      { type: 'prop', id: 'wheel', model: 'loom_wheel', pos: [51, 12, 44], dir: '-z' },
-      { type: 'prop', id: 'wheel2', model: 'loom_wheel', pos: [30, 7.2, 4], dir: '+z' },
+      ...[10, 14, 18, 22, 26, 30, 34, 38].map((z) => ({ type: 'prop' as const, id: `rail${z}`, model: 'railing', pos: [60.6, 11, z] as [number, number, number], yaw: 90 })),
       { type: 'prop', id: 'sp1', model: 'spool', pos: [63, 11, 14] }, { type: 'prop', id: 'sp2', model: 'spool', pos: [63, 11, 34.5] }, { type: 'prop', id: 'bob1', model: 'bobbins', pos: [64, 11, 24], yaw: -90 },
       { type: 'prop', id: 'cab1', model: 'pipes', pos: [15.4, 2, 44], dir: '-z' }, { type: 'prop', id: 'cab2', model: 'pipes', pos: [39.6, 2, 44], dir: '-z' },
     );

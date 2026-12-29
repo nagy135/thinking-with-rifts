@@ -17,7 +17,7 @@ function hoop(b: LevelBuilder, y: number, r: number, h: number, thick: number, m
 
 const def: LevelDef = {
   id: 'l19', index: 9, title: 'Cyclotron', tagline: 'The chamber is twelve metres tall. The button is forty-four. I look forward to your letter of complaint.',
-  theme: ACT2, size: [66, 75, 52], spawn: { pos: [5.5, 20, 34.8], yaw: 288 }, par: { time: 50, rifts: 7 },
+  theme: { ...ACT2, sun: { ...ACT2.sun!, dir: [-0.42, -0.2, 0.885] } }, size: [66, 75, 52], spawn: { pos: [17, 20, 35.2], yaw: 330 }, par: { time: 50, rifts: 7 },
   hints: [
     'There is no higher ledge. Could you use the same fall twice?',
     'What does a falling cube do if the floor leads to the ceiling? And what does it still have when you change your mind about the ceiling?',
@@ -74,9 +74,14 @@ for (const z of [8.3, 19.1]) b.box([x - 0.45, 3, z], [x + 0.45, r2(y - 5.1), z +
     for (const z of [6.3, 21.5, 24.5, 27.5, 30.5, 33.5]) b.box([62.6, 4, z], [63, 32, z + 0.5], 'graphite'); // no light and no white here: the column is the only pale thing on this wall
     // light
     for (const x of [38, 44, 50, 56]) b.paint('-y', [x, 31, 5], [x + 2, 32, 35], 'glow');
-    for (const x of [18, 25, 31]) b.paint('-y', [x, 31, 5], [x + 2, 32, 27], 'glow');
     b.paint('-y', [4, 31, 5], [10, 32, 7], 'glow').paint('-y', [4, 31, 12], [10, 32, 14], 'glow').paint('-y', [4, 31, 19], [9, 32, 21], 'glow');
-    for (const x of [17, 21, 25, 32]) b.paint('+z', [x, 5, 3], [x + 1, 30, 4], 'glow');
+    // The showpiece: one sheet of glass from the acid to the roof and on across the ceiling, behind the throat and the first magnets.
+    // Its ribs stand where the magnets are anchored. From the spawn the star hangs between the second and the third.
+    b.paint('+z', [15, 4, 3], [42, 32, 4], 'void').paint('-y', [15, 31, 4], [42, 32, 27], 'void');
+    for (const x of [22, 29, 36.5]) b.box([x - 0.3, 4, 3], [x + 0.3, 32, 3.6], 'graphite').box([x - 0.3, 31.4, 3.6], [x + 0.3, 32, 27], 'graphite').box([x - 0.05, 4, 3.6], [x + 0.05, 31.4, 3.64], 'glow');
+    b.box([15, 31.4, 26.7], [42, 32, 27.2], 'graphite').box([41.7, 4, 3], [42.3, 32, 3.6], 'graphite');
+    // up the shaft: a window on the side of the star, with the rings of light as rungs
+    for (const [y0, y1] of [[36, 41], [42, 46], [47, 50], [51, 54], [55, 57], [58, 60], [61, 67]]) b.paint('+z', [10, y0, 29], [16, y1, 30], 'void');
     b.paint('+x', [3, 24, 5], [4, 25, 35], 'glow').paint('+x', [24, 5, 27], [25, 6, 36], 'glow').paint('-z', [28, 5, 36], [62, 6, 37], 'glow').paint('+z', [36, 5, 3], [62, 6, 4], 'glow');
     b.paint('-y', [30, 20, 40], [57, 21, 42], 'glow').paint('-y', [30, 20, 45], [57, 21, 47], 'glow');
     // rings of light up the shaft, closer together near the top
@@ -110,6 +115,7 @@ for (const z of [8.3, 19.1]) b.box([x - 0.45, 3, z], [x + 0.45, r2(y - 5.1), z +
       { type: 'sign', id: 's_exit', pos: [3, 22.4, 12.6], dir: '+x', icon: 'exit', size: 2 }, { type: 'sign', id: 's_down', pos: [3, 22.4, 15.4], dir: '+x', icon: 'arrow_down', size: 2 },
       { type: 'sign', id: 's_btn', pos: [16, 24, 37], dir: '-z', icon: 'button', size: 2 }, { type: 'sign', id: 's_up', pos: [18.6, 24, 37], dir: '-z', icon: 'arrow_up', size: 2 },
       { type: 'sign', id: 's_pad', pos: [3, 22, 27.5], dir: '+x', icon: 'pad', size: 1.4 },
+      ...[30, 32, 34, 38, 40, 42, 45, 47, 49, 53, 55, 57].map((x) => ({ type: 'prop' as const, id: `rail${x}`, model: 'railing', pos: [x, 9, 37.5] as [number, number, number] })),
       { type: 'prop', id: 'p_loom', model: 'loom', pos: [43, 9, 43.5], yaw: 180 },
       { type: 'prop', id: 'p_s1', model: 'spool', pos: [31.5, 9, 41] }, { type: 'prop', id: 'p_s2', model: 'spool', pos: [55, 9, 41] }, { type: 'prop', id: 'p_s3', model: 'spool', pos: [31.5, 9, 45.5] },
       { type: 'prop', id: 'p_w1', model: 'loom_wheel', pos: [40.2, 24.5, 37], dir: '-z' }, { type: 'prop', id: 'p_w2', model: 'loom_wheel', pos: [47.8, 24.5, 37], dir: '-z' },
