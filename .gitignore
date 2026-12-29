@@ -5,3 +5,4 @@ dist
 .shots
 *.blend1
 .cache
+__pycache__

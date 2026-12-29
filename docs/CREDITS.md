@@ -27,3 +27,8 @@ noise, not a sample.
 ## Sound
 
 All sound effects and music are original, synthesised in code (`src/audio`). No samples.
+
+## Models and effects
+
+The models in `public/models/` are original work, built in code by `scripts/blender/` (Blender). Textures, signs, particles and shaders are generated in code.
+No stock assets.
