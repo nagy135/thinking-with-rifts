@@ -60,10 +60,14 @@ export interface PlayerState {
   inFunnel: boolean;
   /** what the crosshair shot would do for each rift: riftable surface in reach? */
   aimOk: boolean;
+  /** the same for each rift: `wall` = this surface takes none, `room` = it does, but there is no space for one here */
+  aim: Record<RiftId, Aim>;
 }
 
+export type Aim = 'ok' | 'wall' | 'room';
+
 export type SimEvent =
-  | { t: 'shoot'; rift: RiftId; from: Vector3; to: Vector3; ok: boolean }          // fired; ok=false → fizzled on a rift-proof surface
+  | { t: 'shoot'; rift: RiftId; from: Vector3; to: Vector3; ok: boolean; why?: Aim }   // fired; ok=false → fizzled on a rift-proof surface
   | { t: 'riftOpen'; rift: RiftId; pos: Vector3; normal: Vector3 }
   | { t: 'riftClose'; rift: RiftId; pos: Vector3 }
   | { t: 'riftPass'; who: string; from: RiftId; speed: number; pos: Vector3 }     // who = 'player' | entity id

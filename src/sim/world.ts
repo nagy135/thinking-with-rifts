@@ -6,7 +6,7 @@ import { Brush, overlaps } from './geom';
 import { compile, type Compiled } from './logic';
 import { holePlanes, local, makeRift, mapDir, mapPoint, mapQuat, other, rayRift, snapAxis } from './rift';
 import { boxBlocked, depenetrate, groups, G_CUBE, G_HELD, G_PLAYER, G_STATIC, Solids, traceBox, type RayHit, type Solid, type Trace } from './solids';
-import { CUBE, EYE, PLAYER_H, PLAYER_R, RIFT_H, RIFT_W, TICK, type BeamSeg, type EntityState, type PlayerInput, type PlayerState, type RiftState, type SimEvent, type WorldView } from './state';
+import { CUBE, EYE, PLAYER_H, PLAYER_R, RIFT_H, RIFT_W, TICK, type Aim, type BeamSeg, type EntityState, type PlayerInput, type PlayerState, type RiftState, type SimEvent, type WorldView } from './state';
 
 export const G = 16, RUN = 5.5, JUMP_V = Math.sqrt(2 * G * 1.1), VMAX = 40, STEP = 0.55, DUCK_H = 1.3, DUCK_EYE = 1.15;
 const HC = CUBE / 2, MAXPITCH = 1.553;
@@ -74,7 +74,7 @@ export class World implements WorldView {
     this.player = {
       pos: v3(def.spawn.pos).add(new Vector3(0, PLAYER_H / 2 + 0.01, 0)), prevPos: new Vector3(), vel: new Vector3(), down: new Vector3(0, -1, 0),
       yaw: def.spawn.yaw * Math.PI / 180, pitch: (def.spawn.pitch ?? 0) * Math.PI / 180, view: new Quaternion(), eye: new Vector3(), onGround: false, health: 1, dead: false,
-      holding: null, useTarget: null, inFunnel: false, aimOk: false,
+      holding: null, useTarget: null, inFunnel: false, aimOk: false, aim: { a: 'wall', b: 'wall' },
     };
     this.setHalf();
     this.pBody = this.phys.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(this.player.pos.x, this.player.pos.y, this.player.pos.z));
@@ -200,6 +200,8 @@ export class World implements WorldView {
             A.copy(c.pos).sub(e.pos); const hn = A.dot(n); A.addScaledVector(n, -hn);
             if (hn < 0.62 && hn > 0 && Math.max(Math.abs(A.x), Math.abs(A.y), Math.abs(A.z)) < 0.95) { on = true; c.on = (c.def as CubeDef).kind === 'weighted' ? true : c.on; }
           }
+          // a weight that bounces does not let go at once
+          if (on) e.timer = 0.3; else if (e.on && e.timer > 0) { e.timer -= TICK; on = true; }
           this.setOn(e, on); break;
         }
         case 'sentry': if (e.alive) this.sentry(e); break;
@@ -408,11 +410,16 @@ export class World implements WorldView {
     for (const r of [0.009, 0.018]) for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; q.copy(d).addScaledVector(x, r * Math.cos(a)).addScaledVector(y, r * Math.sin(a)).normalize(); this.aimRay(hit, q); if (hit.t < 16) continue; const f = this.fit(id, hit, o, q); if (f) return f; }
     return null;
   }
+  /** would a shot open this rift, and if not, why */
+  private aimFor(id: RiftId, h: RayHit, d: Vector3): Aim {
+    const eye = this.player.eye; if (this.fit(id, h, eye, d) ?? this.nearMiss(id, h.t, eye, d)) return 'ok';
+    const s = h.solid; return s && ['grid', 'box', 'panel', 'mover'].includes(s.kind) && RIFTABLE[this.matAt(s, eye.clone().addScaledVector(d, h.t), h.n.clone())] ? 'room' : 'wall';
+  }
   shoot(id: RiftId) {
     if (this.gun === 'none' || (this.gun === 'a' && id === 'b') || this.def.fixedRifts?.[id]) return;
     const p = this.player, d = new Vector3(0, 0, -1).applyQuaternion(p.view), h = this.aimRay(this.hitTmp), to = p.eye.clone().addScaledVector(d, Math.min(h.t, 200));
     const f = this.fit(id, h, p.eye, d) ?? this.nearMiss(id, h.t, p.eye, d);
-    this.emit({ t: 'shoot', rift: id, from: p.eye.clone(), to, ok: !!f }); if (!f) return;
+    this.emit({ t: 'shoot', rift: id, from: p.eye.clone(), to, ok: !!f, why: f ? 'ok' : this.aimFor(id, h, d) }); if (!f) return;
     const r = this.rifts[id]; this.evict(); if (r.open) this.emit({ t: 'riftClose', rift: id, pos: r.pos.clone() });
     r.open = true; r.pos.copy(f.pos); r.normal.copy(f.normal); r.up.copy(f.up); r.right.crossVectors(r.up, r.normal); r.bornAt = this.time;
     // two rifts lying flat: turn this one by half if falling through would turn the player's head round
@@ -827,7 +834,7 @@ export class World implements WorldView {
     this.pBody.setNextKinematicTranslation(p.pos); if (this.lastPassTick === this.tickNo) this.pBody.setTranslation(p.pos, true); this.pCol.setEnabled(!p.dead);
     this.phys.step(); this.postCubes();
     if (this.tickNo % 2 === 0) this.updateBeams();
-    if (this.tickNo % 6 === 0) { p.useTarget = p.holding || p.dead ? null : this.findUse(); const h = this.aimRay(this.hitTmp), d = new Vector3(0, 0, -1).applyQuaternion(p.view); p.aimOk = this.gun !== 'none' && !!(this.fit('a', h, p.eye, d) ?? this.nearMiss('a', h.t, p.eye, d)); }
+    if (this.tickNo % 6 === 0) { p.useTarget = p.holding || p.dead ? null : this.findUse(); const h = this.aimRay(this.hitTmp), d = new Vector3(0, 0, -1).applyQuaternion(p.view); const fire = this.gun !== 'none'; p.aim.a = fire ? this.aimFor('a', h, d) : 'wall'; p.aim.b = fire ? this.aimFor('b', h, d) : 'wall'; p.aimOk = p.aim.a === 'ok' || p.aim.b === 'ok' && this.gun === 'both'; }
   }
   private fa = false; private fb = false;
   drain(): SimEvent[] { const e = this.events; this.events = []; return e; }

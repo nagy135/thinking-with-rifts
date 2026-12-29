@@ -132,7 +132,7 @@ export class Game {
     for (const e of ev) {
       if (e.t === 'say') this.say(e.line, 2);
       else if (e.t === 'death') { if (this.deaths++ % 3 === 0) this.say(pick('death'), 2); }
-      else if (e.t === 'shoot') { this.fizz = e.ok ? 0 : this.fizz + 1; if (this.fizz === 3 && this.quiet > 8) { this.fizz = -4; this.say(pick('fizzle')); } }
+      else if (e.t === 'shoot') { this.fizz = e.ok ? 0 : this.fizz + (e.why === 'room' ? 0 : 1); if (this.fizz === 3 && this.quiet > 8) { this.fizz = -4; this.say(pick('fizzle')); } }
       else if (e.t === 'topple') this.say(pick('topple'));
       else if (e.t === 'riftPass' && e.who === 'player') { if (!this.riftsSeen && w.def.index === 1) { this.riftsSeen = true; this.say('rift_first', 2); } if (e.speed > 17 && this.quiet > 12 && w.time - this.flingT > 60) { this.flingT = w.time; this.say(pick('fling')); } }
       else if (e.t === 'gravity') { if (e.by === 'field') { if (this.quiet > 15 && w.time - this.plumbT > 60) { this.plumbT = w.time; this.say(pick('plumb')); } } else if (w.def.theme.act === 4 && this.quiet > 15 && w.time - this.gravT > 45) { this.gravT = w.time; this.say(pick('gravity')); } }

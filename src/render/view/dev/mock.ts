@@ -40,7 +40,7 @@ export class MockWorld implements WorldView {
   constructor(readonly def: LevelDef) {
     this.level = new LevelBuilder(def); def.build(this.level);
     this.rifts = { a: { ...rift('a', [8, 3.4, 2], [0, 0, 1], [0, 1, 0]), open: false }, b: { ...rift('b', [28, 3.4, 11], [-1, 0, 0], [0, 1, 0]), open: false } };
-    this.player = { pos: new Vector3(8, 3, 14), prevPos: new Vector3(), vel: new Vector3(), down: new Vector3(0, -1, 0), yaw: 0, pitch: 0, view: this.q, eye: this.eye, onGround: true, health: 1, dead: false, holding: null, useTarget: null, inFunnel: false, aimOk: true };
+    this.player = { pos: new Vector3(8, 3, 14), prevPos: new Vector3(), vel: new Vector3(), down: new Vector3(0, -1, 0), yaw: 0, pitch: 0, view: this.q, eye: this.eye, onGround: true, health: 1, dead: false, holding: null, useTarget: null, inFunnel: false, aimOk: true, aim: { a: 'ok' as const, b: 'ok' as const } };
   }
   look(eye: Vec3, at: Vec3, up: Vec3 = [0, 1, 0]) { this.eye.set(...eye); this.q.setFromRotationMatrix(new Matrix4().lookAt(this.eye, new Vector3(...at), new Vector3(...up))); }
   /** eye and view carried through a rift once the eye is behind its plane */

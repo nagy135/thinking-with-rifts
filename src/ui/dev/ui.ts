@@ -24,7 +24,7 @@ const world = (n: number) => {
   const rift = (id: 'a' | 'b') => ({ id, open: false, pos: new Vector3(), normal: new Vector3(0, 0, 1), up: new Vector3(0, 1, 0), right: new Vector3(1, 0, 0), bornAt: 0 });
   return {
     def: levels[n - 1], level: null, time: 0, alpha: 1, events: [], complete: false, stats: { time: 88, rifts: 9, deaths: 1 },
-    player: { pos: new Vector3(), vel: new Vector3(), down: new Vector3(0, -1, 0), health: 1, dead: false, holding: null as string | null, useTarget: null as string | null, aimOk: true },
+    player: { pos: new Vector3(), vel: new Vector3(), down: new Vector3(0, -1, 0), health: 1, dead: false, holding: null as string | null, useTarget: null as string | null, aimOk: true, aim: { a: 'ok' as const, b: 'ok' as const } },
     rifts: { a: rift('a'), b: rift('b') }, entities: new Map([['c1', { id: 'c1', type: 'cube' }], ['p1', { id: 'p1', type: 'pedestal' }]]),
     roll: 0, pitch: 0,
     camera(p: Vector3, o: Quaternion) { p.set(0, 0, 0); o.setFromEuler(new Euler(this.pitch, 0, this.roll, 'YXZ')); },

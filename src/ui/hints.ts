@@ -6,7 +6,7 @@ import { h, reduced, sound } from './dom';
 import { keyName } from './settings';
 import { TIERS } from './text';
 
-const ARM = 5, READ = 20;
+const ARM = 5, READ = 24, CALM = 13;
 
 export class Hints {
   readonly el = h('div', { class: 'hang hints', hidden: true });
@@ -42,7 +42,7 @@ export class Hints {
     } else if (!this.armed) this.armed = true;
     else if (this.read < this.tiers.length) { this.counts[this.part]++; this.armed = false; }
     else { this.demo = this.carry = true; this.close(); sound('click'); this.onDemo(); return; }
-    this.left = this.armed ? ARM : READ;
+    this.left = this.armed ? ARM : READ; this.el.classList.remove('calm');
     sound('hint'); this.paint();
   }
   private paint(): void {
@@ -72,6 +72,7 @@ export class Hints {
   update(dt: number, w: WorldView | null): void {
     const later = this.def?.hintsLater, part = later && w?.entities.get(later.when)?.on ? 1 : 0;
     if (part !== this.part) { this.part = part; if (this.open) this.close(); }
+    if (this.open && !this.armed && this.left < READ - CALM) this.el.classList.add('calm');
     if (!this.open || (this.left -= dt) > 0) return;
     if (this.armed) { this.armed = false; this.left = READ; this.paint(); } else this.close();
   }

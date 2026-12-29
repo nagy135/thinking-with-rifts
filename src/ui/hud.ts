@@ -1,6 +1,6 @@
 import { Quaternion, Vector3 } from 'three';
 import type { Settings, StoryLine } from '../render/contracts';
-import type { SimEvent, WorldView } from '../sim/state';
+import type { Aim, SimEvent, WorldView } from '../sim/state';
 import { clamp, h, reduced, svg, two } from './dom';
 import { keyName } from './settings';
 import { ACTS } from './text';
@@ -15,6 +15,8 @@ export class Hud {
     <g class="cb"><path class="u" d="M3 -17A10.500 17 0 0 1 3 17"/><path class="c" d="M3 -17A10.500 17 0 0 1 3 17"/><path class="n" d="M17.500 -3h4M17.500 3h4"/></g>
     <circle class="dot" r="1.900"/><path class="no" d="M-2.600 -2.600L2.600 2.600M2.600 -2.600L-2.600 2.600"/></svg>`);
   private halves = [this.cross.querySelector('.ca')!, this.cross.querySelector('.cb')!];
+  /** why the last shot failed, for a second under the crosshair */
+  private why = h('div', { class: 'why', role: 'status' });
   private pkey = h('kbd'); private ptext = h('span');
   private prompt = h('div', { class: 'prompt' }, this.pkey, this.ptext);
   private vig = h('div', { class: 'vig' });
@@ -40,7 +42,7 @@ export class Hud {
     let d = '';
     for (let a = 0; a < 360; a += 15) { const r = a * Math.PI / 180, i = a % 90 ? 41 : 37; d += `M${(44 * Math.sin(r)).toFixed(2)} ${(44 * Math.cos(r)).toFixed(2)}L${(i * Math.sin(r)).toFixed(2)} ${(i * Math.cos(r)).toFixed(2)}`; }
     this.plumb.querySelector('.p-ticks')!.setAttribute('d', d);
-    this.el = h('div', { class: 'hud' }, this.vig, this.cross, this.prompt, this.plumb, this.nudge, this.banner, this.toasts);
+    this.el = h('div', { class: 'hud' }, this.vig, this.cross, this.why, this.prompt, this.plumb, this.nudge, this.banner, this.toasts);
   }
 
   start(w: WorldView): void {
@@ -82,6 +84,7 @@ export class Hud {
     const p = w.player, set = (e: Element, c: string, on: boolean) => { if (e.classList.contains(c) !== on) e.classList.toggle(c, on); };
     set(this.halves[0], 'set', w.rifts.a.open); set(this.halves[1], 'set', w.rifts.b.open);
     set(this.cross, 'bad', !p.aimOk && !p.holding);
+    const some = p.aimOk && !p.holding; set(this.halves[0], 'none', some && p.aim.a !== 'ok'); set(this.halves[1], 'none', some && p.aim.b !== 'ok');
     set(this.cross, 'hold', !!p.holding);
     set(this.cross, 'gone', p.dead);
 
@@ -123,10 +126,15 @@ export class Hud {
 
   events(ev: SimEvent[]): void {
     for (const e of ev) {
-      if (e.t === 'shoot') this.kick(e.rift === 'a' ? 0 : 1, e.ok);
+      if (e.t === 'shoot') { this.kick(e.rift === 'a' ? 0 : 1, e.ok); if (e.why) this.explain(e.why); }
       else if (e.t === 'toast') this.toast(e.text);
       else if (e.t === 'checkpoint' || (e.t === 'signal' && e.on && e.type !== 'trigger')) { if (!this.seen.has(e.id)) { this.seen.add(e.id); this.progress(); } }
     }
+  }
+  private explain(why: Aim): void {
+    this.why.getAnimations().forEach(a => a.cancel()); if (why === 'ok') return;
+    this.why.textContent = why === 'room' ? 'No room for a rift here' : 'This surface takes no rift';
+    this.why.animate([{ opacity: 1 }, { opacity: 1, offset: 0.7 }, { opacity: 0 }], { duration: 1300 });
   }
   private kick(i: number, ok: boolean): void {
     const s = i ? 1 : -1;
