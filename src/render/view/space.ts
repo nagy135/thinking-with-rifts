@@ -14,10 +14,14 @@ import { SCENES } from './space.glsl';
 
 /** the order of the scenes in space.glsl.ts */
 const KINDS: Outside[] = ['earth', 'moon', 'ring', 'saturn', 'dyson', 'nebula', 'aurora', 'galaxy', 'hole', 'comet', 'shipyard', 'pulsar', 'ice', 'belt', 'protostar', 'storm', 'binary', 'remnant', 'collision', 'wheel', 'edge'];
+type Turn = [yaw: number, pitch: number, roll: number];
+const turned = new WeakMap<LevelDef, Turn>();
+/** a copy of the level whose outside is turned another way than in play (the title looks out from its own spot) */
+export function turnOutside(def: LevelDef, view: Turn): LevelDef { const d = { ...def }; turned.set(d, view); return d; }
 /** where the hero stands, in degrees: yaw as in `spawn` (0 = -z, 90 = -x), pitch lifts it (chambers that only have skylights), roll tilts it */
-const VIEWS: Record<string, [yaw: number, pitch: number, roll: number]> = {
+const VIEWS: Record<string, Turn> = {
   l01: [270, 0, 8], l02: [277, 8, -4], l03: [272, 10, -5], l04: [347, 14, 0], l05: [285, -16, 0], l06: [288, 12, 0], l07: [190, -8, 0], l08: [278, 3, 0], l09: [250, 14.5, 6], l10: [290, 10, 6],
-  l11: [84, 1, 0], l12: [268, 14, 0], l13: [354, -6, 0], l14: [0, 0, 0], l15: [341, 7, 0], l16: [184, -9, 0], l17: [238, -3, 0], l18: [6, 1, 0], l19: [335, 0, 0], l20: [278, -3, 0], l21: [297, -5, 0],
+  l11: [84, 1, 0], l12: [268, 14, 0], l13: [1, -6, 0], l14: [0, 0, 0], l15: [345, -7, 0], l16: [184, -9, 0], l17: [238, -3, 0], l18: [6, 1, 0], l19: [335, 0, 0], l20: [278, -3, 0], l21: [297, -5, 0],
 };
 
 const VERT = /* glsl */`varying vec2 vUv; uniform vec4 uTile; void main() { vUv = mix(uTile.xy, uTile.zw, position.xy); gl_Position = vec4(vUv * 2.0 - 1.0, 0.0, 1.0); }`;
@@ -101,7 +105,7 @@ export class Space {
   readonly cube: WebGLCubeRenderTarget; readonly sprites: WebGLRenderTarget; readonly uniforms: Record<string, { value: unknown }>;
   private kind: number; private light: Vector3;
   constructor(private def: LevelDef, public size = 2048) {
-    const t = def.theme, k = t.sky.intensity, view = VIEWS[def.id] ?? [def.spawn.yaw, 0, 0], rad = Math.PI / 180;
+    const t = def.theme, k = t.sky.intensity, view = turned.get(def) ?? VIEWS[def.id] ?? [def.spawn.yaw, 0, 0], rad = Math.PI / 180;
     this.kind = Math.max(0, KINDS.indexOf(t.outside ?? 'earth'));
     const frame = new Matrix4().makeRotationFromEuler(new Euler(view[1] * rad, view[0] * rad, view[2] * rad, 'YXZ')).transpose(), sun = new Vector3(...(t.sun?.dir ?? [-0.5, -0.75, 0.3])).normalize().negate();
     this.light = sun.clone().applyMatrix4(frame);
@@ -110,7 +114,7 @@ export class Space {
     this.sprites = new WebGLRenderTarget(2048, 1024, { type: HalfFloatType, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, generateMipmaps: true, depthBuffer: false });
     // the wheel hangs beside the hero, tilted; distance 1 / size on the sky
     const W: Partial<Record<Outside, [number, number, number, number]>> = { earth: [34, 26, 4.2, 62], moon: [-34, 24, 4.6, 58], ring: [0, 4, 60, 0], saturn: [38, 22, 6, 64], dyson: [48, 12, 5, 60], nebula: [36, -8, 6.5, 66], aurora: [30, 30, 5.5, 60], galaxy: [-40, -10, 4.6, 64], hole: [40, 24, 7, 60],
-      comet: [-42, -12, 6, 62], pulsar: [38, -8, 6, 64], ice: [-26, 30, 7, 62], belt: [44, -12, 7, 66], protostar: [-32, 6, 6, 60], storm: [-40, 10, 7, 62], binary: [2, -17, 6, 66], remnant: [40, -8, 6, 62], collision: [2, -20, 5.5, 68], wheel: [10, 13, 2.35, 50], edge: [36, -12, 6, 64] };
+      comet: [-42, -12, 6, 62], pulsar: [38, -8, 6, 64], ice: [-26, 30, 7, 62], belt: [44, -12, 7, 66], protostar: [-32, 6, 6, 60], storm: [-40, 10, 7, 62], binary: [2, -17, 6, 66], remnant: [40, -8, 6, 62], collision: [2, -20, 5.5, 68], wheel: [-8, 12, 2.6, 50], edge: [36, -12, 6, 64] };
     const ring = this.kind === 2;
     const [az, el, far, tilt] = W[KINDS[this.kind]] ?? [0, -80, 60, 0], at = new Vector3(0, 0, -far).applyEuler(new Euler(el * rad, -az * rad, 0, 'YXZ')), e = new Euler(tilt * rad, -az * rad + 0.5, 0.35, 'YXZ');
     const ship = (x: number, y: number, w: number) => { const v = new Vector3(0, 0, -1).applyEuler(new Euler(y * rad, -x * rad, 0, 'YXZ')); return new Vector4(v.x, v.y, v.z, w); };
@@ -131,16 +135,18 @@ export class Space {
   ready(gl: WebGLRenderer) { this.happen(shared.uTime.value); if (this.lacks(gl)) this.step = 0; if (this.step < STEPS) this.advance(gl, STEPS); }
   /** Paints a few tiles per frame, as many as the GPU finishes within one. A GPU that would need more than seven seconds gets a smaller picture. */
   async paint(gl: WebGLRenderer, stale: () => boolean) {
-    const ctx = gl.getContext() as WebGL2RenderingContext, frame = () => new Promise<void>((r) => { const t = setTimeout(go, 60), a = requestAnimationFrame(go); function go() { clearTimeout(t); cancelAnimationFrame(a); r(); } }); // a hidden page has no frames
+    const ctx = gl.getContext() as WebGL2RenderingContext;
     if (this.step === STEPS && !this.lacks(gl)) return;
     const j = this.open(), keep = gl.getRenderTarget(), face = gl.getActiveCubeFace(), mip = gl.getActiveMipmapLevel(), jobs = j.mats.map((m, i) => { j.mesh.material = m; gl.setRenderTarget(i ? this.sprites : this.cube); return gl.compileAsync(j.scene, j.cam); }); gl.setRenderTarget(keep, face, mip); await Promise.all(jobs);
-    let n = 2, fence: WebGLSync | null = null; const start = performance.now();
+    // the next batch goes out when the GPU has finished the last, so the loading picture finds its place in between. Browsers tell that about once
+    // per frame: an answer within a frame and a half means there was room for more, one after more than two that the batch was too big
+    const start = performance.now(), nap = () => new Promise<void>((r) => setTimeout(r, 1)); let n = 2;
     while (this.step < STEPS && !stale() && !ctx.isContextLost()) {
-      await frame(); if (fence) { if (ctx.clientWaitSync(fence, 0, 0) === ctx.TIMEOUT_EXPIRED) { n = 1; continue; } ctx.deleteSync(fence); n = Math.min(n * 2, 12); }
-      const spent = performance.now() - start; if (this.size > 1024 && spent > 1500 && spent / this.step * STEPS > 7000) { this.size = j.u.uSize.value = 1024; this.cube.setSize(1024, 1024); this.step = 0; }
-      if (this.step >= STEPS || stale()) return; this.advance(gl, n); fence = ctx.fenceSync(ctx.SYNC_GPU_COMMANDS_COMPLETE, 0); ctx.flush();
+      const t = performance.now(); this.advance(gl, n); const fence = ctx.fenceSync(ctx.SYNC_GPU_COMMANDS_COMPLETE, 0); ctx.flush(); if (!fence) return;
+      do await nap(); while (!ctx.isContextLost() && ctx.clientWaitSync(fence, 0, 0) === ctx.TIMEOUT_EXPIRED); ctx.deleteSync(fence);
+      const now = performance.now(), took = now - t, spent = now - start; n = took < 26 ? Math.min(n * 2, 12) : took > 38 ? Math.max(1, n >> 1) : n;
+      if (this.size > 1024 && this.step < STEPS && spent > 1500 && spent / this.step * STEPS > 7000) { this.size = j.u.uSize.value = 1024; this.cube.setSize(1024, 1024); this.step = 0; }
     }
-    if (fence) ctx.deleteSync(fence);
   }
   private open() {
     if (this.job) return this.job; const quad = new BufferGeometry(); quad.setAttribute('position', new BufferAttribute(new Float32Array([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0]), 3)); quad.setIndex([0, 1, 2, 0, 2, 3]);
