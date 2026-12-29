@@ -46,9 +46,9 @@ TREATMENTS = {
     'act1':   dict(size=.985, low=120, high=8500, presence=2.5, plate=.06, decay=.35, damp=6500, double=.10, cents=6,  drift=0,  rate=.3,  beat=.10),
     'act2':   dict(size=.985, low=120, high=8000, presence=2.5, plate=.09, decay=.50, damp=5500, double=.12, cents=7,  drift=0,  rate=.3,  beat=.12),
     'act3':   dict(size=.975, low=105, high=7200, presence=2.0, plate=.13, decay=.85, damp=4200, double=.12, cents=8,  drift=5,  rate=.25, beat=.18),
-    'act4':   dict(size=.97,  low=100, high=7800, presence=2.0, plate=.15, decay=1.2, damp=5000, double=.22, cents=13, drift=20, rate=.33, beat=.22),
+    'act4':   dict(size=.97,  low=95,  high=8500, presence=1.5, plate=.10, decay=1.1, damp=5000, double=.15, cents=12, drift=18, rate=.33, beat=.22),
     'hand':   dict(size=.985, low=75,  high=11000, presence=1.0, plate=.02, decay=.2, damp=6000, double=0,   cents=0,  drift=0,  rate=.3,  beat=.25),
-    'system': dict(size=1.0,  low=320, high=4200, presence=4.0, plate=.16, decay=.9,  damp=3500, double=.15, cents=5,  drift=0,  rate=.3,  beat=.15),
+    'system': dict(size=1.0,  low=260, high=5500, presence=3.0, plate=.08, decay=.7,  damp=4000, double=.06, cents=5,  drift=0,  rate=.3,  beat=.15),
 }
 ACTS = {}  # chamber id -> act, from lines.ts
 
@@ -68,7 +68,7 @@ def spoken(line):
 
 # Pronunciations for the synthesiser, in Misaki notation. Down is the name of the job: always stressed.
 SOUNDS = {'Down': 'dˈWn', 'Adair': 'ədˈɛː', 'weathervane': 'wˈɛðəvˌAn',
-          'sentries': 'sˈɛnt ɹiz', 'sentry': 'sˈɛnt ɹi', 'asking': 'ˈɑːskɪŋ'}  # without the gap, sentries sound like centuries
+          'sentries': 'sˈɛnt ɹˌiz', 'sentry': 'sˈɛnt ɹˌi', 'asking': 'ˈɑːskɪŋ'}  # without the gap, sentries sound like centuries
 
 
 def phonetic(text):
