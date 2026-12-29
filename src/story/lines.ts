@@ -193,7 +193,7 @@ export const LINES: Record<string, ScriptLine> = {
   l17_intro: plumb('There is a bridge in here, a wall and a floor. I could say which is which, but it would not last.'),
   l17_mid: plumb('You are walking up a wall to the attic, and I did not even sigh. I would like that recorded.'),
   l17_mid2: plumb('I used to be certain. It was very quiet. I do not miss it as much as I miss the humming.'),
-  l17_stuck1: plumb('The bridge lies the way you asked for it. Perhaps you asked twice in the same tone.'),
+  l17_stuck1: plumb('There is a bridge in this room, and it is not at eye level. Few things worth having are.'),
   l17_stuck2: plumb('You and the light disagree about what is flat. One of you could stand somewhere else.'),
   l17_outro: plumb('One room more. I would have tidied it, but I could not decide which side to sweep.'),
 
