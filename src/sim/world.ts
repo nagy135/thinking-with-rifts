@@ -240,14 +240,18 @@ export class World implements WorldView {
     if (moving !== (e.vel.lengthSq() > 0) && moving) this.emit({ t: 'signal', id: e.id, type: 'mover', on: w, pos: e.pos.clone() });
     e.on = s >= 1; e.t = s;
     if (!moving) { e.vel.set(0, 0, 0); return; }
-    e.s = s;
+    const was = e.s; e.s = s;
     for (const r of ['a', 'b'] as RiftId[]) if (this.host[r] === e.id) this.closeRift(r);
     const delta = new Vector3(d.from[0] + (d.to[0] - d.from[0]) * s + d.size[0] / 2, d.from[1] + (d.to[1] - d.from[1]) * s + d.size[1] / 2, d.from[2] + (d.to[2] - d.from[2]) * s + d.size[2] / 2).sub(e.pos);
-    e.pos.add(delta); e.vel.copy(delta).divideScalar(TICK);
-    const S = e.solid!; S.base = this.moverBrush(e); S.pieces = [S.base]; S.body!.setNextKinematicTranslation(e.pos);
-    const p = this.player;
-    const push = this.ground === S || S.pieces.some((b) => overlaps(b, p.pos.x, p.pos.y, p.pos.z, this.half.x, this.half.y, this.half.z, 0.001));
-    if (push && !p.dead) { this.gather(delta.length() + 0.1); traceBox(this.near, p.pos, delta, this.half, (o) => o === S || this.skipPlayer(o), t1); p.pos.addScaledVector(delta, t1.t); }
+    const S = e.solid!, p = this.player, old = S.base, oldPieces = S.pieces;
+    e.pos.add(delta); S.base = this.moverBrush(e); S.pieces = [S.base];
+    const riding = this.ground === S, hits = () => overlaps(S.base, p.pos.x, p.pos.y, p.pos.z, this.half.x, this.half.y, this.half.z, 0.001);
+    if ((riding || hits()) && !p.dead) {
+      this.gather(delta.length() + 0.1); traceBox(this.near, p.pos, delta, this.half, (o) => o === S || this.skipPlayer(o), t1); const from = A.copy(p.pos).clone(); p.pos.addScaledVector(delta, t1.t);
+      // nowhere to go: the machine waits instead of crushing
+      if (t1.t < 1 && hits()) { p.pos.copy(from); e.pos.sub(delta); S.base = old; S.pieces = oldPieces; e.s = e.t = was; e.vel.set(0, 0, 0); return; }
+    }
+    e.vel.copy(delta).divideScalar(TICK); S.body!.setNextKinematicTranslation(e.pos);
   }
 
   // ------------------------------------------------------------------ rays, beams
@@ -386,7 +390,7 @@ export class World implements WorldView {
           if (!at(0.85)) { let k = 0; while (k < 0.85 && at(k + 0.025)) k += 0.025; 
             // only a real floor below counts, not the edge of a painted patch
             const hh = RIFT_H / 2, foot = C.copy(org).addScaledVector(u, av ? a : a + sg * k).addScaledVector(v, av ? b + sg * k : b).addScaledVector(n, 0.25).clone(), dn = (av ? v : u).clone().multiplyScalar(sg);
-            if (this.solids.ray(foot, dn, hh + 0.12, (q) => q.kind === 'cube' || q.kind === 'grate' || q.kind === 'field', true, { t: 0, solid: null, n: new Vector3() }).solid) {
+            if (this.solids.ray(foot, dn, hh + 0.12, (q) => q.kind === 'cube' || q.kind === 'grate' || q.kind === 'field' || q.kind === 'bridge', true, { t: 0, solid: null, n: new Vector3() }).solid) {
             if (av) b += sg * k; else a += sg * k; if (s.kind !== 'panel') { if (av) b = snapE(b, hv, (x) => valid(a, x, hu, hv)); else a = snapE(a, hu, (x) => valid(x, b, hu, hv)); } } }
         }
         return { pos: org.clone().addScaledVector(u, a).addScaledVector(v, b), normal: n, up, host: s.owner };
@@ -658,13 +662,13 @@ export class World implements WorldView {
   }
   /** nudge a held lens onto nearby targets and the four main directions */
   private lensAssist(e: Ent, yaw: number): number {
-    const inv = this.gq.clone().invert(); let best = 0.05, out = yaw;
+    const inv = this.gq.clone().invert(); let best = 0.09, out = yaw;
     const tryYaw = (y: number, tol: number) => { let d = y - yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); if (Math.abs(d) < Math.min(best, tol)) { best = Math.abs(d); out = yaw + d; } };
     for (const r of this.ents) if (r !== e && r.alive && (r.type === 'receiver' || r.type === 'relay' || (r.type === 'cube' && (r.def as CubeDef).kind === 'lens') || r.type === 'sentry')) {
       const pts = [r.pos.clone()]; if (this.linked) for (const id of ['a', 'b'] as RiftId[]) pts.push(this.mapPoint(id, r.pos));
-      for (const q of pts) { const d = q.sub(e.pos).applyQuaternion(inv); const L = Math.hypot(d.x, d.z); if (L < 1.5 || Math.abs(d.y) > 1.2) continue; tryYaw(Math.atan2(-d.x, -d.z), 0.045); }
+      for (const q of pts) { const d = q.sub(e.pos).applyQuaternion(inv); const L = Math.hypot(d.x, d.z); if (L < 1.5 || Math.abs(d.y) > 1.2) continue; tryYaw(Math.atan2(-d.x, -d.z), 0.075); }
     }
-    if (out === yaw) for (let i = 0; i < 4; i++) tryYaw(i * Math.PI / 2, 0.035);
+    if (out === yaw) for (let i = 0; i < 4; i++) tryYaw(i * Math.PI / 2, 0.06);
     return out;
   }
 
