@@ -1,0 +1,105 @@
+import type { LevelBuilder } from '../builder';
+import type { LevelDef, Mat } from '../types';
+import { ACT2 } from '../themes';
+
+// The dial hangs on the north wall. Its centre is the high rift patch, twelve metres above it hangs the tube.
+const CX = 30, CY = 16.95;
+const f3 = (x: number) => Math.round(x * 1000) / 1000;
+/** a true circle of tilted slabs standing out of the north wall */
+function ring(b: LevelBuilder, r: number, n: number, band: number, depth: number, mat: Mat) {
+  const seg = 2 * r * Math.tan(Math.PI / n);
+  for (let i = 0; i < n; i++) { const a = (i + 0.5) / n * 360 - 90, right = a <= 90, t = a * Math.PI / 180; b.panel([f3(CX + r * Math.cos(t)), f3(CY + r * Math.sin(t)), 4 + depth / 2], right ? 90 : -90, right ? a : 180 - a, depth, f3(seg), mat, band); }
+}
+/** twelve hour marks: bars that point at the centre */
+function hours(b: LevelBuilder, r0: number, r1: number) {
+  for (let i = 0; i < 12; i++) {
+    const a = i * 30, t = a * Math.PI / 180, r = (r0 + r1) / 2, wide = i % 3 ? 0.22 : 0.5;
+    let n = a + 90; if (n > 180) n -= 180; const right = n <= 90, k = n * Math.PI / 180;
+    b.panel([f3(CX + r * Math.cos(t) + Math.cos(k) * wide / 2), f3(CY + r * Math.sin(t) + Math.sin(k) * wide / 2), 4.12], right ? 90 : -90, right ? n : 180 - n, 0.24, f3(r1 - r0), 'glow', wide);
+  }
+}
+
+const def: LevelDef = {
+  id: 'l08', index: 8, title: 'The Falling Second', tagline: 'A brief interruption has been extended indefinitely.',
+  theme: ACT2, size: [76, 36, 60], spawn: { pos: [6, 10, 35], yaw: 284 }, par: { time: 75, rifts: 2 },
+  hints: [
+    'Press the pedestal and watch the upper beam, not the plate. Something happens to it on the way down.',
+    'The gate wants that shadow to last until you arrive. A falling weight needs something to stand on, and your walkway carries on well past your destination.',
+    'Join the white panel at the east end of the walkway to the one in the middle of the clock. Call a fresh weight, let it settle in the beam, then go through the gate and the curtain.',
+  ],
+  build(b) {
+    // hall, lantern over the clock, white gallery behind the glass
+    b.carve([4, 2, 4], [72, 26, 40], { floor: 'tile', walls: 'graphite', ceil: 'graphite' });
+    b.carve([20, 26, 4], [40, 32, 20], { walls: 'brass', ceil: 'graphite' });
+    b.carve([10, 10, 40], [72, 20, 56], { floor: 'tile', walls: 'ceramic', ceil: 'ceramic' });
+    // viaduct piers, and the brass weight under the clock
+    b.fill([4, 2, 28], [18, 10, 40], { top: 'graphite', sides: 'ceramic' }).fill([38, 2, 25], [54, 10, 40], { top: 'graphite', sides: 'ceramic' });
+    b.fill([27, 2, 9], [33, 6, 15], 'brass');
+    // vaults in the piers and in the retaining wall
+    const vault = (x0: number, x1: number, z0: number, z1: number, h: number) => { b.carve([x0, 2, z0], [x1, h, z1], { floor: 'tile', walls: 'ceramic', ceil: 'ceramic' }); b.paint('-z', [x0, 3, z1 - 1], [x1, h - 1, z1], 'glow'); };
+    vault(13, 16, 28, 33, 7); vault(40, 45, 25, 32, 8); vault(47, 52, 25, 32, 8);
+    for (const x of [20, 26, 32, 56, 62]) vault(x, x + 4, 40, 44, 7);
+    // north wall: buttresses with light slots between them; the dial stays dark
+    for (const x of [8, 14, 44, 50, 56, 62, 68]) b.fill([x, 2, 4], [x + 2, 26, 6], 'ceramic');
+    for (const x of [6, 12, 17, 42, 47, 53, 59, 65, 70]) b.paint('+z', [x, 4, 4], [x + 1, 24, 5], 'glow');
+    b.paint('+z', [16, 2, 4], [44, 6, 5], 'ceramic');
+    // side walls
+    b.paint('+x', [4, 2, 18], [5, 9, 28], 'ceramic').paint('+x', [4, 14, 18], [5, 24, 40], 'ceramic').paint('+x', [4, 17, 24], [5, 21, 38], 'glow');
+    b.paint('-x', [71, 2, 17], [72, 7, 40], 'ceramic').paint('-x', [71, 14, 18], [72, 24, 40], 'ceramic').paint('-x', [71, 17, 22], [72, 21, 38], 'glow');
+    b.paint('-z', [4, 10, 39], [10, 26, 40], 'ceramic').paint('-z', [10, 20, 39], [72, 26, 40], 'ceramic').paint('-z', [18, 2, 39], [72, 10, 40], 'ceramic');
+    // ceilings
+    b.paint('-y', [4, 25, 4], [20, 26, 40], 'ceramic').paint('-y', [40, 25, 4], [72, 26, 40], 'ceramic').paint('-y', [20, 25, 20], [40, 26, 40], 'ceramic');
+    for (const z of [22, 34]) b.paint('-y', [6, 25, z], [70, 26, z + 2], 'glow');
+    for (const x of [22, 36]) b.paint('-y', [x, 31, 6], [x + 2, 32, 18], 'glow');
+    b.paint('-y', [12, 19, 46], [70, 20, 48], 'glow').paint('-y', [12, 19, 52], [70, 20, 54], 'glow').paint('-z', [44, 10, 55], [48, 15, 56], 'glow');
+    // the clock
+    ring(b, 9.2, 32, 0.7, 0.9, 'brass'); ring(b, 8.45, 32, 0.12, 0.5, 'glow'); ring(b, 2.6, 20, 0.25, 0.35, 'brass'); hours(b, 6.2, 7.9);
+    b.box([28.6, 25, 10.6], [31.4, 32, 13.4], 'brass').box([28.2, 27, 10.2], [31.8, 27.5, 13.8], 'graphite');
+    // the two white faces that matter: fixed centres, so where exactly you hit them is not the puzzle
+    b.box([29, 15.7, 4], [31, 18.2, 4.15], 'ceramic').box([71.85, 9.7, 31], [72, 12.2, 33], 'ceramic');
+    for (const [y0, y1, z0, z1] of [[9.45, 9.65, 30.7, 33.3], [12.25, 12.45, 30.7, 33.3], [9.65, 12.25, 30.7, 30.95], [9.65, 12.25, 33.05, 33.3]]) b.box([71.7, y0, z0], [72, y1, z1], 'brass');
+    // glass front, gate frame, vestibule
+    b.glass([10, 10, 40], [44, 20, 40.2]).glass([48, 10, 40], [72, 20, 40.2]).glass([44, 14, 40], [48, 20, 40.2]);
+    b.glass([43.8, 10, 40.2], [44, 14.2, 44]).glass([48, 10, 40.2], [48.2, 14.2, 44]).glass([44, 14, 40.2], [48, 14.2, 44]);
+    b.paint('+y', [44, 10, 40], [48, 11, 44], 'graphite');
+    b.box([43.4, 10, 39.6], [44, 15.4, 40.2], 'brass').box([48, 10, 39.6], [48.6, 15.4, 40.2], 'brass').box([44, 14, 39.6], [48, 15.4, 40.2], 'brass');
+    for (const x of [10, 17, 24, 31, 38, 55, 63]) b.box([x, 10, 39.9], [x + 0.3, 20, 40.3], 'brass');
+    // deck edges and the way up from the basin
+    b.box([4, 9.7, 27.9], [18.1, 10.02, 28], 'brass').box([18, 9.7, 28], [18.1, 10.02, 40], 'brass').box([37.9, 9.7, 24.9], [54.1, 10.02, 25], 'brass').box([37.9, 9.7, 25], [38, 10.02, 40], 'brass').box([54, 9.7, 25], [54.1, 10.02, 40], 'brass');
+    b.stairs([8, 2, 18.4], 4, 8, '+z', 'graphite');
+    b.light({ kind: 'spot', pos: [30, 24, 20], dir: [0, -0.45, -1], angle: 40, color: '#fff2dc', intensity: 160 });
+    b.light({ kind: 'spot', pos: [62, 20, 32], dir: [1, -0.9, 0], angle: 26, color: '#fff2dc', intensity: 90 });
+    b.light({ kind: 'point', pos: [46, 14, 50], color: '#e9fff8', intensity: 30 });
+    b.add(
+      { type: 'bridge', id: 'hand', pos: [4, 10.12, 32], dir: '+x', side: 'z' },
+      { type: 'pedestal', id: 'wash', pos: [14, 10, 30], dir: '+y', hold: 2 },
+      { type: 'dropper', id: 'tube', pos: [30, 25, 12], dir: '-y', kind: 'weighted', cube: 'bob', when: '!wash' },
+      { type: 'laser', id: 'tick', pos: [4, 16.5, 12], dir: '+x' }, { type: 'relay', id: 'supply', pos: [20, 16.5, 12] }, { type: 'receiver', id: 'eye', pos: [72, 16.5, 12], dir: '-x' },
+      { type: 'button', id: 'anvil', pos: [30, 6, 12], dir: '+y', accepts: 'cube' },
+      { type: 'trigger', id: 'admitted', box: { min: [44, 10, 38], max: [48, 14, 40] }, when: 'supply & !eye & !wash' },
+      { type: 'door', id: 'escapement', box: { min: [44, 10, 40], max: [48, 14, 40.2] }, through: 'z', when: 'admitted | (supply & !eye & !wash)' },
+      { type: 'field', id: 'cut', box: { min: [44, 10, 43], max: [48, 14, 43.2] }, rifts: true },
+      { type: 'exit', id: 'lift', pos: [46, 10, 51], dir: '-z', when: 'admitted & anvil' },
+      { type: 'trigger', id: 'v_mid', when: 'wash', say: 'l08_mid' },
+      { type: 'trigger', id: 'v_mid2', when: 'supply & !eye & !wash', say: 'l08_mid2' },
+      { type: 'sign', id: 's_num', pos: [37, 15.2, 56], dir: '-z', icon: 'number', size: 6 },
+      { type: 'sign', id: 's_call', pos: [15.6, 10.02, 29.7], dir: '+y', icon: 'cube', size: 1.1 },
+      { type: 'sign', id: 's_gate', pos: [45, 14.7, 39.6], dir: '-z', icon: 'receiver', size: 1.1 }, { type: 'sign', id: 's_gate2', pos: [47, 14.7, 39.6], dir: '-z', icon: 'timer', size: 1.1 },
+      { type: 'sign', id: 's_field', pos: [57.5, 12, 56], dir: '-z', icon: 'norift', size: 2 },
+      { type: 'prop', id: 'p_loom', model: 'loom', pos: [60, 2, 14], yaw: 0 },
+      { type: 'prop', id: 'p_w1', model: 'loom_wheel', pos: [4, 9, 9], dir: '+x' }, { type: 'prop', id: 'p_w2', model: 'loom_wheel', pos: [72, 9, 24], dir: '-x' },
+      { type: 'prop', id: 'p_s1', model: 'spool', pos: [22, 2, 42] }, { type: 'prop', id: 'p_s2', model: 'spool', pos: [34, 2, 42] }, { type: 'prop', id: 'p_s3', model: 'spool', pos: [58, 2, 42] },
+      { type: 'prop', id: 'p_b1', model: 'bobbins', pos: [64, 2, 42.6], yaw: 180 }, { type: 'prop', id: 'p_b2', model: 'bobbins', pos: [54, 10, 54.8], yaw: 180 },
+      { type: 'prop', id: 'p_be', model: 'bench', pos: [36, 10, 52], yaw: 180 }, { type: 'prop', id: 'p_pl', model: 'planter', pos: [33, 10, 52], yaw: 180 },
+    );
+  },
+  *solution(b) {
+    yield* b.wait(1.5); yield* b.walk([16, 10, 34]);
+    yield* b.shoot('a', [71.85, 10.95, 32], 0.3); yield* b.shoot('b', [30, 16.95, 4.15], 0.3);
+    yield* b.walk([14, 10, 31.4]); yield* b.use('wash'); yield* b.look([30, 16.5, 12]);
+    yield* b.wait(2.5); yield* b.until(() => b.on('escapement'), 'the long shadow'); yield* b.wait(0.7);
+    yield* b.walk([16, 10, 32]); yield* b.walk([46, 10, 32]); yield* b.walk([46, 10, 39]); yield* b.walk([46, 10, 45.5]);
+    yield* b.look([30, 11, 12]); yield* b.until(() => b.on('anvil'), 'the weight to land'); yield* b.exit('lift');
+  },
+};
+export default def;

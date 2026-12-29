@@ -36,7 +36,7 @@ export class Game {
   }
   async start() {
     await World.init(); this.menu(); requestAnimationFrame((t) => this.frame(t));
-    const l = params.get('level'); if (l) { const i = LEVELS.find((x) => x.id === l || String(x.index) === l)?.index; if (i) await this.play(i); }
+    const l = params.get('level'); if (l) { const i = (LEVELS.find((x) => x.id === l) ?? LEVELS.find((x) => String(x.index) === l))?.index; if (i) await this.play(i); }
   }
   private settings(s: Settings) { this.view.setQuality(s.quality); this.view.setFov(s.fov); this.view.setMotion(s.motion); this.audio.setVolumes({ master: s.master, music: s.music, sfx: s.sfx, voice: s.voice }); }
 

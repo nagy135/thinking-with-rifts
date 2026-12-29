@@ -295,7 +295,7 @@ export class World implements WorldView {
           const side = d.type === 'bridge' ? new Vector3(d.side === 'x' ? 1 : 0, d.side === 'y' ? 1 : 0, d.side === 'z' ? 1 : 0) : Math.abs(dirVec(d.dir).y) > 0.5 ? X : Y;
           this.cast(e.pos.clone().addScaledVector(dirVec(d.dir), 0.02), dirVec(d.dir), reach, (s) => s.kind === 'cube' || s.kind === 'bridge' || s.kind === 'pedestal' || s.kind === 'sentry' || s.owner === e.id, (from, to, dir, sd, end) => segs.push({ from, to, dir, side: sd, end }), side);
         }
-        const same = segs.length === e.beams.length && segs.every((s, i) => s.from.distanceToSquared(e.beams[i].from) < 1e-6 && s.to.distanceToSquared(e.beams[i].to) < 1e-6);
+        const same = segs.length === e.beams.length && segs.every((s, i) => s.from.distanceToSquared(e.beams[i].from) < 1e-6 && s.to.distanceToSquared(e.beams[i].to) < 1e-6 && s.side.dot(e.beams[i].side) > 0.999);
         if (!same) {
           e.beams = segs;
           if (d.type === 'bridge') {
