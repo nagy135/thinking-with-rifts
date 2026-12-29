@@ -8,8 +8,8 @@ function* pad(b: Bot, p: Vec3) { const w = b.walk(p, { timeout: 8 }); while (b.p
 const def: LevelDef = {
   id: 'l01', index: 1, title: 'Charge Table', tagline: 'Please select a height appropriate to your ambitions.',
   theme: ACT1, size: [80, 33, 44], spawn: { pos: [6, 10, 21.5], yaw: 270 }, par: { time: 90, rifts: 4 },
-  hints: ['A fall is speed, and speed can turn a corner. The net drops you onto a white floor. The tilted white plate beside it faces the way you want to go.', 'One rift on the white floor in the net, one on the tilted white plate. The box and you need different heights: 5 carries as far as the tray, 15 carries through the shutter.', 'With both rifts open: carry the box to the gap in the rail marked 5 and let go of it over the net. When the shutter opens, the pad on the deck wakes up: it takes you to 15. Step off there.'],
-  hintsLater: { when: 'done', hints: ['The tray keeps the box, and the big shutter is open. Your turn. The rifts are where they should be.', 'From 5 you would land in the tray, like the box. The opening is further away, so begin higher.', 'Leave both rifts where they are. The pad at the end of the deck is awake now and takes you up to 15. Step off into the net. Any step will do.'] },
+  hints: ['A fall is speed, and speed can turn a corner. The barred shaft ends on a white floor. The tilted white plate beside it faces the way you want to go.', 'One rift on the white floor of the shaft, one on the tilted white plate. The box and you need different heights: 5 carries as far as the tray, 15 carries through the shutter.', 'With both rifts open: carry the box to the gap in the rail marked 5 and let go of it over the shaft. When the shutter opens, the pad on the deck wakes up: it takes you to 15. Step off there.'],
+  hintsLater: { when: 'done', hints: ['The tray keeps the box, and the big shutter is open. Your turn. The rifts are where they should be.', 'From 5 you would land in the tray, like the box. The opening is further away, so begin higher.', 'Leave both rifts where they are. The pad at the end of the deck is awake now and takes you up to 15. Step off into the shaft. Any step will do.'] },
   build(b) {
     // ---- reception: a dark hall with a garden pit and one very large window. Only two places take a rift: a tall white corner across the pit, and a framed panel on this side
     b.carve([3, 10, 10], [22, 20, 33], { walls: 'graphite', ceil: 'graphite', floor: 'concrete' });
@@ -20,10 +20,10 @@ const def: LevelDef = {
     b.paint('+x', [9, 7, 13], [10, 8, 33], 'glow').paint('-x', [15, 7, 10], [16, 8, 33], 'glow');
     b.paint('+y', [8, 10, 10], [9, 11, 33], 'brass').paint('+y', [16, 10, 10], [17, 11, 33], 'brass');
     for (const z of [12, 17, 24, 29]) b.paint('-y', [4, 19, z], [21, 20, z + 2], 'glow');
-    b.carve([22, 10, 13], [25, 20, 28]); b.glass([23.4, 10, 13], [23.6, 20, 28]); // the pier beside it is wide enough to swallow the leaf of the door
+    b.carve([22, 10, 13], [25, 20, 28]); b.glass([22.1, 10, 13], [22.3, 20, 28]).glass([24.75, 10, 26], [24.9, 20, 28]).box([24.7, 10, 25.9], [24.95, 20, 26], 'brass').box([24.7, 11.05, 26], [24.95, 11.13, 28], 'brass').box([24.7, 10, 26], [24.95, 10.1, 28], 'glow'); // the pier beside it is wide enough to swallow the leaf of the door. The pane stands flush with the wall, and a second one closes the bay towards the deck: no niche on either side
     b.paint('+y', [22, 10, 13], [25, 11, 28], 'brass');
-    for (const z of [13, 16.1, 25.7, 27.8]) b.box([23.3, 10, z], [23.7, 20, z + 0.2], 'brass');
-    b.box([23.3, 15.9, 13], [23.7, 16.1, 28], 'brass');
+    for (const z of [13, 16.1, 25.7, 27.8]) b.box([22, 10, z], [22.4, 20, z + 0.2], 'brass');
+    b.box([22, 15.9, 13], [22.4, 16.1, 28], 'brass');
     b.carve([22, 10, 30], [25, 13, 33], { walls: 'graphite', ceil: 'graphite' }).box([22.9, 12.9, 31.2], [25, 13, 31.8], 'glow').box([24.7, 10, 30], [25, 13, 30.2], 'brass').box([24.7, 10, 32.8], [25, 13, 33], 'brass').box([24.7, 12.8, 30.2], [25, 13, 32.8], 'brass');
 
     // ---- the range. One deck at the height of the door; everything is flown at eye level, along +x:
@@ -51,7 +51,12 @@ const def: LevelDef = {
       .box([26, 10, L - 1.8], [26.95, 12.4, L + 1.8], 'graphite').box([25.9, 9, L - 2], [26, 12.5, L + 2], 'brass').box([26, 12.4, L - 1.8], [26.95, 12.5, L + 1.8], 'brass').box([26, 10, L - 2], [26.95, 12.5, L - 1.8], 'brass').box([26, 10, L + 1.8], [26.95, 12.5, L + 2], 'brass').box([26.95, 12.35, L - 1.8], [27, 12.45, L + 1.8], 'glow');
     // the tray: a chute that slides everything into the well at its end, where the plate is
     b.panel([37.5, 7.4, L], 90, 62.9, 2.7, 10.55, 'brass', 0.7).box([32.7, 5, 13], [32.9, 9.8, 17], 'brass').fill([44, 5, 13], [45, 14, 17], 'graphite').box([42, 5, 13.66], [44, 5.02, 16.34], 'brass');
-    b.box([32.8, 5, 13], [44, 10.6, 13.66], 'graphite').box([32.8, 10.6, 13], [44, 10.7, 13.7], 'brass').box([32.8, 5, 16.34], [44, 5.6, 17], 'brass').glass([32.8, 5.6, 16.34], [44, 10.6, 16.44]).box([32.8, 10.6, 16.3], [44, 10.7, 16.5], 'brass').box([32.8, 10.6, 16.5], [44, 10.68, 16.54], 'glow');
+    b.box([32.8, 5, 13], [44, 10.6, 13.66], 'graphite').box([32.8, 10.6, 13], [44, 10.7, 13.7], 'brass').box([32.8, 5, 16.34], [42, 5.6, 17], 'brass').glass([32.8, 5.6, 16.34], [42, 10.6, 16.44]).glass([42, 8.4, 16.34], [44, 10.6, 16.44]).box([32.8, 10.6, 16.3], [44, 10.7, 16.5], 'brass').box([32.8, 10.6, 16.5], [44, 10.68, 16.54], 'glow');
+    // the pane has posts, rails and a lit foot, and a way out at the bottom: over a low sill, straight to a pad
+    b.box([42, 5, 16.34], [44, 5.4, 17], 'brass').box([42, 5.4, 16.84], [44, 5.43, 16.94], 'glow').box([42, 8.2, 16.34], [44, 8.4, 16.54], 'brass').box([42, 8.14, 16.36], [44, 8.2, 16.5], 'glow').box([41.8, 5.6, 16.44], [42, 10.6, 16.56], 'brass').box([42, 5.4, 16.36], [42.05, 8.14, 16.5], 'glow').box([42.95, 5, 17], [43.05, 5.03, 18.6], 'glow');
+    for (const x of [32.8, 35.8, 38.8]) b.box([x, 5.6, 16.44], [x + 0.12, 10.6, 16.54], 'brass');
+    for (const y of [7, 8.8]) b.box([32.8, y, 16.44], [41.8, y + 0.1, 16.52], 'brass');
+    b.box([32.8, 5.6, 16.44], [41.8, 5.68, 16.5], 'glow');
     b.box([32.66, 9.8, 13], [32.9, 9.88, 17], 'glow').box([43.96, 5, 13.7], [44, 13.9, 13.8], 'glow').box([43.96, 5, 16.2], [44, 13.9, 16.3], 'glow');
 
     // the far wall: the shutter, and beside it a pane that shows the lift from the first step on
@@ -105,17 +110,17 @@ const def: LevelDef = {
       { type: 'button', id: 'b0', pos: [19.2, 10, 26.5], dir: '+y', accepts: 'cube' },
       { type: 'door', id: 'gate', box: { min: [22.2, 10, 30], max: [22.8, 13, 33] }, through: 'x', when: 'b0' },
       { type: 'pad', id: 'up', pos: [38.6, 10, 31], dir: '+y', target: [33.4, 20, 30.6], apex: 2, when: 'done' }, // wakes with the shutter: before that, 15 is of no use, and nobody should be carried past 5
-      // ways back up: one at the foot of the net, one before the tray
+      // ways back up: one at the foot of the net, one before the tray, one at the way out of the tray
       { type: 'pad', id: 'back1', pos: [36, 5, 21.5], dir: '+y', target: [36.6, 10, 29], apex: 3 },
       { type: 'pad', id: 'back2', pos: [31.3, 5, 15], dir: '+y', target: [37.4, 10, 29], apex: 3 },
+      { type: 'pad', id: 'back3', pos: [43, 5, 19.6], dir: '+y', target: [37.4, 10, 29.4], apex: 3 },
       { type: 'dropper', id: 'dr1', pos: [33.4, 19, 29.4], dir: '-y', kind: 'weighted', cube: 'c1' },
-      { type: 'button', id: 'btn', pos: [43, 5, 15], dir: '+y', accepts: 'cube' },
+      { type: 'button', id: 'btn', pos: [42.8, 5, 15], dir: '+y', accepts: 'cube' },
       { type: 'latch', id: 'done', set: 'btn' },
       { type: 'door', id: 'shut', box: { min: [54, 10, 11], max: [54.6, 20, 19] }, through: 'x', when: 'done' },
       { type: 'exit', id: 'exit', pos: [71, 10, 25], dir: '-x' },
       { type: 'checkpoint', id: 'cp', box: { min: [25, 10, 26], max: [40, 13, 33] }, pos: [27, 10, 30.5], yaw: 290 },
       { type: 'trigger', id: 't_move', box: { min: [3, 10, 10], max: [9, 13, 33] }, toast: '{forward}{left}{back}{right} to walk, mouse to look.' },
-      { type: 'trigger', id: 't_rift', box: { min: [7.4, 10, 10], max: [9, 13, 33] }, toast: 'Left mouse: mint rift. Right mouse: coral rift. Bright walls only.' },
       { type: 'trigger', id: 't_cube', box: { min: [17, 10, 10], max: [22, 13, 33] }, toast: 'The door would like a weight on the plate. {use} picks things up.' },
       { type: 'trigger', id: 'say_cube', when: 'b0', say: 'l01_mid' },
       { type: 'trigger', id: 'say_range', box: { min: [25.5, 10, 26], max: [40, 13, 33] }, say: 'l01_mid2' },

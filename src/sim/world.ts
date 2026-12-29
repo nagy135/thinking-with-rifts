@@ -612,6 +612,8 @@ export class World implements WorldView {
       const r = this.rifts[id], l = local(r, p.pos, D); if (l.z > 0 || l.z < -HOLE - 0.4) continue;
       if (Math.abs(l.x) > RIFT_W / 2 || Math.abs(l.y) > RIFT_H / 2) continue;
       const o = this.rifts[other(id)], speed = p.vel.length();
+      // out of a tilted plate one flies looking ahead, wherever the floor rift was shot from: turn it by half at the last moment if need be
+      if (!this.def.riftGravity && r.normal.y > 0.9 && o.normal.y > 0.3 && o.normal.y < 0.9 && !this.def.fixedRifts?.[id]) { mapDir(r, o, A.set(-Math.sin(p.yaw), 0, -Math.cos(p.yaw)), B); if (B.x * o.normal.x + B.z * o.normal.z < 0) { r.up.negate(); r.right.negate(); local(r, p.pos, D); } }
       const view = this.baseView(new Quaternion()); if (this.residT > 0) view.premultiply(this.resid); mapQuat(r, o, view, view);
       const oldDown = p.down.clone(), nd = this.def.riftGravity ? snapAxis(mapDir(r, o, p.down), p.down) : p.down.clone();
       mapPoint(r, o, p.pos.clone(), p.pos); mapPoint(r, o, p.prevPos.clone(), p.prevPos); mapDir(r, o, p.vel.clone(), p.vel); mapDir(r, o, this.eyeOff.clone(), this.eyeOff); mapDir(r, o, this.prevEyeOff.clone(), this.prevEyeOff);
