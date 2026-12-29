@@ -49,13 +49,14 @@ export class GameView implements View {
   private fov = 75; private motion = 1; private token = 0; private lost = false;
   private fadeIn = 1; private deadT = -1; private passT = 9; private turnT = 9; private speed = 0; private trauma = 0;
   private eye = new Vector3(); private quat = new Quaternion(); private shake = new Quaternion(); private axis = new Vector3();
+  private gate: ReturnType<typeof codeGate>;
   private onLost = (e: Event) => { e.preventDefault(); this.lost = true; };
   private onRestored = () => { this.lost = false; this.scaler.restore(); this.setQuality(this.quality); if (this.stage) { this.stage.rec.prime(this.stage.rifts.limitObj); this.capture(this.stage); } };
 
   constructor(readonly canvas: HTMLCanvasElement, private deps?: ViewDeps) {
     this.renderer = new WebGLRenderer({ canvas, antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance' });
     const r = this.renderer; r.autoClear = false; r.toneMapping = NoToneMapping; r.info.autoReset = false; r.setClearColor(0x000000, 1);
-    this.post = new Post(r); this.scaler = new ResolutionScaler(r.getContext() as WebGL2RenderingContext);
+    this.gate = codeGate(r); this.post = new Post(r); this.scaler = new ResolutionScaler(r.getContext() as WebGL2RenderingContext);
     canvas.addEventListener('webglcontextlost', this.onLost); canvas.addEventListener('webglcontextrestored', this.onRestored);
     this.camera.matrixAutoUpdate = false;
     this.setQuality('high');
@@ -74,7 +75,7 @@ export class GameView implements View {
     scene.fog = new FogExp2(t.fog.color, t.fog.density); shared.uFogColor.value.set(t.fog.color); shared.uFogDensity.value = t.fog.density; shared.uTime.value = world.time;
     const c = new Vector3(level.nx / 2, level.ny / 2, level.nz / 2);
     const props = deps.createProps(world, stat, this.quality);
-    scene.add(stat.group, props.group); vmScene.add(props.viewmodel, codeGate(this.renderer));
+    scene.add(stat.group, props.group); vmScene.add(props.viewmodel, this.gate);
     const s: Stage = {
       world, scene, vmScene, stat, props, sky: new Sky(scene, def, c, c.length()), parts: new Particles(scene, this.quality === 'low' ? 1024 : 3072, PRESET[this.quality].motes, t),
       rifts: new RiftVisuals(this.renderer, scene, t.look, level), rec: new RiftRecursion(this.renderer, scene), env: null,

@@ -147,6 +147,9 @@ const def: LevelDef = {
       // and four lamps rise out of the ground round the patch under it
       ...[[30, 30], [37.6, 30], [30, 37.6], [37.6, 37.6]].map(([x, z], i): EntityDef => ({ type: 'mover', id: `lamp${i}`, size: [0.4, 5, 0.4], from: [x, -1.05, z], to: [x, 4, z], speed: 4, mat: 'glow', when: all })),
       { type: 'exit', id: 'exit', pos: [29.2, 30, 40.4], dir: '+x' },
+      // on the ground with the gate shut: say so at once (away from the patch, where somebody falling up passes)
+      { type: 'trigger', id: 'shut1', box: { min: [8, 4, 8], max: [28, 6.5, 60] }, when: 'bw & !shut2', toast: 'The gate stays shut now. No way off the ground left? {restart} starts the chamber again.' },
+      { type: 'trigger', id: 'shut2', box: { min: [40, 4, 8], max: [60, 6.5, 60] }, when: 'bw & !shut1', toast: 'The gate stays shut now. No way off the ground left? {restart} starts the chamber again.' },
       { type: 'trigger', id: 'say1', when: 'bs & be', say: 'l18_mid2' }, { type: 'trigger', id: 'say2', box: { min: [4, 8, 4], max: [60, 60, 6] }, say: 'l18_mid' },
       { type: 'trigger', id: 'say3', when: all, say: 'l18_open' }, { type: 'trigger', id: 'say4', box: { min: [27, 30, 37], max: [41, 33, 43] }, say: 'l18_top' },
       { type: 'sign', id: 'num', pos: [28, 7.5, 71], dir: '+x', icon: 'number', size: 3 },

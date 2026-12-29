@@ -36,7 +36,7 @@ const def: LevelDef = {
     // the far side: a painted sill, a lit face under it, and two posts where the walkway comes in. Between them it is safe to step off
     b.box([68.1, 8, 17], [68.25, 8.02, 27], 'brass').box([67.88, 7.6, 17], [68, 8.02, 27], 'brass').box([67.9, 6.9, 17.2], [68, 7.4, 26.8], 'glow');
     for (const z of [20.85, 22.95]) b.box([68.1, 8, z], [68.35, 10.8, z + 0.25], 'brass');
-    // a dark portal behind the lift, so that it stands out from the bright glazing
+    // a dark frame behind the lift, so that it stands out from the bright glazing
     b.box([74.3, 8, 17.3], [75.2, 13.8, 21.2], 'graphite').box([74.2, 8, 17.05], [75.2, 14.05, 17.3], 'brass').box([74.2, 8, 21.2], [75.2, 14.05, 21.27], 'brass').box([74.2, 13.8, 17.3], [75.2, 14.05, 21.2], 'brass');
     // conservatories behind glass, north and south
     const mull = (z: number, x0: number, x1: number) => { for (let x = x0; x <= x1; x += 7) b.box([x, 2, z - 0.1], [x + 0.25, 26, z + 0.3], 'brass'); b.box([x0, 13, z - 0.1], [x1, 13.25, z + 0.3], 'brass'); };

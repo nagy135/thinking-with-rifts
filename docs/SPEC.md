@@ -1,16 +1,15 @@
 # Thinking with Rifts: build spec
 
-First-person rift puzzle game for the browser. Homage to Portal, but its own world, look and signature
-mechanic. Bar: better than the original Portal chambers. At most ONE simple level. Big, impressive spaces.
+First-person rift puzzle game for the browser. At most one simple chamber. Big, impressive spaces.
 Runs with `npm install && npm start` on desktop Chrome/Safari/Firefox at 60 fps (target: M-series laptop, 1440p).
 
 Stack: TypeScript, Vite, three.js (WebGL2), Rapier (rigid bodies only), WebAudio. No backend. No CDN: everything is in the repo.
-Only original or permissively licensed assets (record source + licence in `docs/CREDITS.md`). Never use Valve names, logos, sounds, or art.
+Only original or permissively licensed assets (record source + licence in `docs/CREDITS.md`).
 
 ## World and voice
 - Place: **The Orthos Institute**, a topology lab that lost its last staff years ago. Its tests still run.
 - Guide: **PLUMB**, an AI named after the plumb line. Dry, precise, passive-aggressive about one thing: *down is down*. It gets gradually
-  horrified as the player takes "down" away from it. Not GLaDOS: no cake, no murder jokes, no "test subject" cliches. Its own comic voice.
+  horrified as the player takes "down" away from it. No murder jokes, no "test subject" cliches.
 - Tool: **the Bodkin**, a hand device that pierces surfaces with two rifts.
 - Rift A = mint `#2ff3c0` (left mouse). Rift B = coral `#ff3d81` (right mouse). A also has one notch in its rim, B two (colour-blind cue).
 - Signature mechanic (Act IV and one teaser): **gravity travels with you**. `riftGravity` levels carry your personal "down" through a rift. Walls become floors.
@@ -19,8 +18,9 @@ Only original or permissively licensed assets (record source + licence in `docs/
   reclaiming), IV **Unplumbed** (chambers adrift in a dark void, impossible architecture).
 
 ## Look
-Clean, readable, luminous. White ceramic panels with small rounded seams vs. blue-black ribbed graphite, thin brass trims, soft baked global
-illumination, light panels as real light sources, fog for depth, bloom only on things that emit. Similar mood to Portal, visibly not Portal.
+A space station, seen with new eyes: black hull, white marble, brass and gold lines of light, large windows. Every chamber has one sight outside
+(`src/render/view/space.ts`): a dyson swarm, a pulsar, a galaxy, a black hole. Soft baked light, light bars as real light sources, bloom only on things that emit.
+The setting *Architecture* swaps this for the four older looks, one per act. `src/level/style.ts` holds both; geometry and puzzles are the same.
 **Bright surface = takes a rift. Dark = does not.** Never break this rule. Interactive things use mint/coral/amber accents: signals idle = amber `#ffb347`, on = mint `#2ff3c0`.
 
 ## Coordinates and numbers (metres, seconds)
@@ -43,31 +43,23 @@ illumination, light panels as real light sources, fog for depth, bloom only on t
 - Cubes that are destroyed or lost come back at their dropper or start position. A cube adopts the holder's down. Droppers replace the old cube when triggered again.
 - Laser touching the player pushes nothing but kills after ~0.7 s. Sentry kills after ~1.1 s in sight. Health regenerates.
 
-## Files and owners (stay inside your own files; ask the captain in your final report for changes elsewhere)
+## Files
 | Path | What |
 |---|---|
-| `src/level/types.ts`, `builder.ts` | level format (captain) |
-| `src/level/levels/lNN-*.ts` | one file per level (level delegates) |
-| `src/sim/**` | headless simulation: movement, rifts, physics, entities, `bot.ts` (captain). No DOM, no rendering. Fixed 120 Hz |
-| `src/render/static/**`, `scripts/bake*.ts` | mesher, lightmaps, surface materials (LIGHT) |
-| `src/render/view/**` | main renderer, recursive rifts, post, camera, particles, rift visuals (VIEW) |
-| `src/render/props/**`, `public/models`, `scripts/blender/**` | models and entity visuals (PROPS) |
-| `src/audio/**` | sound engine, sfx, music (AUDIO) |
-| `src/story/**`, `public/voice`, `scripts/voice/**` | script and voice lines (STORY) |
-| `src/ui/**`, `index.html`, `public/fonts` | menus, HUD, hints, settings, subtitles (UI) |
-| `src/main.ts`, `src/game.ts` | glue (captain) |
+| `src/level/types.ts`, `builder.ts` | level format |
+| `src/level/levels/lNN-*.ts` | one file per level |
+| `src/sim/**` | headless simulation: movement, rifts, physics, entities, `bot.ts`. No DOM, no rendering. Fixed 120 Hz |
+| `src/render/static/**`, `scripts/bake*.ts` | mesher, lightmaps, surface materials |
+| `src/render/view/**` | main renderer, recursive rifts, post, camera, particles, rift visuals |
+| `src/render/props/**`, `public/models`, `scripts/blender/**` | models and entity visuals |
+| `src/audio/**` | sound engine, sfx, music |
+| `src/story/**`, `public/voice`, `scripts/voice/**` | script and voice lines |
+| `src/ui/**`, `index.html`, `public/fonts` | menus, HUD, hints, settings, subtitles |
+| `src/main.ts`, `src/game.ts` | glue |
 
-## Working rules for everyone
-- Shared checkout, many agents at once. Never run git write commands (no add, commit, stash, checkout, reset). The captain commits.
-- Do not edit `package.json`; list wanted dependencies in your report (or `npm i --no-save` for tools in your own scratch folder).
-- In shell use `/bin/ls` (plain `ls` is an alias that hangs).
-- Dev server: `npx vite --port <your own port> --strictPort`; stop it when done. Browser checks: Playwright with
-  `chromium.launch({channel:'chrome', headless:true, args:['--use-angle=metal','--enable-gpu']})`. Close browsers. Screenshots go to `.shots/<your area>/` (git-ignored). Look at your screenshots.
-- Keep commands quick: parallelise independent steps, keep check scripts under about a minute, and do not hog the machine (15 cores and 24 GB shared by ~8 agents; at most 6 worker processes each).
-- No AI attribution anywhere (code, docs, credits). No absolute home paths or personal data in files.
-- Type-check only what you touch: `npx tsc --noEmit 2>&1 | grep <your path>`.
-- Do not play audio through the speakers.
-- Report briefly: what exists, its API, what you verified and how, and what is unfinished.
+## Working on it
+- Browser checks: Playwright with `chromium.launch({channel:'chrome', headless:true, args:['--use-angle=metal','--enable-gpu']})`. Pictures go to `.shots/` (git-ignored).
+- Keep check scripts under about a minute. `scripts/lib/slot.ts` queues the heavy ones.
 
 ## Chamber list
 `id` (file name, voice line ids) is stable; `index` is the position in the campaign.

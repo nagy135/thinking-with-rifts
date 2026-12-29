@@ -444,7 +444,7 @@ b.add({type:'plumb',id:'canopy',box:{min:[8,18,4],max:[20,24.5,20]},down:'-y'},
 
 ---
 
-## Notes for the captain
+## Notes
 
 1. **Cube assist.** Falling players are steered into a floor rift, cubes are not. A cube released while the player is still turning drifts about 0.8 m/s and can clip the rim; I saw this in chamber 1. A weak version of `assist` for cubes would help chambers 1, 6 and 7. The levels work without it.
 2. **Pads and overhangs.** A pad fires as soon as you touch its edge, up to 0.9 m early, and the arc is recomputed from there. The pads here keep that much room to the next slab. Keep the gap if you move them.

@@ -8,14 +8,14 @@ It starts with weights, buttons and long falls. Later a rift also carries your p
 
 ## Play
 
-Needs [Node.js](https://nodejs.org) 22 or newer and a desktop browser with WebGL 2. Chrome is what it was tested with.
+Needs [Node.js](https://nodejs.org) 22.12 or newer and a desktop browser with WebGL 2. Chrome is what it was tested with.
 
 ```sh
 npm install
 npm start
 ```
 
-This builds the game and opens it at http://localhost:4173.
+This builds the game and opens it at http://localhost:4173. If it is already running, open that address instead of starting it twice. Progress belongs to the address.
 
 | Key | |
 |---|---|

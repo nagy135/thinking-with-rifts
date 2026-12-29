@@ -148,6 +148,7 @@ export class Hud {
   }
 
   toast(text: string): void {
+    text = text.replace(/\{(\w+)\}/g, (all, k) => k in this.s.keys ? keyName(this.s.keys[k as keyof Settings['keys']]) : all);
     const el = h('p', null, text);
     this.toasts.append(el);
     while (this.toasts.childElementCount > 3) this.toasts.firstElementChild!.remove();

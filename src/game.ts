@@ -113,6 +113,7 @@ export class Game {
     await this.view.load(w, (f, what) => { far = [f, what]; if (token === this.token && !this.flight) this.ui.showLoading(def, f, what); }); ready = true; this.takeOff?.(); await flight; if (token !== this.token) return;
     w.drain(); this.view.hideTool = false; this.mode = 'play'; this.acc = 0; this.stuckT = 0; this.stuckN = 0; this.quiet = 0; this.flingT = -60; this.gravT = -45; this.plumbT = -60; this.lost = false; this.fizz = 0; this.sysAt = 70 + Math.random() * 60; this.still(); this.pulse = { a: false, b: false, use: false, clear: false, jump: false }; this.keys.clear(); this.look = [0, 0];
     this.ui.startLevel(w); this.audio.startLevel(w); this.say(`${def.id}_sys`, 3); this.say(`${def.id}_intro`, 3);
+    if (!document.hasFocus() && !params.has('nolock')) this.pause();
   }
   private resume() { if (this.mode !== 'pause' && this.mode !== 'play') return; this.mode = 'play'; this.ui.pause(false); void this.audio.unlock(); this.lock(); }
   private pause() { if (this.mode !== 'play') return; this.mode = 'pause'; this.ui.pause(true); document.exitPointerLock?.(); }
@@ -130,15 +131,18 @@ export class Game {
     const last = LEVELS[LEVELS.length - 1], token = ++this.token, live = () => token === this.token, wait = (s: number) => new Promise((r) => setTimeout(r, s * 1000)), line = async (n: number, gap = 0.6) => { if (live()) await this.speak(ENDING[n - 1]); if (live()) await wait(gap); };
     this.hush(); this.audio.stopLevel(); this.lock();
     if (this.world?.def.id !== last.id) { this.mode = 'loading'; this.view.unload(); this.world?.dispose(); const w = this.world = new World(this.dress(last)); await this.view.load(w, (f, what) => { if (live()) this.ui.showLoading(last, f, what); }); if (!live()) return; }
-    const w = this.world!; w.camera = World.prototype.camera; w.closeRifts(); w.place(new Vector3(34, 4, 57), 0); w.drain(); this.audio.startLevel(w); this.view.hideTool = false; this.acc = 0; this.look = [0, 0]; this.pulse = { a: false, b: false, use: false, clear: false, jump: false }; this.mode = 'finale'; this.ui.finale(null);
+    const w = this.world!; w.camera = World.prototype.camera; w.closeRifts(); w.place(new Vector3(34, 4, 57), 0); w.drain(); this.audio.startLevel(w); this.view.hideTool = false; this.acc = 0; this.look = [0, 0]; this.pulse = { a: false, b: false, use: false, clear: false, jump: false }; this.mode = 'finale'; this.asked = null; this.ui.finale(null);
     await wait(1.5); await line(1); await line(2, 0.9); await line(3, 1.2); if (!live()) return;
     this.audio.stopLevel(); w.letGo(); await wait(1); await line(4, 2); await line(5, 2); await line(6); await line(7); await line(8, 1.2);
     if (!live()) return; this.swing.on = true; await wait(2.5); await line(9, 1); await line(10); await line(11, 2); await line(12, 0.2); if (!live()) return;
-    this.ui.finale('Look at the side you want for a floor, and click.');
+    this.prompt('Look at the side you want for a floor, and click.');
     await new Promise<void>((done) => { this.choose = () => { if (w.chooseDown()) { this.choose = null; done(); } }; }); if (!live()) return;
-    this.ui.finale(null); this.audio.endingMusic(true); await wait(2.6); await line(13, 3.5); if (!live()) return;
+    this.prompt(null); this.audio.endingMusic(true); await wait(2.6); await line(13, 3.5); if (!live()) return;
     this.progress.done = true; this.save(); document.exitPointerLock?.(); this.mode = 'ending'; this.view.hideTool = true; this.ui.ending(this.progress); void this.depart(); await wait(6); await line(14);
   }
+  private asked: string | null = null;
+  /** what the last scene asks for; without the mouse it asks for the mouse first */
+  private prompt(text: string | null) { this.asked = text; this.ui.finale(document.pointerLockElement || params.has('nolock') ? text : 'Click to go on. Esc leaves for the menu.'); }
   /** the weight hangs from the ceiling of the last chamber: everything between x, z 23..45 above y 12 belongs to it */
   private sway(dt: number) {
     const s = this.swing; if (!s.on) return; s.t += dt; s.k += (1 - s.k) * (1 - Math.exp(-dt / 5)); const u = fogUniforms.uSwing.value;
@@ -196,13 +200,14 @@ export class Game {
         if (e.code === k.use) this.pulse.use = true; else if (e.code === k.clear) this.pulse.clear = true; else if (e.code === k.jump) this.pulse.jump = true; else if (e.code === k.hint) { this.ui.hint(); if (!this.demoing && this.quiet > 6) this.say(pick('hint')); } else if (e.code === k.restart) void this.play(this.index); else if (e.code === 'Escape' || e.code === 'KeyP') this.pause();
       }
     });
-    addEventListener('keyup', (e) => this.keys.delete(e.code)); addEventListener('blur', () => { this.keys.clear(); this.mouse.fill(false); if (this.mode === 'play' && !params.has('nolock')) this.pause(); });
+    addEventListener('keyup', (e) => { if (e.code.startsWith('Meta')) this.keys.clear(); else this.keys.delete(e.code); }); // macOS sends no keyup for keys let go while Cmd is down
+    addEventListener('blur', () => { this.keys.clear(); this.mouse.fill(false); if (this.mode === 'play' && !params.has('nolock')) this.pause(); });
     this.canvas.addEventListener('mousedown', (e) => { if (this.mode === 'finale') { if (!document.pointerLockElement && !params.has('nolock')) this.lock(); else this.choose?.(); return; } if (this.mode !== 'play') return; if (this.demoing) { this.takeOver(); return; } if (!document.pointerLockElement && !params.has('nolock')) { this.lock(); return; } this.mouse[e.button] = true; if (e.button === 0) this.pulse.a = true; else if (e.button === 2) this.pulse.b = true; });
     addEventListener('pointerdown', () => this.flight?.skip());
     addEventListener('mouseup', (e) => { this.mouse[e.button] = false; }); addEventListener('contextmenu', (e) => e.preventDefault());
     addEventListener('mousemove', (e) => { if ((this.mode !== 'play' && this.mode !== 'finale') || !(document.pointerLockElement || params.has('nolock'))) return; if (Math.abs(e.movementX) > 600 || Math.abs(e.movementY) > 600) return; this.look[0] += e.movementX; this.look[1] += e.movementY; });
-    document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement) this.flight?.skip(); if (!document.pointerLockElement && this.mode === 'play' && !params.has('nolock')) this.pause(); });
-    addEventListener('resize', () => this.view.resize());
+    document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement) this.flight?.skip(); if (params.has('nolock')) return; if (this.mode === 'finale') this.prompt(this.asked); else if (!document.pointerLockElement && this.mode === 'play') this.pause(); });
+    addEventListener('resize', () => this.view.resize()); const ratio = () => matchMedia(`(resolution: ${devicePixelRatio}dppx)`).addEventListener('change', () => { this.view.resize(); ratio(); }, { once: true }); ratio();
   }
   private input(first: boolean): PlayerInput {
     const i = noInput(), k = this.ui.settings.keys, d = (c: string) => this.keys.has(c) ? 1 : 0; i.forward = Math.max(d(k.forward), d('ArrowUp')) - Math.max(d(k.back), d('ArrowDown')); i.right = Math.max(d(k.right), d('ArrowRight')) - Math.max(d(k.left), d('ArrowLeft')); i.jump = this.keys.has(k.jump) || (first && this.pulse.jump);
