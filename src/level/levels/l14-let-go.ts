@@ -42,6 +42,13 @@ const def: LevelDef = {
     for (const y of [2, 13]) b.paint('+x', [6, y, 36], [7, y + 9, 37], 'glow');
     for (const z of [22, 36]) b.paint('-x', [53, 4, z], [54, 18, z + 1], 'glow');
 
+    // horizon marks on the dark walls: a line of light with a thin line right BELOW it, every three metres, so that at arm's length something still says which way is up. Every second one is lit
+    const mark = (axis: 'x' | 'z', at: number, side: 1 | -1, y: number, ...spans: [number, number][]) => { const lit = y % 6 === 1.5; for (const [u0, u1] of spans) for (const [h, w, m] of [[y, 0.05, lit ? 'glow' : 'brass'], [y - 0.24, 0.03, 'brass']] as const) { const p0 = Math.min(at, at + side * 0.03), p1 = Math.max(at, at + side * 0.03); if (axis === 'x') b.box([p0, h, u0], [p1, h + w, u1], m); else b.box([u0, h, p0], [u1, h + w, p1], m); } };
+    for (const y of [7.5, 10.5, 13.5, 16.5, 19.5, 22.5, 25.5, 28.5, 31.5, 34.5]) {
+      mark('z', 40, -1, y, [6.1, 53.9]);
+      mark('x', 54, -1, y, ...(y < 19 ? [[2.4, 39.9]] : y < 24 ? [[2.4, 26.6], [31.3, 39.9]] : y < 34 ? [[18.6, 39.9]] : [[16.4, 39.9]]) as [number, number][]);
+      mark('x', 6, 1, y, ...(y < 8 ? [[17, 39.9]] : y < 12 ? [[2.4, 7.6], [11.4, 39.9]] : y < 14 ? [[2.4, 27.5], [30.5, 39.9]] : y < 26 ? [[2.4, 23.8], [34.2, 39.9]] : [[2.4, 39.9]]) as [number, number][]);
+    }
     // Four structural posts with a lamp on top stand on each shrine floor, whichever way that floor points
     for (const s of [-3.2, 3.2]) for (const t of [-3.2, 3.2]) {
       const post = (o: [number, number, number], ax: 0 | 1, d: 1 | -1) => {

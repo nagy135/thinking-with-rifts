@@ -112,7 +112,7 @@ export function sweep(b: Brush, px: number, py: number, pz: number, dx: number, 
     const a = nx * px + ny * py + nz * pz - dist, e = a + nx * dx + ny * dy + nz * dz;
     if (a > 0) startOut = true;
     if (e > 0) endOut = true;
-    if (a > 0 && (e >= EPS || e >= a)) return false;
+    if (a > 0 && (e >= EPS || e >= a - 1e-9)) return false; // sliding along a slanted plane: rounding must not count as approach
     if (a <= 0 && e <= 0) continue;
     if (a > e) { const f = Math.max(0, (a - EPS) / (a - e)); if (f > enter) { enter = f; k = i; } }
     else { const f = Math.min(1, (a + EPS) / (a - e)); if (f < leave) leave = f; }
