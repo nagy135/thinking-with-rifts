@@ -14,11 +14,14 @@ const joint = (out: Matrix4, parent: Matrix4, x: number, y: number, z: number, r
 
 const LIMBS = ['pelvis', 'chest', 'head', 'uparm', 'uparm', 'forearm', 'forearm', 'thigh', 'thigh', 'shin', 'shin', 'boot', 'boot'] as const;
 
+/** asks the library without `part()`, which would register a stand-in and make every later question say yes */
+const toolLook = (): Look => hasPart(`tool.${currentLook()}.body`) ? currentLook() : 'bureau';
+
 export class Avatar {
   readonly set = new PartSet(); private parts: Part[][] = []; private m = LIMBS.map(() => new Matrix4()).concat(new Matrix4()); private root = new Matrix4(); private tmp = new Matrix4();
   private phase = 0; private air = 0; private run = 0; private heading = new Vector3(0, 0, -1); private stride = 0; private lean = 0; private t = 0;
   constructor(parent: Object3D, private world: WorldView, private stat: StaticWorld) {
-    for (let c = 0; c < 2; c++) this.parts.push([...LIMBS.map((n) => this.set.add(`avatar.${n}`)), this.set.add(`tool.${currentLook()}.body`)]);
+    for (let c = 0; c < 2; c++) this.parts.push([...LIMBS.map((n) => this.set.add(`avatar.${n}`)), this.set.add(`tool.${toolLook()}.body`)]);
     this.set.build(parent, LAYER_AVATAR);
   }
   update(dt: number, fx: Fx, straddle: Straddle, ground: (p: Vector3, d: Vector3) => number) {
@@ -54,12 +57,13 @@ export class Avatar {
   dispose() { this.set.dispose(); }
 }
 
+const CREAM = new Color('#ffe2b4');
 type V3 = [number, number, number];
 /** frame whose +z looks along n */
 function facing(at: V3, n: V3) { const z = new Vector3(...n).normalize(), x = new Vector3(0, 1, 0).cross(z).normalize(), y = z.clone().cross(x); return new Matrix4().makeBasis(x, y, z).setPosition(...at); }
 /** Rest pose in camera space and where the moving pieces sit in tool space (see scripts/blender/tools.py). `side` turns the tool a little further so that its instruments can be read. */
 export const TOOLS: Record<Look, { pos: V3; rot: V3; scale: number; muzzle: V3; turn: Matrix4; move: Matrix4 }> = {
-  meridian: { pos: [.258, -.118, -.56], rot: [.07, .24, -.03], scale: 1.05, muzzle: [0, 0, -.312], turn: new Matrix4().makeTranslation(.026, -.001, .0965), move: new Matrix4().makeTranslation(.004, .0605, .066) },
+  meridian: { pos: [.245, -.122, -.53], rot: [.085, .27, -.02], scale: 1.08, muzzle: [0, 0, -.229], turn: new Matrix4().makeTranslation(0, 0, -.229), move: new Matrix4().makeTranslation(.0065, .0010, .1192) },
   bureau: { pos: [.258, -.118, -.56], rot: [.07, .24, -.03], scale: 1.05, muzzle: [0, 0, -.312], turn: new Matrix4().makeTranslation(.026, -.001, .0965), move: new Matrix4().makeTranslation(.004, .0605, .066) },
   tidal: { pos: [.268, -.122, -.56], rot: [.07, .30, -.02], scale: 1.14, muzzle: [0, 0, -.255], turn: new Matrix4().makeTranslation(.025, -.013, .110), move: facing([-.020, .035, .064], [-.5, .46, .8]) },
   ink: { pos: [.265, -.128, -.55], rot: [.06, .46, -.02], scale: 1.12, muzzle: [0, .009, -.252], turn: new Matrix4().makeTranslation(0, .004, .116), move: facing([-.019, -.0245, .034], [-1, 0, 0]) },
@@ -67,16 +71,19 @@ export const TOOLS: Record<Look, { pos: V3; rot: V3; scale: number; muzzle: V3; 
 
 /** Camera-space hero model. Root holds one solid and one glass batch; root.userData.muzzle is the tip in camera space. */
 export class Viewmodel {
-  readonly root = new Object3D(); private rot: IUniform<Matrix3> = { value: new Matrix3() }; readonly set = new PartSet(this.rot); readonly look: Look = currentLook() === 'meridian' && !hasPart('tool.meridian.body') ? 'bureau' : currentLook(); private cfg = TOOLS[this.look];
+  readonly root = new Object3D(); private rot: IUniform<Matrix3> = { value: new Matrix3() }; readonly set = new PartSet(this.rot); readonly look: Look = toolLook(); private cfg = TOOLS[this.look];
   private body = this.set.add(`tool.${this.look}.body`); private hand = this.set.add(`tool.${this.look}.hand`); private front = this.set.add(`tool.${this.look}.front`); private wheel = this.set.add(`tool.${this.look}.turn`); private dial = this.set.add(`tool.${this.look}.move`);
   private wells = { a: this.set.add(`tool.${this.look}.a`), b: this.set.add(`tool.${this.look}.b`) }; private spark = this.set.add('tool.flash');
+  /** meridian only: armour plates, lower prong, core, light under the plates, charge segments */
+  private more = this.look === 'meridian' ? (Object.fromEntries(['l', 'r', 'low', 'core', 'glow', 's0', 's1', 's2', 's3', 's4'].map(n => [n, this.set.add(`tool.meridian.${n}`)])) as Record<string, ReturnType<PartSet['add']>>) : null;
+  private open = 0; private openV = 0; private whirl = .9;
   private flash = { a: 0, b: 0 }; private level = { a: 1, b: 1 }; private last: RiftId = 'a'; private kick = 0; private kickV = 0; private spin = 0; private spinTo = 0; private lastQ = new Quaternion(); private sway = new Vector3(); private bob = 0; private bobK = 0; private low = 0; private fail = 0; private fall = 0; private t = 0;
-  private read = 0; private readV = 0; private pull = new Vector3();
+  private hang = new Vector3(0, -1, 0); private hangV = new Vector3(); private lastVel = new Vector3(); private read = 0; private readV = 0; private pull = new Vector3();
   private light = new SphericalHarmonics3(); private fresh = new SphericalHarmonics3(); private first = true;
   private base = new Matrix4(); private m = new Matrix4(); private r = new Matrix4(); private scale = new Vector3(); private muzzle = new Vector3();
   constructor(private world: WorldView, private stat: StaticWorld) { this.set.build(this.root); this.root.userData.muzzle = this.muzzle; }
   onEvents(ev: SimEvent[]) { for (const x of ev) {
-    if (x.t === 'shoot') { this.last = x.rift; this.flash[x.rift] = 1; this.level[x.rift] = .22; this.kickV += 3.2; this.spinTo += (x.rift === 'a' ? 1 : -1) * Math.PI * (this.look === 'tidal' ? 2 / 3 : .5); this.readV += this.look === 'tidal' ? 9 : 0; this.fail = x.ok ? 0 : 1; }
+    if (x.t === 'shoot') { this.last = x.rift; this.flash[x.rift] = 1; this.level[x.rift] = .22; this.kickV += 3.2; this.spinTo += (x.rift === 'a' ? 1 : -1) * Math.PI * (this.look === 'tidal' ? 2 / 3 : .5); this.readV += this.look === 'tidal' ? 9 : 0; this.fail = x.ok ? 0 : 1; this.openV += 26; this.whirl += 34; }
     else if (x.t === 'land') this.kickV -= Math.min(2, x.speed * .12); else if (x.t === 'grab') this.kickV += .6; else if (x.t === 'useFail') this.fail = 1;
     else if (x.t === 'riftPass' && x.who === 'player') this.readV += 4;
   } }
@@ -98,17 +105,31 @@ export class Viewmodel {
     else if (this.look === 'tidal') to = 1 - Math.exp(-p.vel.length() / 13);
     else { v2.copy(this.pull).negate().applyQuaternion(q.setFromEuler(e.set(...c.rot)).invert()); to = Math.atan2(-v2.z, v2.y) + this.sway.y * .3; to = this.read + Math.atan2(Math.sin(to - this.read), Math.cos(to - this.read)); }
     const stiff = this.look === 'tidal' ? 130 : 70; this.readV += ((to - this.read) * stiff - this.readV * (this.look === 'tidal' ? 14 : 7)) * h1; this.read += this.readV * h1; if (this.look !== 'ink') this.read = Math.max(this.look === 'bureau' ? -1 : 0, Math.min(1, this.read));
-    this.spin = damp(this.spin, this.spinTo, 7, dt);
+    if (this.more) { this.whirl = damp(this.whirl, .9, 1.7, dt); this.spin += this.whirl * dt; } else this.spin = damp(this.spin, this.spinTo, 7, dt);
     const flick = this.fail > .05 ? .35 + .65 * Math.abs(Math.sin(this.t * 40)) : 1;
     const sh = this.light; probe(this.stat, camera.position, this.fresh); if (this.first) { this.first = false; sh.copy(this.fresh); } else sh.lerp(this.fresh, 1 - Math.exp(-dt / .055)); // rift crossings change the light at once, the hands follow over ~150 ms
     this.body.set(this.base); this.hand.set(this.base); this.front.set(this.m.copy(this.base).multiply(this.r.makeTranslation(0, 0, this.kick * .55)));
     this.wheel.set(this.m.copy(this.base).multiply(c.turn).multiply(this.r.makeRotationZ(-this.spin)));
-    this.m.copy(this.base).multiply(c.move); if (this.look === 'bureau') this.m.multiply(this.r.makeTranslation(this.read * .0215, -Math.abs(this.read) * .0006, 0)); else this.m.multiply(this.r.makeRotationZ(this.look === 'tidal' ? (135 - 270 * this.read) * Math.PI / 180 : this.read)); this.dial.set(this.m);
+    this.m.copy(this.base).multiply(c.move);
+    if (this.more) { // a real pendulum: lags when the player speeds up; drawn flat on the display at full length, so it stays readable when Down points away from the eye
+      v.copy(p.vel).sub(this.lastVel); this.lastVel.copy(p.vel); if (v.lengthSq() > 9) v.setLength(3); v.applyQuaternion(q.setFromRotationMatrix(camera.matrixWorld).invert());
+      const to3 = v2.copy(this.pull); to3.x -= this.sway.x * .5; to3.applyQuaternion(q.setFromEuler(e.set(...c.rot)).invert()); v.applyQuaternion(q);
+      this.hangV.addScaledVector(to3.sub(this.hang), 110 * h1).addScaledVector(v, -.5).multiplyScalar(Math.exp(-6 * h1)); this.hang.addScaledVector(this.hangV, h1).normalize();
+      v.copy(this.hang); v.z = 0; if (v.lengthSq() < .002) v.y = -.1; v.normalize(); this.m.multiply(this.r.makeRotationFromQuaternion(q.setFromUnitVectors(v2.set(0, -1, 0), v)));
+      const at = (n: string, x: number, y: number, z: number) => this.more![n].set(this.r.makeTranslation(x, y, z).premultiply(this.base)), hot = this.last === 'a' ? COL.mint : COL.coral, fl = this.flash[this.last], lv = this.level[this.last];
+      this.openV += (-this.open * 150 - this.openV * 15) * h1; this.open = Math.max(-.1, this.open + this.openV * h1); const o = this.open;
+      at('l', -.0052 * o, .0010 * o, .0030 * o); at('r', .0052 * o, .0010 * o, .0030 * o); this.front.set(this.r.makeTranslation(0, .0050 * o, this.kick * .35).premultiply(this.base)); at('low', 0, -.0050 * o, this.kick * .35);
+      at('glow', 0, 0, 0).glow(hot, (.55 + .1 * Math.sin(this.t * 2.1)) * flick + Math.max(0, o) * 5 + fl * 3);
+      const big = (.35 + .65 * lv) * (1 + .05 * Math.sin(this.t * 5.3)) + fl * .5; this.more.core.set(this.r.makeScale(big, big, big).setPosition(0, .0012 * Math.sin(this.t * 1.7), -.229).premultiply(this.base)).glow(hot, (3.2 + .4 * Math.sin(this.t * 3.1)) * flick + fl * 12);
+      for (let i = 0; i < 5; i++) at(`s${i}`, 0, 0, 0).glow(COL.amber, lv > .24 + i * .17 ? 2.4 * flick : .05);
+      this.dial.glow(CREAM, 2.6);
+    } else if (this.look === 'bureau') this.m.multiply(this.r.makeTranslation(this.read * .0215, -Math.abs(this.read) * .0006, 0)); else this.m.multiply(this.r.makeRotationZ(this.look === 'tidal' ? (135 - 270 * this.read) * Math.PI / 180 : this.read)); this.dial.set(this.m);
     for (const id of ['a', 'b'] as const) { const col = id === 'a' ? COL.mint : COL.coral, dead = id === 'b' && this.world.def.gun === 'a';
       if (this.look === 'ink') this.m.copy(this.base).multiply(this.r.makeTranslation(0, .0374, id === 'a' ? -.0170 : .0190)).multiply(this.r.makeScale(1, .1 + .86 * this.level[id], 1)); else this.m.copy(this.base);
       this.wells[id].set(this.m).glow(col, dead ? .05 : (this.look === 'ink' ? 3.6 : 1.9 + .15 * Math.sin(this.t * 2.1 + +(id === 'b'))) * flick + this.flash[id] * 7); }
     const f = this.flash[this.last]; this.muzzle.set(...c.muzzle).applyMatrix4(this.base); this.spark.show(f > .04); if (f > .04) this.spark.set(this.m.makeRotationZ(this.t * 9).scale(this.scale.setScalar(.35 + f * 1.1)).setPosition(this.muzzle)).glow(this.last === 'a' ? COL.mint : COL.coral, 4 + f * 14);
     for (const x of [this.body, this.hand, this.front, this.wheel, this.dial, this.wells.a, this.wells.b]) x.sh(sh);
+    if (this.more) for (const n in this.more) this.more[n].sh(sh);
   }
   dispose() { this.set.dispose(); this.root.removeFromParent(); }
 }

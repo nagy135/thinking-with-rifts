@@ -40,6 +40,19 @@ def glove(name, skin, seam, cuff, gx=.0165, top=-.052, lean=.36, cz=.036, index=
         prof = [(.030, .002), (.0475, .000), (.0535, .006), (.0540, .016), (.0500, .023)]
         for i in range(14): z = .024 + i * .020; prof += [(.0525 + .0012 * sin(i * 2.3) + i * .0008, z), (.0545 + i * .0008, z + .009)]
         h.lathe(prof + [(.03, .31)], cuff, seg=52, r=.002)
+    elif cuffs == 'band':
+        h.lathe([(.027, -.034), (.0385, -.034), (.0415, -.029), (.0425, -.012), (.0440, .004), (.0440, .010), (.028, .012)], skin, seg=44, r=.002, closed=True)
+        h.lathe([(.030, .006), (.0465, .006), (.0480, .010), (.0490, .10), (.0530, .20), (.0560, .31), (.03, .31)], cuff, seg=52, r=.002)
+        for z, r, t in ((-.030, .0405, .0011), (.0095, .0476, .0020), (.052, .0486, .0014), (.060, .0488, .0014)): h.torus(r, t, seam, at=(0, 0, z), seg=52, n=8)
+        tree = BVHTree.FromBMesh(h.bm); inv = I; h.xf = I
+        def lay(pts, r=.0008):
+            out = []
+            for q in pts:
+                c_, n_, _, _ = tree.find_nearest(Vector(q)); out.append(c_ + n_ * r * .35)
+            h.tube(out, r, seam, seg=6, smooth=3)
+        mix = lambda a_, b_, t: Vector(a_) * (1 - t) + Vector(b_) * t
+        lay([mix((-.034, -.040, .050), (-.012, -.045, .098), t / 6) for t in range(7)] + [mix((-.012, -.045, .098), (.045, -.075, .150), t / 7) for t in range(1, 8)])      # thumb to wrist
+        lay([mix((-.026, -.078, .092), (.030, -.150, .140), t / 8) for t in range(9)])      # heel of the hand
     else:
         prof = [(.026, -.034), (.038, -.034), (.0415, -.030)]; n = 11
         for i in range(n): z = -.028 + i * .0068; prof += [(.0440, z), (.0440, z + .0036), (.0408, z + .0046), (.0408, z + .0062)]
@@ -190,6 +203,114 @@ for n, z in (('a', -.0170), ('b', .0190)): q = Part(f'tool.ink.{n}', ao=0); q.cy
 b = Part('tool.ink.move', ao=0); b.prism([(-.0016, -.0100), (.0016, -.0100), (.0009, .0430), (0, .0485), (-.0009, .0430)], .0044, .0054, 't_verm', r=0); b.cyl(.0036, .0036, .0040, .0068, 't_black', seg=18, b=.0005); b.ball(.0044, 't_verm', at=(0, -.0110, .0050), scale=(1, 1, .4), seg=16, n=8)
 b = Part('tool.ink.turn', ao=.02); b.cyl(.0062, .0062, 0, .0050, 't_black', seg=20, b=.0010); b.box((.0090, .0014, .0010), 't_paper', at=(0, 0, .0051), r=0)     # cocking disc in the back
 glove('tool.ink.hand', 't_cloth', 't_cloth2', 't_cloth2', gx=.0175, cz=.040, lean=.30, cuffs='rib')
+# ================================================================= meridian: ceramic plates over a black frame, a split front with a floating core
+def hard(p, b, mat, bev, n=2, ang=.12):
+    bmesh.ops.recalc_face_normals(b, faces=b.faces)
+    if bev: bmesh.ops.bevel(b, geom=[e for e in b.edges if e.calc_face_angle(0) > ang], offset=bev, segments=n, profile=.5, affect='EDGES', clamp_overlap=True)
+    p.absorb(b, mat)
+def octa(p, secs, mat, bev=.0010, rake=0, n=2):
+    """loft of chamfered rectangles: (z, half width, half height, centre y, chamfer); rake leans it back with height"""
+    b = bmesh.new(); R = []
+    for z, a, h, cy, c in secs: R.append([b.verts.new((x, cy + y, z + rake * y)) for x, y in ((a - c, h), (a, h - c), (a, c - h), (a - c, -h), (c - a, -h), (-a, c - h), (-a, h - c), (c - a, h))])
+    for A, B in zip(R, R[1:]):
+        for j in range(8): b.faces.new([A[j], A[(j + 1) % 8], B[(j + 1) % 8], B[j]])
+    b.faces.new(R[0][::-1]); b.faces.new(R[-1]); hard(p, b, mat, bev, n)
+BA, BH, BC = .0265, .0310, .0120
+def wrap(p, mat, keys, sg, off, th, bev=.0009, n=2):
+    """plate folded round one side of the body. keys run from the top down: (where, z front, z back); where = T(x) | 'T' | 'S' | y | 's' | 'b'"""
+    def at(k, o):
+        a, h, c = BA + o, BH + o, BC + o * .586
+        return {'T': (a - c, h), 'S': (a, h - c), 's': (a, c - h), 'b': (a - c, -h)}[k] if isinstance(k, str) else (k[0], h) if isinstance(k, tuple) else (a, k)
+    b = bmesh.new(); L = [[[b.verts.new((sg * at(k, o)[0], at(k, o)[1], z)) for z in (z0, z1)] for k, z0, z1 in keys] for o in (off, off - th)]
+    O, I_ = L
+    for i in range(len(keys) - 1):
+        for G in (O, I_): b.faces.new([G[i][0], G[i][1], G[i + 1][1], G[i + 1][0]])
+        for e in (0, 1): b.faces.new([O[i][e], O[i + 1][e], I_[i + 1][e], I_[i][e]])
+    for i in (0, -1): b.faces.new([O[i][0], O[i][1], I_[i][1], I_[i][0]])
+    hard(p, b, mat, bev, n)
+
+c = Part('tool.meridian.body', ao=.030)
+octa(c, [(-.128, .0240, .0285, 0, .0110), (-.110, BA, BH, 0, BC), (.090, BA, BH, 0, BC)], 'm_black')
+# spine: a black rail with a brass key in it
+octa(c, [(-.120, .0085, .0040, .0335, .0025), (-.104, .0100, .0050, .0340, .0030), (.036, .0100, .0050, .0340, .0030)], 'm_black'); octa(c, [(-.098, .0030, .0012, .0392, .0008), (.030, .0030, .0012, .0392, .0008)], 'm_brass', bev=.0004)
+# cooling fins, raked
+for i in range(8): octa(c, [(.0415 + i * .0058, .0318, .0362, 0, .0142), (.0446 + i * .0058, .0318, .0362, 0, .0142)], 'm_fin', bev=.0006, rake=-.16)
+# lower frame
+octa(c, [(-.118, .0130, .0060, -.0330, .0040), (-.096, .0205, .0105, -.0365, .0050), (.020, .0215, .0115, -.0370, .0050), (.086, .0215, .0115, -.0370, .0050)], 'm_black')
+for s in (1, -1):
+    c.box((.0014, .0016, .118), 'm_brass', at=(s * .0212, -.0290, -.030), r=.0004)
+    c.box((.0016, .0135, .0390), 'm_ink', at=(s * .0212, -.0375, -.0210), r=.0006); c.box((.0016, .0030, .0280), 'm_fin', at=(s * .0214, -.0400, .0480), r=.0006); c.box((.0016, .0030, .0280), 'm_fin', at=(s * .0214, -.0345, .0480), r=.0006)
+    screw(c, (s * .0214, -.0372, -.0620), (s, 0, 0), 'm_brass', r=.0026, turn=30); screw(c, (s * .0214, -.0372, -.0720), (s, 0, 0), 'm_brass', r=.0026, turn=75)
+# brass end cap with a recessed glass display
+octa(c, [(.0875, .0300, .0345, 0, .0135), (.0915, .0300, .0345, 0, .0135)], 'm_ink')
+octa(c, [(.0905, .0345, .0385, 0, .0140), (.0940, .0365, .0405, 0, .0145), (.1110, .0365, .0405, 0, .0145), (.1160, .0330, .0370, 0, .0130)], 'm_brass', bev=.0008)
+def frame(w, h, ch, z0, z1, t, mat, at):
+    o = lambda w, h, c: [(w - c, h), (w, h - c), (w, c - h), (w - c, -h), (c - w, -h), (-w, c - h), (-w, h - c), (c - w, h)]
+    b = bmesh.new(); A, B = o(w, h, ch), o(w - t, h - t, ch - t * .586); R = [[b.verts.new((at[0] + x, at[1] + y, z)) for x, y in P] for P, z in ((A, z0), (A, z1), (B, z1), (B, z0))]
+    for i in range(4):
+        for j in range(8): b.faces.new([R[i][j], R[i][(j + 1) % 8], R[(i + 1) % 4][(j + 1) % 8], R[(i + 1) % 4][j]])
+    hard(c, b, mat, .0005)
+DX = .0065
+frame(.0245, .0285, .0085, .1150, .1200, .0028, 'm_black', (DX, 0)); octa(c, [(.1150, .0222, .0262, 0, .0070), (.1164, .0222, .0262, 0, .0070)], 'm_ink', bev=0)
+c.prism([(DX - .0145, .0262), (DX - .0222, .0185), (DX - .0222, -.0185), (DX - .0145, -.0262), (DX + .0145, -.0262), (DX + .0222, -.0185), (DX + .0222, .0185), (DX + .0145, .0262)], .1155, .1166, 'm_screen', r=0)
+c.box((.0092, .0560, .0030), 'm_ink', at=(-.0238, 0, .1155), r=.0010)
+octa(c, [(.0985, .0369, .0409, 0, .0147), (.0999, .0369, .0409, 0, .0147)], 'm_ink', bev=0)
+for sx in (1, -1):
+    for i in range(3): c.box((.0010, .0200, .0014), 'm_ink', at=(sx * .0365, 0, .1030 + i * .0030), r=.0003)
+    for y in (.0215, -.0215): screw(c, (sx * .0365, y, .1055), (sx, 0, 0), 'm_fin', r=.0020, turn=20 + 900 * y)
+for i in range(36):       # scale of light on the glass; the four quarters are longer
+    a = 2 * pi * i / 36; q = i % 9 == 0; r0, r1 = (.0150, .0192) if q else (.0176, .0192); d = Vector((cos(a), sin(a), 0)); c.tube([Vector((DX, 0, .1168)) + d * r0, Vector((DX, 0, .1168)) + d * r1], .00055 if q else .00030, 'm_holo', seg=5, smooth=1)
+# emitter root: collar, stepped needle
+octa(c, [(-.1340, .0215, .0265, 0, .0100), (-.1270, .0250, .0295, 0, .0115)], 'm_brass', bev=.0008); octa(c, [(-.1480, .0170, .0190, 0, .0080), (-.1330, .0200, .0225, 0, .0090)], 'm_black', bev=.0008)
+c.lathe([(0, .147), (.0125, .147), (.0125, .151), (.0098, .153), (.0098, .160), (.0108, .161), (.0108, .164), (.0080, .166), (.0058, .180), (.0066, .181), (.0066, .184), (.0040, .186), (.0014, .206), (0, .2075)], 'm_brass', rot=FWD, seg=36, r=.0004)
+for z in (.1555, .1575): c.torus(.0100, .0009, 'm_ink', at=(0, 0, -z), seg=32, n=6)
+# grip, trigger
+g = Part('g'); g.tube([(0, -.030, .030), (0, -.058, .040), (0, -.105, .057), (0, -.150, .073), (0, -.174, .082)], [.0225, .0216, .0216, .0234, .0244], 'm_black', seg=26)
+for f in g.bm.verts: f.co.x *= .80
+c.add(g); c.lathe([(0, 0), (.0258, 0), (.0264, .0045), (.0238, .0105), (0, .0115)], 'm_brass', at=(0, -.172, .0815), rot=(70, 0, 0), seg=8, r=.0010, scale=(.82, 1, 1))
+gd = [(-.046, -.072), (-.060, -.070), (-.080, -.050), (-.086, -.020), (-.086, .034), (-.080, .036), (-.0800, -.018), (-.0750, -.046), (-.0575, -.063), (-.046, -.064)]      # (y, z), folded sheet
+c.prism([(-z, y) for y, z in gd], -.0045, .0045, 'm_black', rot=(0, 90, 0), r=.0010); c.box((.0080, .026, .0060), 'm_brass', at=(0, -.056, -.008), rot=(16, 0, 0), r=.0018)
+
+# ceramic plates: they lift off sideways when a rift is thrown
+for nm, s in (('l', -1), ('r', 1)):
+    p = Part(f'tool.meridian.{nm}', ao=.030); p.lift = {'m_ceramic': .62}
+    wrap(p, 'm_ceramic', [((.0112,), -.112, -.052), ('T', -.114, -.050), ('S', -.121, -.041), (.0060, -.119, -.029), (.0020, -.106, -.029), ('s', -.098, -.038), ('b', -.090, -.046)], s, .0052, .0040)
+    wrap(p, 'm_ceramic', [((.0112,), -.0475, .0370), ('T', -.0455, .0350), ('S', -.0365, .0325), (.0110, -.0315, .0320), (.0070, -.0245, .0190), (-.0040, -.0245, .0170), (-.0090, -.0265, .0330), ('s', -.0335, .0350), ('b', -.0415, .0375)], s, .0052, .0040)
+    wrap(p, 'm_ink', [(.0080, -.0260, .0330), (-.0060, -.0260, .0330)], s, .0030, .0020, bev=0)
+    wrap(p, 'm_ceramic', [((.0112,), -.0100, .0290), ('T', -.0080, .0275), ('S', .0010, .0250), (.0135, .0060, .0245)], s, .0074, .0024, bev=.0007)       # second layer on the shoulder
+    for i in range(3): p.box((.0010, .0100, .0016), 'm_ink', at=(s * (BA + .0052), .0010, -.0880 + i * .0058), rot=(24, 0, 0), r=.0003)
+    screw(p, (s * (BA + .0053), -.0135, .0265), (s, 0, 0), 'm_brass', r=.0021, turn=40); screw(p, (s * (BA + .0053), .0125, -.1080), (s, 0, 0), 'm_brass', r=.0021, turn=10)
+# what lies under the plates: light
+k = Part('tool.meridian.glow', ao=0)
+for s in (1, -1):
+    wrap(k, 'signal', [((.0105,), -.0560, -.0440), ('T', -.0550, -.0420), ('S', -.0460, -.0330), (.0020, -.0340, -.0210), ('s', -.0430, -.0300), ('b', -.0510, -.0380)], s, .0010, .0020, bev=0)
+    wrap(k, 'signal', [('s', -.0960, .0340), ('b', -.0900, .0360)], s, .0008, .0016, bev=0); wrap(k, 'signal', [(.0040, -.0230, .0160), (-.0020, -.0230, .0150)], s, .0036, .0010, bev=0)
+octa(k, [(.0450, .0272, .0318, 0, .0122), (.0860, .0272, .0318, 0, .0122)], 'signal', bev=0)
+
+# the two prongs
+CZ = -.2290
+for nm, s in (('front', 1), ('low', -1)):
+    p = Part(f'tool.meridian.{nm}', ao=.022); p.lift = {'m_ceramic': .62}; M_ = Matrix.Diagonal((1, s, 1, 1)); p.xf = M_
+    octa(p, [(-.2560, .0070, .0042, .0232, .0022), (-.2300, .0100, .0052, .0246, .0030), (-.1800, .0135, .0062, .0246, .0036), (-.1330, .0165, .0066, .0232, .0040)], 'm_black')
+    octa(p, [(-.2330, .0092, .0022, .0302, .0014), (-.2240, .0112, .0030, .0306, .0020), (-.1700, .0152, .0034, .0312, .0024), (-.1420, .0168, .0034, .0304, .0024)], 'm_ceramic', bev=.0008)
+    octa(p, [(-.2130, .0020, .0008, .0340, .0005), (-.1500, .0026, .0008, .0348, .0005)], 'm_ink', bev=0)
+    octa(p, [(-.2830, .0022, .0018, .0170, .0008), (-.2740, .0048, .0034, .0196, .0016), (-.2540, .0082, .0050, .0232, .0026), (-.2480, .0086, .0052, .0236, .0026)], 'm_brass', bev=.0006)
+    p.lathe([(0, 0), (.0062, 0), (.0062, .0014), (.0040, .0022), (.0012, .0072), (0, .0076)], 'm_brass', at=(0, .0196, CZ), rot=(90, 0, 0), seg=20, r=.0003)       # needle towards the core
+    for i in range(4): p.box((.0200 - i * .0016, .0012, .0022), 'm_fin', at=(0, .0184, -.1620 - i * .0060), r=.0004)
+    for sx in (1, -1): p.box((.0010, .0014, .0560), 'm_brass', at=(sx * .0138, .0250, -.1740), rot=(0, sx * -4.2, 0), r=.0003)
+    p.xf = I
+k = Part('tool.meridian.core', ao=0); k.ball(.0074, 'signal'); [k.torus(.0112, .0011, 'signal', rot=r, seg=28, n=6) for r in ((0, 0, 0), (0, 72, 20), (72, 0, -20))]; k.lathe([(0, -.021), (.0008, -.016), (.0014, -.008), (.0014, .008), (.0008, .016), (0, .021)], 'signal', seg=8)
+r_ = Part('tool.meridian.turn', ao=.008); r_.xf = T((0, 0, 0), (24, 0, 0))       # tilted cage: wobbles as it spins
+arc = lambda r, a0, a1: [(r * cos(radians(a0 + (a1 - a0) * i / 10)), r * sin(radians(a0 + (a1 - a0) * i / 10))) for i in range(11)]
+for i in range(3): a = 120 * i; r_.prism(arc(.0150, a + 8, a + 92) + arc(.0128, a + 8, a + 92)[::-1], -.0018, .0018, 'm_brass', r=.0004); r_.prism(arc(.0160, a + 32, a + 68) + arc(.0128, a + 32, a + 68)[::-1], -.0030, .0030, 'm_black', r=.0005)
+r_.xf = I
+# lights: rift a, rift b, five segments of charge
+for n, z in (('a', -.0125), ('b', -.0295)): q = Part(f'tool.meridian.{n}', ao=0); [q.box((.0022, .0092, .0118), 'signal', at=(s * .0216, -.0375, z), r=.0007) for s in (1, -1)]
+for i in range(5): q = Part(f'tool.meridian.s{i}', ao=0); q.box((.0062, .0082, .0016), 'signal', at=(-.0238, -.0212 + i * .0106, .1172), r=.0006)
+b = Part('tool.meridian.move', ao=0)       # plumb line of light, hangs from the origin along -y
+b.tube([(0, .0040, 0), (0, -.0105, 0)], .00050, 'signal', seg=6, smooth=1); b.prism([(0, -.0086), (.0030, -.0110), (0, -.0186), (-.0030, -.0110)], -.0004, .0004, 'signal', r=.0002); b.ball(.0012, 'signal')
+glove('tool.meridian.hand', 'm_leather', 'm_seam', 'm_sleeve', cuffs='band')
+
 # ---- muzzle flash, shown for a moment on a shot
 f = Part('tool.flash', ao=0); f.ball(.0065, 'signal', seg=14, n=8)
 for i in range(6): a = radians(60 * i); r = .030 if i % 2 else .018; f.tube([(0, 0, 0), (r * .5 * cos(a), r * .5 * sin(a), 0), (r * cos(a), r * sin(a), 0)], [.0030, .0017, .0003], 'signal', seg=6)

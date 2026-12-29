@@ -177,6 +177,13 @@ void main() { vec2 p = vP.xz; float e = .06, h = hgt(p); vec3 n = normalize(vec3
   float az = atan(R.x, R.z), el = R.y + n.x * .3, win = smoothstep(.62, .8, abs(sin(az * 5.))) * smoothstep(.12, .2, el) * smoothstep(.85, .6, el) * (.6 + .4 * step(.12, fract(el * 9.))) * smoothstep(.15, .6, n21(p * vec2(.5, .5) + 3.));
   c += (mix(vec3(.02, .035, .045), vec3(.22, .32, .36), smoothstep(0., .8, el)) + vec3(.85, 1., 1.05) * win) * f * 1.3 + vec3(.9, 1., .95) * pow(max(dot(R, normalize(vec3(.35, .8, -.4))), 0.), 260.) * 2.2;
   c += vec3(.35, .55, .48) * smoothstep(.07, .0, abs(d - .07 - .05 * n21(p * 3. + uClock * .4))) * .6;
+#elif LOOK == 3
+  // meridian: black liquor; fire creeps through it in a net, violet below and amber on top
+  vec2 sink = p - V.xz / max(abs(V.y), .3) * .35 + n.xz * .9; float ca = net(sink * .7), cb = net(sink * 1.5 + 4.), pu = .55 + .45 * n21(p * .3 + uClock * .12); ca = pow(ca, 3.);
+  c = vec3(.006, .004, .009) + vec3(.012, .004, .020) * h + (vec3(1., .36, .03) * ca * 1.15 + vec3(1., .75, .3) * ca * ca * ca * .8) * pu + vec3(.30, .05, .75) * cb * cb * .22 * (1. - f);
+  float az = atan(R.x, R.z), el = R.y + n.x * .2, lamps = smoothstep(.90, .97, abs(sin(az * 7.))) * smoothstep(.05, .15, el) * smoothstep(.6, .4, el);
+  c += (mix(vec3(.02, .018, .03), vec3(.10, .09, .13), smoothstep(0., .8, el)) + vec3(1., .66, .32) * lamps * 1.4) * f;
+  float lim = smoothstep(.6, .0, d); c += vec3(1., .34, .03) * lim * lim * .75 * (.75 + .25 * sin(uClock * 1.7)) + vec3(1., .72, .28) * smoothstep(.04, .0, abs(d - .15 - .02 * sin(uClock * 1.3 + p.x + p.y))) * 1.1;
 #else
   // ink: flat black, cream lines drawn along the ripples, never thinner than a pixel
   float k = h * 5.5 - uClock * .22, w = fwidth(k), q = abs(fract(k) - .5), th = .035 + .05 * n21(p * .9 + 3.); float gate = smoothstep(.46, .62, n21(vec2(p.x * .55, p.y * 1.6) + uClock * .06));
@@ -239,7 +246,7 @@ export class Fx {
     for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { let best = 64; for (let b = -8; b <= 8; b++) for (let a = -8; a <= 8; a++) if (a * a + b * b < best) { const I = i + a + 8, J = j + b + 8; if (I >= 0 && J >= 0 && I < nx + 16 && J < nz + 16 && blk[I + J * (nx + 16)]) best = a * a + b * b; } out[i + j * nx] = Math.min(255, Math.max(0, Math.sqrt(best) - .5) / R / 2 * 255); }
     const t = new DataTexture(out, nx, nz, RedFormat); t.minFilter = t.magFilter = LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true;
     const m = mat(ACID_V, ACID_F, DoubleSide, { uShore: { value: t }, uRect: { value: new Vector4(min[0], min[2], w, d) } });
-    const l = currentLook(); m.defines = { LOOK: ['bureau', 'tidal', 'ink'].indexOf(l), SLOPE: l === 'bureau' ? '5.' : l === 'tidal' ? '7.5' : '4.' }; m.transparent = false; m.depthWrite = true;
+    const l = currentLook(); m.defines = { LOOK: { bureau: 0, tidal: 1, ink: 2, meridian: 3 }[l], SLOPE: { bureau: '5.', tidal: '7.5', ink: '4.', meridian: '6.5' }[l] }; m.transparent = false; m.depthWrite = true;
     const g = new PlaneGeometry(w, d); g.rotateX(-Math.PI / 2); g.translate((min[0] + max[0]) / 2, y - .03, (min[2] + max[2]) / 2);
     const mesh = new Mesh(g, m); mesh.renderOrder = 0; this.pools.push(mesh); this.group.add(mesh);
   }

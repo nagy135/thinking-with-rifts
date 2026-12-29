@@ -192,6 +192,30 @@ class Part:
             ca.data.foreach_set('color', vals)
         return o
 
+# --- chamfered panels, used by the meridian kits
+def oct8(w, h, c, x=0, y=0):
+    """chamfered rectangle: half width, half height, chamfer"""
+    return [(x + a, y + b) for a, b in ((w - c, h), (w, h - c), (w, c - h), (w - c, -h), (c - w, -h), (-w, c - h), (-w, h - c), (c - w, h))]
+def gate(w, h, c, y0=0):
+    """doorway outline: straight foot, chamfered head"""
+    return [(-w, y0), (w, y0), (w, h - c), (w - c, h), (c - w, h), (-w, h - c)]
+def ngon(r, n, a0=0): return [(r * cos(a0 + 2 * pi * k / n), r * sin(a0 + 2 * pi * k / n)) for k in range(n)]
+def arcs(r0, r1, a0, a1, n=10):
+    f = lambda r, k: (r * cos(radians(a0 + (a1 - a0) * k / n)), r * sin(radians(a0 + (a1 - a0) * k / n))); return [f(r1, k) for k in range(n + 1)] + [f(r0, k) for k in range(n, -1, -1)]
+def loops(p, L, mat, bev=.006, n=2, closed=True, ang=.3):
+    """skin between equally long outlines [(outline, z), ...]; closed = a frame, otherwise a solid with end faces"""
+    b = bmesh.new(); R = [[b.verts.new((x, y, z)) for x, y in o] for o, z in L]; m = len(R[0])
+    for i in range(len(R) if closed else len(R) - 1):
+        A, B = R[i], R[(i + 1) % len(R)]
+        for j in range(m):
+            q = [A[j], A[(j + 1) % m], B[(j + 1) % m], B[j]]
+            if (q[0].co - q[1].co).length > 1e-6 or (q[2].co - q[3].co).length > 1e-6: b.faces.new(q)
+    if not closed: b.faces.new(R[0][::-1]); b.faces.new(R[-1])
+    bmesh.ops.recalc_face_normals(b, faces=b.faces)
+    if bev: bmesh.ops.bevel(b, geom=[e for e in b.edges if e.calc_face_angle(0) > ang], offset=bev, segments=n, profile=.5, affect='EDGES', clamp_overlap=True)
+    return p.absorb(b, mat)
+def rim(p, o, i, z0, z1, mat, bev=.006, n=2): return loops(p, [(o, z0), (o, z1), (i, z1), (i, z0)], mat, bev, n)
+
 def export(path):
     n = 0; import time; t = time.time(); only = os.environ.get('ONLY')
     if only: Part.all[:] = [p for p in Part.all if any(p.name.startswith(o) for o in only.split(','))]; path = 'dev-' + path

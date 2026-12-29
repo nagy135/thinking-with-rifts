@@ -1,4 +1,5 @@
 // Pictograms and level numbers, inked onto the walls. One canvas atlas, one draw call.
+import { currentLook } from './kit';
 import { BufferAttribute, BufferGeometry, CanvasTexture, Color, LinearMipmapLinearFilter, Mesh, MeshBasicMaterial, Quaternion, SphericalHarmonics3, SRGBColorSpace, Vector3 } from 'three';
 import { FOG_PARS, fogUniforms } from '../static/probe';
 import { RIFTABLE, type SignDef } from '../../level/types';
@@ -85,7 +86,8 @@ export function buildSigns(signs: EntityState<SignDef>[], world: WorldView, stat
     q.copy(e.quat); X.set(1, 0, 0).applyQuaternion(q); Y.set(0, 1, 0).applyQuaternion(q); Z.set(0, 0, 1).applyQuaternion(q);
     const S = d.size ?? 1, hw = S * r.w / r.h / 2, b = pos.length / 3, back = n.copy(e.pos).addScaledVector(Z, .5);
     const bright = RIFTABLE[world.level.matAt(Math.floor(back.x), Math.floor(back.y), Math.floor(back.z), d.dir)];
-    probe(stat, back, sh); sh.getIrradianceAt(Z, back); tint.set(num ? (bright ? '#27404a' : '#e8eeec') : bright ? '#232c35' : '#dfe8e6'); tint.r *= back.x / Math.PI; tint.g *= back.y / Math.PI; tint.b *= back.z / Math.PI;
+    probe(stat, back, sh); sh.getIrradianceAt(Z, back); const st = currentLook() === 'meridian'; if (st && !bright) back.max(n.set(2.4, 2.2, 1.9)); // brass letters on black stone keep a little light of their own
+    tint.set(st ? (bright ? '#2e1f0f' : num ? '#e3b565' : '#f2d9a6') : num ? (bright ? '#27404a' : '#e8eeec') : bright ? '#232c35' : '#dfe8e6'); tint.r *= back.x / Math.PI; tint.g *= back.y / Math.PI; tint.b *= back.z / Math.PI;
     for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { n.copy(e.pos).addScaledVector(Z, .012).addScaledVector(X, i * hw).addScaledVector(Y, j * S / 2); pos.push(n.x, n.y, n.z); uv.push((r.x + (i + 1) / 2 * r.w) / W, 1 - (r.y + (1 - j) / 2 * r.h) / W); col.push(tint.r, tint.g, tint.b); }
     idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
   }

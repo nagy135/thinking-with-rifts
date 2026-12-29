@@ -100,7 +100,7 @@ class Props implements PropsWorld {
   private anyCube(e: EntityState, kind: 'weighted' | 'lens') {
     const lens = kind === 'lens', names = lens ? ['lens.body', 'lens.prism'] : ['cube.body', 'cube.bob'];
     const sets = [0, 1].map(() => names.map((n) => this.set.add(n)));
-    const hang = new Vector3(0, -1, 0), hv = new Vector3(), last = e.pos.clone(), lv = new Vector3(), m = new Matrix4(), mb = new Matrix4(), cp = new Vector3(), qc = new Quaternion(); let press = 0, tick = 9, twist = 0;
+    const hang = new Vector3(0, -1, 0), hv = new Vector3(), last = e.pos.clone(), lv = new Vector3(), m = new Matrix4(), mb = new Matrix4(), cp = new Vector3(), qc = new Quaternion(); let press = 0, tick = 9, twist = 0; const lit = currentLook() === 'meridian' ? 1.7 : 1; // the station's cubes carry a core of light
     this.on((dt) => {
       const vis = e.alive; for (const p of sets[0]) p.show(vis); if (!vis) { for (const p of sets[1]) p.show(false); this.ghosts.delete(e.id); return; }
       this.pose(e, m, qc); cp.setFromMatrixPosition(m);
@@ -109,11 +109,11 @@ class Props implements PropsWorld {
       const h = Math.min(dt, .033); w3.copy(e.vel).sub(lv); lv.copy(e.vel); if (last.distanceToSquared(cp) > 4) w3.set(0, 0, 0); last.copy(cp);
       hv.addScaledVector(v.copy(e.down).sub(hang), 90 * h).addScaledVector(w3, -.55).multiplyScalar(Math.exp(-5 * h)); hang.addScaledVector(hv, h).normalize();
       press = damp(press, this.pressing(e, cp) ? 1 : 0, 10, dt); const turned = e.down.y > -.9 ? 1 : 0;
-      const x = this.straddle(cp, .72), c = signal(lens ? e.t : press), k = lens ? 1.2 + 2.6 * e.t : 1 + press * 2.6, hl = this.hl(e);
+      const x = this.straddle(cp, .72), c = signal(lens ? e.t : press), k = (lens ? 1.2 + 2.6 * e.t : 1 + press * 2.6) * lit, hl = this.hl(e);
       if (++tick > 5) { tick = 0; for (const s of sets) for (const p of s) p.light(this.stat, cp.x, cp.y, cp.z); }
       if (lens) mb.copy(m); else { twist += dt * .2; if (turned) this.fx.glow(cp, COL.amber, .55, 0, .5); mb.compose(w3.copy(cp).addScaledVector(hang, -.05), q.setFromUnitVectors(DOWN, hang).multiply(q2.setFromAxisAngle(UP, twist)), one); }
       for (let i = 0; i < 2; i++) { const show = i === 0 || !!x; for (let j = 0; j < 2; j++) { const p = sets[i][j]; p.show(show); if (!show) continue; const mm = j ? mb : m;
-        p.set(i ? M.multiplyMatrices(x!.map, mm) : mm).clip(x ? (i ? x.out : x.in) : null).param(hl).glow(c, j && !lens ? k * 1.4 + turned * 3.2 : k); } }
+        p.set(i ? M.multiplyMatrices(x!.map, mm) : mm).clip(x ? (i ? x.out : x.in) : null).param(hl).glow(c, j && !lens ? k * lit * 1.4 + turned * 3.2 : k); } }
       if (lens) this.beam(e, cp);
       const d = this.ground(cp, e.down) - CUBE / 2; if (d < 3.5) this.fx.shadow(v.copy(cp).addScaledVector(e.down, d + CUBE / 2), w3.copy(e.down).negate(), .62 + d * .18, .8 * (1 - d / 3.5));
     });
@@ -206,7 +206,7 @@ class Props implements PropsWorld {
   }
   protected door(e: EntityState<DefOf<'door'>>) {
     const b = e.def.box, mn = vec(b.min), mx = vec(b.max), c = mn.clone().add(mx).multiplyScalar(.5), s = mx.clone().sub(mn), th = e.def.through, N = th === 'x' ? new Vector3(1, 0, 0) : th === 'z' ? ZP.clone() : UP.clone(), U = th === 'z' || th === 'y' ? new Vector3(1, 0, 0) : ZP.clone(), V = th === 'y' ? ZP.clone() : UP.clone(), W = s.dot(U), H = s.dot(V), D = Math.min(.24, s.dot(N) * .8);
-    const name = define(`door.${W.toFixed(2)}x${H.toFixed(2)}x${D.toFixed(2)}`, () => doorLeaf(W / 2, H, D)), leaves = [-1, 1].map((k) => ({ k, p: this.set.add(name) }));
+    const name = define(`door.${currentLook() === 'meridian' ? 'm.' : ''}${W.toFixed(2)}x${H.toFixed(2)}x${D.toFixed(2)}`, () => doorLeaf(W / 2, H, D)), leaves = [-1, 1].map((k) => ({ k, p: this.set.add(name) }));
     for (const { p } of leaves) p.light(this.stat, c.x + N.x * .8, c.y + N.y * .8, c.z + N.z * .8);
     this.on(() => { const t = ease(e.t), col = signal(e.on ? 1 : 0); for (const { k, p } of leaves) { const y = V, z = w3.copy(N).multiplyScalar(k), x = v.crossVectors(y, z); // leaf geometry spans x 0..W/2 away from the meeting edge
         const out = Math.sign(x.dot(U)); M.makeBasis(x, y, z).setPosition(c.x + U.x * out * t * (W / 2 - .05), c.y + U.y * out * t * (W / 2 - .05), c.z + U.z * out * t * (W / 2 - .05)); p.set(M).glow(col, 2.2); } });

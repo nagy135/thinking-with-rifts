@@ -1,9 +1,10 @@
 // Pieces whose size is chosen by the level, built at load time in the same style as the Blender kit.
 import { BufferGeometry, ExtrudeGeometry, Path, Shape as S2 } from 'three';
-import { Shape } from './kit';
+import { currentLook, Shape } from './kit';
 
 /** Half a shutter: spans x 0..w from the meeting edge, y centred, front +z. The edge is a zip of brass teeth. */
 export function doorLeaf(w: number, h: number, d: number): BufferGeometry {
+  if (currentLook() === 'meridian') return bulkhead(w, h, d);
   const s = new Shape(), e = .13, n = Math.max(1, Math.round((h - .3) / .62)), ph = (h - .24) / n;
   s.box(w - .02, h - .02, d * .5, 'graphite', [w / 2 + .01, 0, 0], undefined, .01);
   for (const f of [1, -1]) {
@@ -12,6 +13,20 @@ export function doorLeaf(w: number, h: number, d: number): BufferGeometry {
   }
   const teeth = Math.max(4, Math.round(h / .16)); for (let i = 0; i < teeth; i++) s.box(.07, h / teeth * .46, d * .7, 'brass', [.035 + (i % 2 ? .0 : .012), -h / 2 + h / teeth * (i + .5), 0], undefined, .012);
   s.box(w, .09, d * .9, 'graphite2', [w / 2, h / 2 - .045, 0], undefined, .015).box(w, .09, d * .9, 'graphite2', [w / 2, -h / 2 + .045, 0], undefined, .015);
+  return s.done();
+}
+
+/** the station's leaf: black armour in three fields, a seam of light where the leaves meet, brass only on the edges */
+function bulkhead(w: number, h: number, d: number): BufferGeometry {
+  const s = new Shape(), y0 = -h / 2, e = .16, pw = w - e - .08, px = e + pw / 2;
+  s.box(w - .01, h - .02, d * .5, 'graphite', [w / 2 + .005, 0, 0], undefined, .01).box(.018, h - .04, d * .74, 'brass', [.010, 0, 0], undefined, .004);
+  const f = [[.10, .30], [.33, .36], [.39, .90]].map(([a, b]) => [y0 + h * a, y0 + h * b]);
+  for (const z of [1, -1]) {
+    s.box(pw, f[0][1] - f[0][0], d * .26, 'enamel', [px, (f[0][0] + f[0][1]) / 2, z * d * .31], undefined, .025).box(pw, f[2][1] - f[2][0], d * .26, 'enamel', [px, (f[2][0] + f[2][1]) / 2, z * d * .31], undefined, .025);
+    s.box(pw, .03, d * .12, 'signal', [px, (f[1][0] + f[1][1]) / 2, z * d * .27], undefined, .006).box(.035, h * .8, d * .12, 'signal', [.075, 0, z * d * .22], undefined, .008);
+    const n = Math.max(3, Math.round(pw / .16)); for (let i = 0; i < n; i++) s.box(.045, (f[2][1] - f[2][0]) * .82, d * .08, 'graphite', [px - pw / 2 + pw * (i + .5) / n, (f[2][0] + f[2][1]) / 2, z * d * .45], undefined, .008);
+    for (const y of [y0 + h * .05, -y0 - h * .05]) s.box(w - .06, .03, d * .1, 'brass', [w / 2 + .02, y, z * d * .27], undefined, .006);
+  }
   return s.done();
 }
 

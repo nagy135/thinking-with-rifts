@@ -66,6 +66,7 @@ export function propMaterial(data: IUniform<DataTexture | null>, o: PropMaterial
           else if (pat < 4.5) { float n = vnoise(pq * vec3(9.)), c = vnoise(pq * 24.); bump = n * .03; diffuseColor.rgb *= .55 + .6 * n + .35 * c; }
           else if (pat < 5.5) { float n = vnoise(pq * 1.3) * .55 + vnoise(pq * 4.1) * .3 + vnoise(pq * 12.) * .15; float w = smoothstep(.69, .74, n); diffuseColor.rgb *= .78 + .4 * vnoise(pq * .8 + 7.); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.30, .17, .06), w * .9); mMetal = mix(mMetal, .8, w); mRough = mix(mRough * (.8 + .5 * n), .5, w); bump = -w * .012; }
           else if (pat < 6.5) { float n = vnoise(pq * 2.2) * .5 + vnoise(pq * 9.) * .5, d = smoothstep(.48, .85, n) * .7 + smoothstep(.7, .3, vCol.a) * .8; diffuseColor.rgb *= mix(vec3(1.1), vec3(.45, .38, .30), clamp(d * .75, 0., 1.)); mRough = clamp(mRough + d * .2, .05, 1.); }
+          else if (pat > 7.5) { float w = vnoise(pq * .55) * 2.2 + vnoise(pq * 1.7) * .6, a = abs(vnoise(pq * vec3(.42, .31, .42) + w) - .5), b = abs(vnoise(pq * vec3(.7, .95, .7) - w * .8 + 9.) - .5); diffuseColor.rgb *= .94 + .1 * vnoise(pq * .9); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.34, .31, .30), smoothstep(.035, .0, a) * .5); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.52, .34, .15), smoothstep(.018, .0, b) * .55); }
           else { mRough *= .75 + .5 * vnoise(pq * vec3(14., 14., .6)); }
         }`)
       .replace('#include <roughnessmap_fragment>', `float grain = vnoise(vOp * 38.) * .5 + vnoise(vOp * 9.) * .5;

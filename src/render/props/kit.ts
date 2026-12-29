@@ -80,7 +80,7 @@ export function part(name: string): BufferGeometry {
 }
 export const define = (name: string, make: () => BufferGeometry) => { if (!lib.has(name)) { const g = make(); paint(g, name); lib.set(name, g); } return name; };
 
-const FILES = ['kit-devices', 'kit-hands', 'kit-dressing', 'kit-scenery', 'kit-tools', 'kit-looks'];
+const FILES = ['kit-devices', 'kit-hands', 'kit-dressing', 'kit-scenery', 'kit-tools', 'kit-looks', 'kit-meridian', 'kit-halls'];
 export function loadKit(): Promise<void> {
   const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
   return loading ??= Promise.all(FILES.map((f) => loader.loadAsync(`${import.meta.env.BASE_URL}models/${f}.glb`).then((g) => ingest(g.scene)).catch((e) => console.warn(`props: ${f}.glb not available, using rough shapes`, e)))).then(() => undefined);
