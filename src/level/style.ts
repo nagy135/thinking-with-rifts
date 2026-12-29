@@ -42,7 +42,7 @@ const SUN: Record<string, [number, number, number]> = {
 };
 
 /** chambers whose picture needs more light. Not part of the bake */
-const EXPOSURE: Record<string, number> = { l01: 1.5 };
+const EXPOSURE: Record<string, number> = { l01: 1.5, l11: 1.35, l12: 1.2, l17: 1.25 };
 
 const cache = new Map<string, LevelDef>();
 /** the level as it is drawn and lit in a style. Geometry, puzzle and simulation are the same object */
