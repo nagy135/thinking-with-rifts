@@ -3,7 +3,7 @@ import './styles.css';
 import type { CreateUi, LevelBest, Progress, StoryLine, UiApi, UiCallbacks } from '../render/contracts';
 import type { LevelDef } from '../level/types';
 import type { SimEvent, WorldView } from '../sim/state';
-import { caption, dark, light } from './arrival';
+import { caption, dark, light, veil } from './arrival';
 import { backdrop } from './backdrop';
 import { h, sound } from './dom';
 import { Hints } from './hints';
@@ -24,7 +24,8 @@ export interface UiExtras {
   setLocked(locked: boolean | null): void;
   clearSubtitle(): void;
   /** the opening flight: close over the menu, then caption and note over the picture, then the light it ends in fades away */
-  arrival(phase: 'dark' | 'fly' | 'land'): void;
+  /** the station from outside; 'veil' and 'clear' darken the picture behind the credits and open it again */
+  arrival(phase: 'dark' | 'fly' | 'land' | 'veil' | 'clear', act?: number): void;
   /** banner while the game plays the solution itself. May be set before or after startLevel; the menu, results and ending clear it */
   demo(on: boolean): void;
 }
@@ -123,9 +124,10 @@ export const createUi = ((root: HTMLElement, cb: UiCallbacks): UiApi & UiExtras 
       const next = levels.find(l => l.index === w.def.index + 1) ?? null;
       show(S.results(w, hints.used, hints.demo, best, next, hasNext, { next: () => cb.onNext(), again: () => cb.onRestart(), quit: () => cb.onQuitToMenu() }), true);
     },
-    arrival(phase) {
+    arrival(phase, act) {
+      if (phase === 'veil' || phase === 'clear') { veil(root, phase === 'veil'); return; }
       if (phase === 'land') { stage.replaceChildren(); light(root); return; }
-      hud.stop(); hints.close(true); go('ending'); show(null); root.dataset.screen = 'arrival'; stage.replaceChildren(...(phase === 'dark' ? dark() : caption()));
+      hud.stop(); hints.close(true); go('ending'); show(null); root.dataset.screen = 'arrival'; stage.replaceChildren(...(phase === 'dark' ? dark() : caption(act)));
     },
     finale(prompt) {
       hud.stop(); hints.close(true); go('ending'); show(null); root.dataset.screen = 'finale';

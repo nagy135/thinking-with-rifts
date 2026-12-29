@@ -58,7 +58,7 @@ export const STATION_FRAG = /* glsl */`
     vec4 b = uShB * vec4(p + n * 0.9, 1.0); vec3 q = b.xyz * 0.5 + 0.5; float s = 0.0;
     if (all(lessThan(abs(q - 0.5), vec3(0.495)))) { for (int i = 0; i < 4; i++) s += texture(tShB, q + vec3(vec2(i & 1, i >> 1) - 0.5, 0.0) * vec3(1.6 / 4096.0, 1.6 / 4096.0, 0.0)); return s * 0.25; }
     b = uShA * vec4(p + n * 3.5, 1.0); q = b.xyz * 0.5 + 0.5; if (any(greaterThan(abs(q - 0.5), vec3(0.499)))) return 1.0;
-    for (int i = 0; i < 4; i++) s += texture(tShA, q + vec3(vec2(i & 1, i >> 1) - 0.5, 0.0) * vec3(1.4 / 4096.0, 1.4 / 4096.0, 0.0)); return s * 0.25;
+    for (int i = 0; i < 9; i++) s += texture(tShA, q + vec3(vec2(i % 3, i / 3) - 1.0, 0.0) * vec3(1.5 / 4096.0, 1.5 / 4096.0, 0.0)); return s / 9.0; // wide: the sun grazes most of the ring
   }
 
   /** plates of size s in rows; adds seams, gives the plate its own number and a tiny tilt */
@@ -108,6 +108,8 @@ export const STATION_FRAG = /* glsl */`
     vec3 ray = vec3(0.0, 0.0, 1.0); { vec3 I = -V, T = normalize(vec3(-N.z, 0.0, N.x) + 1e-5); ray = vec3(dot(I, T), I.y, -dot(I, N)); } // along, up, in
     if (kind == 0 || kind == 6 || kind == 1) {
       float s = 0.0; plates(q, vec2(26.18, 15.0), 0.22, px, seam, a); plates(q + 3.0, vec2(6.5, 3.75), 0.07, px, s, b); if (dist < 700.0) { float z = 0.0; plates(q + 1.7, vec2(1.6, 1.25), 0.025, px, z, c); s = max(s, z * 0.6 * step(0.55, b)); }
+      if (seed == 0.0 && vP.y > -1160.0 && dot(vP.xz, vP.xz) < 180000.0) { // mast and hub: large even panels with upright joints, no courses
+        a = 0.42 + 0.22 * h1(floor(q.x / 52.36) + floor(q.y / 60.0) * 7.0); b = 0.5 + 0.35 * (b - 0.5); seam = 0.0; plates(q.yx + 5.0, vec2(30.0, 26.18), 0.22, px.yx, seam, c); s *= 0.4; }
       seam = max(seam, s * 0.55); float fade = smoothstep(9.0, 2.0, p1);
       F0 *= 0.66 + 0.55 * a + (b - 0.5) * 0.36 * fade; diff *= 0.6 + 0.9 * a; rough = 0.30 + 0.24 * a + 0.12 * (b - 0.5) + 0.05 * vn(q * 0.6);
       n = normalize(N + t0 * ((a - 0.5) * 0.014 + (b - 0.5) * 0.020 * fade + (c - 0.5) * 0.02) + t1 * ((h1(a * 77.0) - 0.5) * 0.014 + (h1(b * 55.0) - 0.5) * 0.020 * fade));

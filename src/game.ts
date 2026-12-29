@@ -7,6 +7,7 @@ import type { LevelDef } from './level/types';
 import type { LevelBest, Progress, Settings } from './render/contracts';
 import { GameView } from './render/view';
 import type { Arrival } from './render/view/arrival';
+import type { RouteName } from './render/view/arrival.routes';
 import { ENDING, LINES, pick } from './story';
 import { fogUniforms } from './render/static/probe';
 import { TICK, type PlayerInput, type SimEvent } from './sim/state';
@@ -15,7 +16,7 @@ import { noInput, World } from './sim/world';
 import { createUi } from './ui';
 import { reduced } from './ui/dom';
 
-const SAVE = 'twr.progress', FLOWN = 'twr.arrival', params = new URLSearchParams(location.search);
+const SAVE = 'twr.progress', flown = (way: string) => way === 'arrival' ? 'twr.arrival' : `twr.arrival.${way}`, params = new URLSearchParams(location.search);
 const loadProgress = (): Progress => { try { const p = JSON.parse(localStorage.getItem(SAVE) ?? ''); if (p && typeof p.unlocked === 'number') return { unlocked: p.unlocked, best: p.best ?? {}, done: !!p.done }; } catch { /* first run */ } return { unlocked: 1, best: {} }; };
 
 /** where the title screen of the station looks from; the menu covers the left half of the picture */
@@ -36,8 +37,8 @@ export class Game {
   constructor(readonly canvas: HTMLCanvasElement, uiRoot: HTMLElement) {
     this.view = new GameView(canvas);
     this.ui = createUi(uiRoot, {
-      onPlay: (i) => void (this.newcomer(i) ? this.arrive(i) : this.play(i)), onArrival: () => void this.arrive(), onResume: () => this.resume(), onRestart: () => void this.play(this.index), onQuitToMenu: () => this.menu(),
-      onNext: () => { if (this.index < LEVELS.length) void this.play(this.index + 1); else void this.ending(); }, onSettings: (s) => this.settings(s), onDemo: () => void this.demo(),
+      onPlay: (i) => this.enter(i), onArrival: () => void this.arrive(), onResume: () => this.resume(), onRestart: () => void this.play(this.index), onQuitToMenu: () => this.menu(),
+      onNext: () => { if (this.index < LEVELS.length) this.enter(this.index + 1); else void this.ending(); }, onSettings: (s) => this.settings(s), onDemo: () => void this.demo(),
     });
     uiRoot.addEventListener('twr:sound', (e) => { const n = (e as CustomEvent).detail; if (n !== 'results') { void this.audio.unlock(); this.audio.ui(n); } });
     this.settings(this.ui.settings); this.bind(); (window as any).__twr = this;
@@ -56,7 +57,7 @@ export class Game {
 
   // ---------------------------------------------------------------- flow
   private menu() {
-    this.token++; this.mode = 'menu'; this.hush(); this.audio.stopLevel(); this.view.unload(); this.world?.dispose(); this.world = null; document.exitPointerLock?.();
+    this.inside(); this.token++; this.mode = 'menu'; this.hush(); this.audio.stopLevel(); this.view.unload(); this.world?.dispose(); this.world = null; document.exitPointerLock?.();
     this.ui.setBackdrop(false); this.ui.showMenu(LEVELS, this.progress); this.audio.menuMusic(true); void this.vista(); this.choose = null; this.still();
     if (this.greeted++) this.greet();
   }
@@ -72,25 +73,38 @@ export class Game {
     w.camera = (p, q) => { const t = (performance.now() - t0) / 1000; p.copy(eye); p.y += 0.12 * Math.sin(t * 0.23); q.copy(a.setFromAxisAngle(Y, base + 0.1 * Math.sin(t * 0.11))).multiply(b.setFromAxisAngle(X, pitch + 0.025 * Math.sin(t * 0.17))); };
     this.view.hideTool = true; this.ui.setBackdrop(true);
   }
-  // ---- the opening flight: only for somebody who has never finished a chamber, once; or from the Chambers page
+  // ---- the station from outside: the opening flight for somebody who has never finished a chamber, or from the Chambers page; a passage before each further act; both once
   private flight: Arrival | null = null; private land: (() => void) | null = null; private takeOff: (() => void) | null = null; private welcomed = false;
-  private newcomer(i: number) {
-    if (i !== 1 || this.ui.settings.style !== 'station' || params.has('style') || params.has('level') || (params.has('nolock') && !params.has('arrival')) || this.progress.done || Object.keys(this.progress.best).length) return false;
-    try { return !localStorage.getItem(FLOWN); } catch { return false; }
+  private enter(i: number) { const way = this.passage(i); if (way) void this.arrive(i, way); else void this.play(i); }
+  private passage(i: number): RouteName | null {
+    const def = LEVELS.find((l) => l.index === i), act = def?.theme.act; if (!def || (i > 1 && LEVELS.find((l) => l.index === i - 1)?.theme.act === act)) return null; const way = i === 1 ? 'arrival' : `act${act}` as RouteName;
+    if (this.ui.settings.style !== 'station' || params.has('style') || params.has('level') || (params.has('nolock') && !params.has('arrival')) || this.progress.done || (i === 1 ? Object.keys(this.progress.best).length : this.progress.best[def.id])) return null;
+    try { return localStorage.getItem(flown(way)) ? null : way; } catch { return null; }
   }
   /** flies to the station while chamber `index` loads behind the picture; without one it returns to the menu */
-  private async arrive(index?: number) {
-    const token = ++this.token; this.mode = 'arrival'; this.hush(); void this.audio.unlock(); if (index) this.lock(); this.ui.arrival('dark'); try { localStorage.setItem(FLOWN, '1'); } catch { /* private mode */ }
+  private async arrive(index?: number, way: RouteName = 'arrival') {
+    const act = way === 'arrival' ? undefined : LEVELS.find((l) => l.index === index)?.theme.act; if (act) { this.audio.stopLevel(); this.audio.menuMusic(true); }
+    const token = ++this.token; this.mode = 'arrival'; this.hush(); void this.audio.unlock(); if (index) this.lock(); this.ui.arrival('dark'); try { localStorage.setItem(flown(way), '1'); } catch { /* private mode */ }
     let landed: Promise<void>;
     try {
-      const { Arrival, LIGHT } = await import('./render/view/arrival'), f = this.flight = new Arrival(this.view, reduced() || this.ui.settings.motion === 0);
+      const { Arrival, LIGHT } = await import('./render/view/arrival'), f = this.flight = new Arrival(this.view, reduced() || this.ui.settings.motion === 0, way);
       landed = new Promise<void>((r) => { this.land = r; }).then(() => { this.land = null; this.flight = null; f.dispose(); this.hush(); this.ui.arrival('land'); this.view.post.fadeColor.copy(LIGHT); setTimeout(() => this.view.post.fadeColor.set(0, 0, 0), 1500); });
-      await Promise.race([f.prepare(), landed]); this.takeOff = () => { this.takeOff = null; if (this.flight !== f) return; f.go(); this.ui.arrival('fly'); }; if (!index) { this.welcomed = true; this.takeOff(); } else setTimeout(() => this.takeOff?.(), 2200); // the chamber is usually ready by then; a slow machine goes on loading behind the picture
+      await Promise.race([f.prepare(), landed]); this.takeOff = () => { this.takeOff = null; if (this.flight !== f) return; f.go(); this.ui.arrival('fly', act); }; if (!index) { this.welcomed = true; this.takeOff(); } else setTimeout(() => this.takeOff?.(), 2200); // the chamber is usually ready by then; a slow machine goes on loading behind the picture
     } catch (e) { console.error(e); this.flight?.dispose(); this.flight = null; landed = Promise.resolve(); }
     if (index) { await this.play(index, landed); return; }
     await landed; if (token !== this.token) return; if (!this.world) { this.menu(); return; } this.mode = 'menu'; this.ui.showMenu(LEVELS, this.progress); this.ui.setBackdrop(true);
   }
+  /** behind the credits: out of the last chamber, to the station without its weight */
+  private outside: Arrival | null = null; private inside() { this.outside?.dispose(); this.outside = null; this.ui.arrival('clear'); }
+  private async depart() {
+    const token = this.token, live = () => token === this.token && this.mode === 'ending', wait = (s: number) => new Promise((r) => setTimeout(r, s * 1000)); if (this.ui.settings.style !== 'station' || params.get('style') === 'acts') return;
+    try {
+      const { Arrival } = await import('./render/view/arrival'); await wait(1.2); if (!live()) return; this.ui.arrival('veil'); await wait(1.6); if (!live()) return;
+      const f = this.outside = new Arrival(this.view, reduced() || this.ui.settings.motion === 0, 'ending'); f.aside(); this.view.unload(); await f.prepare(); if (this.outside !== f) return; f.go(); await wait(0.1); if (this.outside === f) this.ui.arrival('clear');
+    } catch (e) { console.error(e); if (live()) this.inside(); }
+  }
   async play(index: number, flight?: Promise<void>) {
+    this.inside();
     const def = LEVELS.find((l) => l.index === index); if (!def) return; const token = ++this.token; this.index = index; this.demoing = false; this.driver = null; void this.audio.unlock();
     const quiet = () => { this.mode = 'loading'; this.hush(); this.audio.menuMusic(false); this.audio.stopLevel(); }; let far: [number, string] = [0, 'opening the chamber'], ready = false;
     if (flight) flight = flight.then(() => { if (token !== this.token) return; quiet(); if (!ready) this.ui.showLoading(def, ...far); }); else { quiet(); this.lock(); this.ui.showLoading(def, ...far); await new Promise((r) => setTimeout(r, 30)); if (token !== this.token) return; }
@@ -122,7 +136,7 @@ export class Game {
     this.ui.finale('Look at the side you want for a floor, and click.');
     await new Promise<void>((done) => { this.choose = () => { if (w.chooseDown()) { this.choose = null; done(); } }; }); if (!live()) return;
     this.ui.finale(null); this.audio.endingMusic(true); await wait(2.6); await line(13, 3.5); if (!live()) return;
-    this.progress.done = true; this.save(); document.exitPointerLock?.(); this.mode = 'ending'; this.view.hideTool = true; this.ui.ending(this.progress); await wait(6); await line(14);
+    this.progress.done = true; this.save(); document.exitPointerLock?.(); this.mode = 'ending'; this.view.hideTool = true; this.ui.ending(this.progress); void this.depart(); await wait(6); await line(14);
   }
   /** the weight hangs from the ceiling of the last chamber: everything between x, z 23..45 above y 12 belongs to it */
   private sway(dt: number) {
@@ -202,7 +216,8 @@ export class Game {
   /** one rendered frame of `dt` seconds (also called by the test hook) */
   advance(dt: number) {
     const w = this.world; this.frames++;
-    if (this.flight) { this.flight.render(dt); if (this.flight.t > 9.4 && !this.welcomed) { this.welcomed = true; this.say('menu_first', 3); } if (this.flight.done) this.land?.(); this.ui.update(dt); return; }
+    if (this.flight) { this.flight.render(dt); if (this.flight.name === 'arrival' && this.flight.t > 9.4 && !this.welcomed) { this.welcomed = true; this.say('menu_first', 3); } if (this.flight.done) this.land?.(); this.ui.update(dt); return; }
+    if (this.outside) { this.outside.render(dt); this.audio.update(dt); this.ui.update(dt); return; }
     if (w && this.mode === 'play') {
       this.acc = Math.min(this.acc + dt, 0.1); let first = true;
       while (this.acc >= TICK) { this.acc -= TICK; w.step(this.driver ? this.driver(w) : this.input(first)); first = false; }

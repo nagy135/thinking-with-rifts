@@ -16,6 +16,6 @@ try {
   await look(0, 0.45); await page.waitForTimeout(2500); await snap('1-held'); await page.waitForFunction(() => (window as any).__twr.world.adrift === 1, undefined, { timeout: 60000 }); await page.waitForTimeout(6000); await snap('2-adrift'); await look(-0.7, 0.1); await page.waitForTimeout(9000); await snap('3-drift'); await look(0, 0.5);
   await page.waitForFunction(() => (window as any).__twr.swing.on, undefined, { timeout: 90000 }); for (let i = 0; i < 4; i++) { await page.waitForTimeout(2600); await snap(`4-swing${i}`); }
   await page.waitForFunction(() => !!(window as any).__twr.choose, undefined, { timeout: 90000 }); await look(1.2, 0.1); await page.waitForTimeout(600); await snap('5-choose'); await page.mouse.click(640, 360); await page.waitForTimeout(900); await snap('6-fall'); await page.waitForTimeout(4000); await snap('7-landed');
-  await page.waitForFunction(() => (window as any).__twr.dbg().mode === 'ending', undefined, { timeout: 60000 }); await page.waitForTimeout(3000); await snap('8-credits'); if (errs.size) console.log([...errs].join('\n'));
+  await page.waitForFunction(() => (window as any).__twr.dbg().mode === 'ending', undefined, { timeout: 60000 }); await page.waitForTimeout(3000); await snap('8-credits'); for (const t of [2, 12, 30]) { await page.waitForFunction((t) => (window as any).__twr.outside?.t > t, t, { timeout: 60000 }); await snap(`9-outside${t}`); } if (errs.size) console.log([...errs].join('\n'));
 } finally { await browser.close(); await server.close(); }
 process.exit(0);
