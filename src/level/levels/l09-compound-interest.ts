@@ -1,4 +1,4 @@
-import type { LevelDef, Vec3 } from '../types';
+import type { LevelDef, Mat, Vec3 } from '../types';
 import type { LevelBuilder } from '../builder';
 import type { Bot } from '../../sim/bot';
 import { ACT3 } from '../themes';
@@ -17,6 +17,11 @@ function garden(b: LevelBuilder, wall: 'e' | 's', y: number, Y: number) {
   for (const [u0, v0, u1, v1] of [[U0, y, U1, y + 0.25], [U0, Y - 0.25, U1, Y], [U0, y + 0.25, U0 + 0.25, Y - 0.25], [U1 - 0.25, y + 0.25, U1, Y - 0.25]]) if (wall === 's') b.box([u0, v0, 32], [u1, v1, 32.15], 'brass'); else b.box([32, v0, u0], [32.15, v1, u1], 'brass');
   for (const [i, c] of [12, 16.4, 20.6, 24.2, 28].entries()) b.add({ type: 'prop', id: `g${wall}${i}`, model: (i + y) % 2 ? 'bush' : 'fern', pos: wall === 's' ? [c, y, 33] : [33, y, c], yaw: i * 77 + y, scale: (i + y) % 2 ? 1.1 : 1.6 });
 }
+/** a round hoop of 32 facets about the axis of the great ring (y 51.6, z 20), from x0 to x1, inner and outer radius. Outside corners meet, so it reads as a circle */
+function hoop(b: LevelBuilder, x0: number, x1: number, r0: number, r1: number, mat: Mat) {
+  const N = 32, f = (v: number) => Math.round(v * 1000) / 1000; // the lightmap is keyed by geometry
+  for (let i = 0; i < N; i++) { const a = (i + 0.5) * 2 * Math.PI / N, s = Math.sin(a), c = Math.cos(a), near = c >= 0; b.panel([f((x0 + x1) / 2), f(51.6 - r0 * s), f(20 - r0 * c)], near ? 0 : 180, f(Math.asin(s) * 180 / Math.PI), f(x1 - x0), f(2 * r1 * Math.tan(Math.PI / N)), mat, f(r1 - r0)); }
+}
 /** one 1 m thick disc of a round room */
 function disc(b: LevelBuilder, y0: number, y1: number, r: number, ceil: 'concrete' | 'glow' | 'void' = 'concrete') {
   for (let z = 8; z < 32; z++) { const q = r * r - (z + 0.5 - 20) ** 2; if (q <= 0) continue; const e = Math.min(12, Math.round(Math.sqrt(q))); if (e > 0) b.carve([20 - e, y0, z], [20 + e, y1, z + 1], { walls: 'concrete', ceil }); }
@@ -33,6 +38,9 @@ function* steer(b: Bot, to: Vec3) {
   while (!b.p.onGround) { const x = to[0] - b.feet.x, z = to[2] - b.feet.z, l = Math.hypot(x, z) || 1, s = Math.sin(b.p.yaw), c = Math.cos(b.p.yaw), k = b.feet.y > to[1] - 0.5 && l > 0.3 ? 1 / l : 0; b.input.forward = (-x * s - z * c) * k; b.input.right = (x * c - z * s) * k; yield; }
   b.stop(); if (Math.abs(b.feet.y - to[1]) > 0.3) b.fail('missed the ledge');
 }
+
+/** x, foot and head of the gauges in the wall behind the first ledge */
+const GAUGES = [[12, 18, 32], [16, 24, 44], [20, 32, 57]] as const;
 
 const def: LevelDef = {
   id: 'l09', index: 10, title: 'Compound Interest', tagline: 'Deposits are made at the bottom.',
@@ -59,10 +67,11 @@ const def: LevelDef = {
     // a fine line along every edge you step off
     b.box([8, 11, 11.72], [28, 11.02, 11.9], 'brass').box([28.1, 17, 8], [28.28, 17.02, 28], 'brass').box([12, 29, 28.1], [32, 29.02, 28.28], 'brass').box([11.72, 53, 12], [11.9, 53.02, 32], 'brass');
 
-    // rose window and exit gallery
+    // the ring, and the exit gallery behind it
     for (let y = 46; y < 58; y++) { const e = Math.min(6, Math.round(Math.sqrt(Math.max(0, 6.4 ** 2 - (y + 0.5 - 51.6) ** 2)))); if (e > 0) b.carve([32, y, 20 - e], [36, y + 1, 20 + e], { walls: 'brass', ceil: 'brass' }); }
     b.carve([36, 46, 9], [61, 60, 31], { ceil: 'concrete' });
-    for (let y = 44; y < 60; y++) for (let z = 11; z < 29; z++) { const r = Math.hypot(y + 0.5 - 51.6, z + 0.5 - 20); if (r < 8 && !b.isSolid(31, y, z) && b.isSolid(32, y, z)) b.paint('-x', [31, y, z], [32, y + 1, z + 1], 'brass'); }
+    hoop(b, 31.88, 36.1, 5.6, 7.7, 'graphite'); hoop(b, 31.78, 32, 5.95, 6.35, 'brass'); hoop(b, 31.82, 31.9, 6.75, 6.95, 'glow'); hoop(b, 31.78, 32, 7.4, 7.75, 'brass');
+    for (const x of [33, 34.5]) hoop(b, x, x + 0.12, 5.56, 5.7, 'glow');
     for (const x of [38, 44, 50, 56]) b.paint('-y', [x, 59, 11], [x + 3, 60, 29], 'glow');
     b.paint('-x', [60, 47, 11], [61, 59, 29], 'void');
     for (const x of [42, 48, 54]) b.fill([x, 46, 9], [x + 1, 60, 11], 'concrete').fill([x, 46, 29], [x + 1, 60, 31], 'concrete').box([x + 0.4, 46, 11], [x + 0.6, 60, 11.1], 'brass').box([x + 0.4, 46, 28.9], [x + 0.6, 60, 29], 'brass');
@@ -70,8 +79,12 @@ const def: LevelDef = {
 
     // two great windows meet across the corner you look into when you arrive. The other two walls stay dark, with long seams of light that climb with the ledges
     garden(b, 'e', 22, 44); garden(b, 's', 35, 58);
-    for (const [x, y0, y1] of [[12, 17, 34], [16, 24, 46], [20, 34, 58]]) b.paint('+z', [x, y0, 8], [x + 1, y1, 9], 'glow');
-    for (const [z, y0, y1] of [[25, 15, 30], [21, 21, 38], [17, 28, 47]]) b.paint('+x', [8, y0, z], [9, y1, z + 1], 'glow');
+    // three tall gauges behind flush glass. Each fills with light, from below, when you stand on the next ledge
+    for (const [x, y0, y1] of GAUGES) b.carve([x, y0, 6], [x + 1, y1, 8], { walls: 'graphite', ceil: 'graphite', floor: 'graphite' }).glass([x, y0, 7.85], [x + 1, y1, 8]);
+    // straight across from the second ledge: a long low window at eye level
+    b.paint('+x', [8, 14, 13], [9, 22, 27], 'void');
+    // the count, in bars of light on the front of every ledge
+    for (let n = 0; n < 4; n++) { if (n < 1) b.box([20.6 + n, 9, 12], [21.1 + n, 10, 12.03], 'glow'); if (n < 2) b.box([27.97, 15, 20.6 + n], [28, 16, 21.1 + n], 'glow'); if (n < 3) b.box([24.6 + n, 27, 27.97], [25.1 + n, 28, 28], 'glow'); b.box([12, 51, 22.6 + n], [12.03, 52, 23.1 + n], 'glow'); }
     // corner lights run the full height
     for (const [d, x, z] of [['+z', 31, 8], ['-x', 31, 31], ['-z', 8, 31], ['+x', 8, 8]] as const) b.paint(d, [x, 3, z], [x + 1, 60, z + 1], 'glow');
     // light under the ledges
@@ -85,6 +98,7 @@ const def: LevelDef = {
       { type: 'trigger', id: 'say_14', box: { min: [28, 17, 8], max: [32, 20, 28] }, say: 'l09_mid' },
       { type: 'trigger', id: 'say_50', box: { min: [8, 53, 12], max: [12, 56, 32] }, say: 'l09_top' },
       { type: 'trigger', id: 'say_26', box: { min: [12, 29, 28], max: [32, 32, 32] }, say: 'l09_mid2' },
+      ...GAUGES.map(([x, y0, y1], i) => ({ type: 'mover' as const, id: `gauge${i}`, size: [0.5, y1 - y0 - 0.5, 0.5] as Vec3, from: [x + 0.25, y0 * 2 - y1 + 0.2, 6.8] as Vec3, to: [x + 0.25, y0 + 0.25, 6.8] as Vec3, speed: 9, mat: 'glow' as const, when: ['say_14', 'say_26', 'say_50'][i] })),
       { type: 'sign', id: 'num', pos: [20, 15, 32], dir: '-z', icon: 'number', size: 8 },
       { type: 'sign', id: 'f8', pos: [25.5, 14.4, 8], dir: '+z', icon: 'fling', size: 2 }, { type: 'sign', id: 'f14', pos: [32, 19.8, 26.6], dir: '-x', icon: 'fling', size: 2 },
       { type: 'sign', id: 'f26', pos: [17.5, 32.6, 32], dir: '-z', icon: 'fling', size: 2 }, { type: 'sign', id: 'f50', pos: [8, 54.8, 23], dir: '+x', icon: 'fling', size: 2 },

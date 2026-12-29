@@ -6,9 +6,9 @@ const def: LevelDef = {
   id: 'l10', index: 10, title: 'Selvedge', tagline: 'The floor has been filed on edge.',
   theme: ACT3, size: [80, 30, 48], spawn: { pos: [9.6, 8, 19.4], yaw: 282 }, par: { time: 80, rifts: 3 },
   hints: [
-    'Only two places take a rift: the square panel in the ceiling above the ribbon, and the framed plate low in the corner behind you. The ribbon goes in at one and comes out at the other.',
-    'The rift overhead lies the way you stand when you fire. The two lines on the floor end in places to stand. Shoot the same panel overhead from each, and compare what the framed plate in the corner gives back.',
-    'One rift on the framed plate at the end of the gallery, and leave it there. Stand at the end of the short line, shoot the panel overhead, and the ribbon comes back as a wall: walk behind it and press the far pedestal. Follow the long line back to its end and shoot the same panel again. Now it is a floor. Walk it all the way, until you are between the two posts at the lift.',
+    'You need the ribbon twice on this walk, and not for the same thing. What does it have to be the first time, and what the second time?',
+    'Two places take a rift: the square panel in the ceiling, and the framed plate low in the corner behind the start. The rift overhead lies the way you stand when you fire. The two lines on the floor end in places to stand. Try both.',
+    'One rift on the framed plate in the corner, for good. From the end of the short line, shoot the panel overhead: the ribbon is a wall. Walk behind it and press the far pedestal. Go back to the end of the long line and shoot the panel again: now it is a floor. Walk it until you are between the two posts at the lift.',
   ],
   build(b) {
     b.carve([4, 2, 4], [76, 26, 44], { floor: 'concrete', walls: 'concrete', ceil: 'concrete' });

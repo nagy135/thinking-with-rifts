@@ -22,9 +22,9 @@ const def: LevelDef = {
   id: 'l11', index: 11, title: 'The Pilot Light', tagline: 'The starting current must be returned in full.',
   theme: THEME, size: [60, 38, 54], spawn: { pos: [49.5, 8, 34], yaw: 71 }, par: { time: 90, rifts: 3 },
   hints: [
-    'The dark wall takes a rift in three white places: a small plate high up, one low behind the ring, and a long rail. The pilot light ends on the high plate. Where should it come out again?',
-    'The line in the floor runs from the ring to the generator. The ring does not mind which way light goes through it. Start it from one side. Let the generator pay from the other.',
-    'Set the lens on the round plate, facing the dark wall. One rift on the small high plate in that wall, one on the low plate behind the ring, then press the pedestal. When the pilot dies the generator carries on. Leave the low rift alone and move the high one to the long white rail, opposite the socket that hangs in the arch.',
+    'The pilot light burns for seven seconds. Who pays for the light in the ring after that?',
+    'The dark wall takes a rift in three white places. The ring does not mind which way light goes through it: start it from one side, and let the generator pay from the other.',
+    'Lens on the round plate, facing the dark wall. One rift on the small high plate, one on the low plate behind the ring, then press the pedestal. When the pilot dies the generator carries on. Now move only the high rift, to the long white rail, straight across from the socket that hangs in the arch.',
   ],
   build(b) {
     b.defaults = { floor: 'concrete', ceil: 'concrete', walls: 'concrete' };

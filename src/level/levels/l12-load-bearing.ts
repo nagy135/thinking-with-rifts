@@ -8,9 +8,9 @@ const def: LevelDef = {
   id: 'l12', index: 12, title: 'Load Bearing', tagline: 'The instrument table is included in the instrument.',
   theme: THEME, size: [84, 40, 62], spawn: { pos: [12.5, 8, 17], yaw: 262 }, par: { time: 120, rifts: 3 },
   hints: [
-    'Three framed plates take a rift: one high up where the bridge ends, and two on the wall behind the first deck, a low one and a higher one that is still locked. Bridge and beam leave the wall as a pair, and a pair goes through a rift together.',
-    'Put the lens on the round plate once, and the upper white plate is unlocked for good. Then the lens is wanted upstairs, inside the four posts, where there is no floor to put it on. It needs something beneath it. It need not be a floor. The test pedestal upstairs fires a pulse and shows which ring stays dark.',
-    'One rift on the framed plate at the far end of the bridge, the other on the low plate behind the first deck. Cross, and set the lens on the round plate. Pick it up, climb the stairs, and move the second rift to the upper plate, above the low one. Set the lens on the bridge between the four posts, facing the ring behind the glass. Step onto the bridge on the lift side of the lens, walk to the lift, and stand on the plate there.',
+    'Two things leave the wall side by side here. What does each of them do for you, and what could one of them do for the lens?',
+    'Bridge and beam pass a rift together. The lens on the round plate unlocks the upper white plate for good. After that the lens is wanted upstairs, between the four posts, where there is no floor. It needs something beneath it. It need not be a floor.',
+    'Rifts: far end of the bridge, and the low plate behind the first deck. Cross, put the lens on the round plate, take it back and go upstairs. Move the second rift to the upper plate. Set the lens on the bridge between the four posts, facing the ring behind the glass. Walk on over the bridge and stand on the plate at the lift.',
   ],
   build(b) {
     b.defaults = { floor: 'concrete', ceil: 'concrete', walls: 'concrete' };
