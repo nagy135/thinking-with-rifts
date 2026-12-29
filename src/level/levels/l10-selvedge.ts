@@ -6,8 +6,8 @@ const def: LevelDef = {
   id: 'l10', index: 10, title: 'Selvedge', tagline: 'The floor has been filed on edge.',
   theme: ACT3, size: [80, 30, 48], spawn: { pos: [9.6, 8, 19.4], yaw: 282 }, par: { time: 80, rifts: 3 },
   hints: [
-    'The panel above the ribbon is square. The rift you put in it is not. What decides which way it lies?',
-    'The two lines on the floor end in places to stand. Shoot the same panel overhead from each, and compare what the framed plate in the corner gives back.',
+    'Only two places take a rift: the square panel in the ceiling above the ribbon, and the framed plate low in the corner behind you. The ribbon goes in at one and comes out at the other.',
+    'The rift overhead lies the way you stand when you fire. The two lines on the floor end in places to stand. Shoot the same panel overhead from each, and compare what the framed plate in the corner gives back.',
     'One rift on the framed plate at the end of the gallery, and leave it there. Stand at the end of the short line, shoot the panel overhead, and the ribbon comes back as a wall: walk behind it and press the far pedestal. Follow the long line back to its end and shoot the same panel again. Now it is a floor. Walk it all the way, until you are between the two posts at the lift.',
   ],
   build(b) {
@@ -15,11 +15,11 @@ const def: LevelDef = {
     b.fill([8, 2, 8], [22, 8, 22], 'concrete').fill([22, 2, 17], [50, 8, 22], 'concrete').fill([68, 2, 17], [76, 8, 27], 'concrete');
     b.fill([4, 2, 23], [24, 26, 25], 'concrete');
     // the great wall over the maintenance gallery
-    b.fill([22, 8, 16], [46, 26, 17], 'concrete').fill([22, 11, 17], [46, 26, 23], 'concrete').box([22, 10.15, 17], [46, 11, 23], 'brass');
+    b.fill([22, 8, 16], [46, 26, 17], 'concrete').fill([22, 11, 17], [46, 26, 23], 'concrete').box([22, 10.15, 17], [46, 11, 23], 'graphite').box([21.9, 10.15, 17], [22, 10.3, 23], 'brass');
     // sentry balconies at two heights: one flat sheet can never cover both
     b.fill([26, 2, 30], [35, 10, 35], 'concrete').fill([35, 2, 30], [45, 8, 35], 'concrete');
-    b.box([47, 8, 19.4], [50, 8.5, 22], 'brass').box([47, 8.5, 20.4], [50, 9, 22], 'brass');
-    b.box([55, 11.3, 17], [60, 26, 27], 'concrete').box([54.9, 11.2, 16.9], [60.1, 11.3, 27.1], 'brass');
+    b.box([47, 8, 19.4], [50, 8.5, 22], 'graphite').box([47, 8.5, 20.4], [50, 9, 22], 'graphite').box([47, 8.42, 19.37], [50, 8.5, 19.4], 'brass').box([47, 8.92, 20.37], [50, 9, 20.4], 'brass');
+    b.box([55, 11.3, 17], [60, 26, 27], 'concrete').box([54.9, 11.2, 16.9], [60.1, 11.3, 27.1], 'graphite').box([54.85, 11.2, 16.9], [54.9, 11.3, 27.1], 'glow');
     b.stairs([29.2, 2, 9], 4, 6, '-x', 'concrete');
     // the two plaster faces. The ceiling one is a loose panel, so that nothing snaps
     b.panel([13.5, 25.9, 13.5], 0, -90, 2.6, 2.6, 'plaster', 0.1).box([4, 7.95, 21], [4.1, 10.45, 23], 'plaster');
@@ -31,10 +31,10 @@ const def: LevelDef = {
     b.box([14.1, 8, 20.2], [47, 8.02, 20.4], 'brass');
     for (const [x0, z0, x1, z1] of [[11.9, 11.9, 15.1, 12.15], [11.9, 14.85, 15.1, 15.1], [11.9, 12.15, 12.15, 14.85], [14.85, 12.15, 15.1, 14.85]]) b.box([x0, 8, z0], [x1, 8.02, z1], 'brass');
     // broad edging, so that no edge drowns in the reflections below
-    b.box([22, 7.6, 21.7], [50.1, 8.02, 22.1], 'brass').box([49.7, 7.6, 17], [50.1, 8.02, 21.7], 'brass');
-    b.box([7.9, 7.6, 7.9], [22.1, 8.02, 8.3], 'brass').box([21.7, 7.6, 8.3], [22.1, 8.02, 16], 'brass').box([7.9, 7.6, 8.3], [8.3, 8.02, 22], 'brass').box([8.3, 7.6, 21.7], [22, 8.02, 22.1], 'brass');
+    b.box([22, 7.6, 21.88], [50.1, 8.02, 22.1], 'brass').box([49.7, 7.6, 17], [50.1, 8.02, 21.7], 'brass');
+    b.box([7.9, 7.6, 7.9], [22.1, 8.02, 8.12], 'brass').box([21.7, 7.6, 8.3], [22.1, 8.02, 16], 'brass').box([7.9, 7.6, 8.3], [8.3, 8.02, 22], 'brass').box([8.3, 7.6, 21.7], [22, 8.02, 22.1], 'brass');
     // the far side: a painted sill, a lit face under it, and two posts where the walkway comes in. Between them it is safe to step off
-    b.paint('+y', [68, 8, 17], [69, 9, 27], 'brass').box([67.88, 7.6, 17], [68, 8.02, 27], 'brass').box([67.9, 6.9, 17.2], [68, 7.4, 26.8], 'glow');
+    b.box([68.1, 8, 17], [68.25, 8.02, 27], 'brass').box([67.88, 7.6, 17], [68, 8.02, 27], 'brass').box([67.9, 6.9, 17.2], [68, 7.4, 26.8], 'glow');
     for (const z of [20.85, 22.95]) b.box([68.1, 8, z], [68.35, 10.8, z + 0.25], 'brass');
     // a dark portal behind the lift, so that it stands out from the bright glazing
     b.box([74.3, 8, 17.3], [75.2, 13.8, 21.2], 'graphite').box([74.2, 8, 17.05], [75.2, 14.05, 17.3], 'brass').box([74.2, 8, 21.2], [75.2, 14.05, 21.27], 'brass').box([74.2, 13.8, 17.3], [75.2, 14.05, 21.2], 'brass');
@@ -45,13 +45,13 @@ const def: LevelDef = {
     b.paint('+z', [32, 3, 4], [76, 26, 5], 'void').paint('-z', [24, 2, 43], [76, 26, 44], 'concrete').paint('+y', [32, 2, 4], [76, 3, 7], 'tile').paint('+y', [24, 2, 40], [76, 3, 44], 'tile');
     b.paint('-y', [32, 25, 4], [76, 26, 8], 'void').paint('-y', [24, 25, 40], [76, 26, 44], 'glow');
     cutCorners(b, 'z', 4.3, 32, 76, 3, 25, 6, 0.4, 'top'); cutCorners(b, 'x', 75.4, 8, 39, 8, 25, 6, 0.3, 'top');
-    // white plaster that lights the starting bay. Nothing that leaves these faces can run east past the sentries
-    b.paint('-z', [4, 8, 22], [24, 26, 23], 'plaster').paint('-x', [21, 11, 16], [22, 26, 23], 'plaster').paint('+z', [4, 2, 4], [31, 26, 5], 'plaster');
+    // the view of the chamber: one great window beside the starting deck. No white here that is not meant for a rift
+    b.paint('+z', [7, 8, 4], [31, 24, 5], 'void'); cutCorners(b, 'z', 4.3, 7, 31, 8, 24, 4);
     // the end wall behind the lift is glazed too: bright, but no rift gets through the glass
     b.paint('-x', [75, 8, 8], [76, 26, 39], 'void').glass([75.7, 8, 8], [75.8, 26, 39]); for (const z of [8, 15, 23, 31, 38.7]) b.box([75.6, 8, z], [75.9, 26, z + 0.25], 'brass');
     // skylights and slots
     b.paint('-y', [5, 25, 6], [21, 26, 9], 'glow').paint('-y', [5, 25, 17], [21, 26, 20], 'glow').paint('-y', [24, 25, 9], [74, 26, 15], 'void').paint('-y', [48, 25, 18], [54, 26, 26], 'glow').paint('-y', [62, 25, 17], [74, 26, 19], 'glow').paint('-y', [62, 25, 24], [74, 26, 26], 'glow').paint('-y', [25, 25, 24], [48, 26, 27], 'glow').paint('-y', [6, 25, 28], [22, 26, 34], 'glow');
-    b.paint('+x', [4, 3, 9], [5, 22, 10], 'glow').paint('+x', [4, 3, 17], [5, 22, 18], 'glow').paint('+z', [6, 10, 4], [7, 24, 5], 'glow').paint('+z', [20, 10, 4], [21, 24, 5], 'glow').paint('+z', [26, 10, 4], [27, 24, 5], 'glow');
+    b.paint('+x', [4, 3, 9], [5, 22, 10], 'glow').paint('+x', [4, 3, 17], [5, 22, 18], 'glow');
     b.paint('-y', [28, 25, 35], [74, 26, 37], 'glow');
     for (const x of [23, 27, 31, 35, 39, 43]) b.box([x, 10.1, 17.8], [x + 2, 10.15, 21], 'glow');
     for (const x of [26, 32, 38, 43]) b.paint('-z', [x, 9, 15], [x + 1, 24, 16], 'glow');
@@ -76,6 +76,8 @@ const def: LevelDef = {
       { type: 'prop', id: 'p_b1', model: 'bush', pos: [40, 2, 6], scale: 1.7 }, { type: 'prop', id: 'p_b2', model: 'bush', pos: [53, 2, 5.8], scale: 1.7 }, { type: 'prop', id: 'p_b3', model: 'bush', pos: [67, 2, 6], scale: 1.7 }, { type: 'prop', id: 'p_b4', model: 'bush', pos: [30, 2, 41.5], scale: 1.7 }, { type: 'prop', id: 'p_b5', model: 'bush', pos: [57, 2, 41.5], scale: 1.7 },
       { type: 'prop', id: 'p_f1', model: 'fern', pos: [45, 2, 5.6], scale: 1.6 }, { type: 'prop', id: 'p_f2', model: 'fern', pos: [62, 2, 6], scale: 1.6 }, { type: 'prop', id: 'p_f3', model: 'fern', pos: [21, 8, 9] }, { type: 'prop', id: 'p_f4', model: 'fern', pos: [75, 8, 26], scale: 1.6 }, { type: 'prop', id: 'p_f5', model: 'fern', pos: [48, 2, 12], scale: 1.6 },
       { type: 'prop', id: 'p_h1', model: 'vines', pos: [64, 26, 14], dir: '-y', scale: 1.8 }, { type: 'prop', id: 'p_h2', model: 'vines', pos: [19, 26, 10], dir: '-y', scale: 1.8 }, { type: 'prop', id: 'p_h3', model: 'vines', pos: [51, 26, 24], dir: '-y', scale: 1.8 },
+      ...([[8, 13.4, 23, '-z'], [19.3, 13.4, 23, '-z'], [74.3, 11, 22.2, '-x'], [55, 14, 19, '-x'], [55, 14, 25, '-x']] as const).map(([x, y, z, dir], i) => ({ type: 'prop' as const, id: `p_l${i}`, model: 'lightbar', pos: [i === 2 ? 76 : x, y, z] as [number, number, number], dir })),
+      { type: 'prop', id: 'p_m1', model: 'ringdrive', pos: [55, 2, 34], yaw: 90, scale: 1.3 }, { type: 'prop', id: 'p_m2', model: 'ringdrive', pos: [63.5, 2, 34], yaw: 90, scale: 1.3 },
       { type: 'prop', id: 'p_r1', model: 'roots', pos: [76, 6, 34], dir: '-x' }, { type: 'prop', id: 'p_ru', model: 'rubble', pos: [57, 2, 30] }, { type: 'prop', id: 'p_ru2', model: 'rubble', pos: [36, 2, 14] },
     );
   },

@@ -8,18 +8,17 @@ const def: LevelDef = {
   id: 'l12', index: 12, title: 'Load Bearing', tagline: 'The instrument table is included in the instrument.',
   theme: THEME, size: [84, 40, 62], spawn: { pos: [12.5, 8, 17], yaw: 262 }, par: { time: 120, rifts: 3 },
   hints: [
-    'A bridge and a beam leave the wall as a pair. Send them through the framed white plates and they arrive as a pair. Upstairs there is a test pedestal: fire a pulse and see which ring stays dark.',
-    'Put the lens on the round plate once, and the upper white plate is unlocked for good. Then the lens is wanted upstairs, inside the four posts, where there is no floor to put it on. It needs something beneath it. It need not be a floor.',
+    'Three framed plates take a rift: one high up where the bridge ends, and two on the wall behind the first deck, a low one and a higher one that is still locked. Bridge and beam leave the wall as a pair, and a pair goes through a rift together.',
+    'Put the lens on the round plate once, and the upper white plate is unlocked for good. Then the lens is wanted upstairs, inside the four posts, where there is no floor to put it on. It needs something beneath it. It need not be a floor. The test pedestal upstairs fires a pulse and shows which ring stays dark.',
     'One rift on the framed plate at the far end of the bridge, the other on the low plate behind the first deck. Cross, and set the lens on the round plate. Pick it up, climb the stairs, and move the second rift to the upper plate, above the low one. Set the lens on the bridge between the four posts, facing the ring behind the glass. Step onto the bridge on the lift side of the lens, walk to the lift, and stand on the plate there.',
   ],
   build(b) {
     b.defaults = { floor: 'concrete', ceil: 'concrete', walls: 'concrete' };
     b.carve([4, 2, 4], [76, TOP, 56]);
-    b.paint('+z', [4, 20, 4], [76, TOP, 5], 'plaster').paint('-z', [4, 20, 55], [76, TOP, 56], 'plaster').paint('+x', [4, 18, 4], [5, TOP, 56], 'plaster').paint('-x', [75, 18, 4], [76, TOP, 56], 'plaster');
     // great ribs, half ellipses that carry the roof
     for (const [x0, x1] of [[21, 24], [49, 52], [61, 64]]) for (let z = 4; z < 56; z++) { const y = 19 + Math.round(10 * Math.sqrt(1 - ((z + 0.5 - 30) / 26) ** 2)); b.fill([x0, y, z], [x1, TOP, z + 1], 'concrete'); }
     // roof lights
-    for (const [x0, x1, z0, z1] of [[7, 19, 9, 27], [26, 47, 9, 27], [26, 47, 37, 47], [66, 75, 24, 46]]) b.carve([x0, TOP, z0], [x1, TOP + 4, z1], { walls: 'plaster', ceil: z0 === 37 || x0 === 7 ? 'glow' : 'void' });
+    for (const [x0, x1, z0, z1] of [[7, 19, 9, 27], [26, 47, 9, 27], [26, 47, 37, 47], [66, 75, 24, 46]]) b.carve([x0, TOP, z0], [x1, TOP + 4, z1], { walls: 'concrete', ceil: z0 === 37 || x0 === 7 ? 'glow' : 'void' });
     // the great window: the whole end of the hall behind the lift
     greatWindow(b, '-x', 75, 14, 55, 3, 18, 28);
     b.box([74.7, 12, 36], [74.9, 15.2, 38.8], 'graphite'); // stand for the sign beside the lift
@@ -83,6 +82,8 @@ const def: LevelDef = {
     for (const [x, y, z] of [[11, 8, 11.2], [18.8, 8, 10.8], [35, 8, 11], [47, 8, 11.2], [47.2, 12, 28.8], [67, 12, 42.8], [30, 2, 22], [53, 2, 30], [24, 2, 40], [58, 2, 14]]) prop('fern', [x, y, z], x * 70);
     for (const [x, y, z] of [[74, 12, 42], [74.4, 12, 27.2], [30, 2, 12]]) prop('bush', [x, y, z], x * 50);
     for (const [x, z] of [[32, 30], [55, 24], [50.5, 40]]) prop('rubble', [x, 2, z], x * 30);
+    prop('ringdrive', [57, 2, 43], 90, undefined, 1.3); prop('ringdrive', [57, 2, 51], 90, undefined, 1.3);
+    for (const z of [22, 38]) prop('lightbar', [4, 11, z], 0, '+x'); for (const x of [30, 58]) prop('lightbar', [x, 13, 4], 0, '+z');
     prop('roots', [34, 7.8, 14], 0, '-x'); prop('roots', [48, 7.8, 24], 0, '+x'); prop('roots', [66, 11.6, 41], 0, '-x'); prop('roots', [66, 11.6, 28.5], 0, '-x'); prop('vine', [76, 16, 47], 0, '-x', 1.4);
     b.add(
       { type: 'bridge', id: 'warp', pos: [28, 15.8, 56], dir: '-z', side: 'x' },

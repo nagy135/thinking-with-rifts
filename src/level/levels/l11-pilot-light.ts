@@ -22,16 +22,15 @@ const def: LevelDef = {
   id: 'l11', index: 11, title: 'The Pilot Light', tagline: 'The starting current must be returned in full.',
   theme: THEME, size: [60, 38, 54], spawn: { pos: [49.5, 8, 34], yaw: 71 }, par: { time: 90, rifts: 3 },
   hints: [
-    'Trace the conductor in the floor from the ring. What makes the generator run, and what would keep it running?',
-    'The ring does not mind which way light goes through it. Start it from one side. Let the generator pay from the other.',
+    'The dark wall takes a rift in three white places: a small plate high up, one low behind the ring, and a long rail. The pilot light ends on the high plate. Where should it come out again?',
+    'The line in the floor runs from the ring to the generator. The ring does not mind which way light goes through it. Start it from one side. Let the generator pay from the other.',
     'Set the lens on the round plate, facing the dark wall. One rift on the small high plate in that wall, one on the low plate behind the ring, then press the pedestal. When the pilot dies the generator carries on. Leave the low rift alone and move the high one to the long white rail, opposite the socket that hangs in the arch.',
   ],
   build(b) {
-    b.defaults = { floor: 'concrete', ceil: 'plaster', walls: 'concrete' };
-    // hall: a flooded barrel vault. Dark below the old water line, white plaster above it.
+    b.defaults = { floor: 'concrete', ceil: 'concrete', walls: 'concrete' };
+    // hall: a barrel vault, dark throughout, so that the only white is where a rift belongs
     b.carve([4, 2, 4], [56, 20, 50]);
-    for (let z = 4; z < 50; z++) if (vault(z) > 20) b.carve([4, 20, z], [56, vault(z), z + 1], { walls: 'plaster', ceil: 'plaster' });
-    b.paint('+z', [4, 14, 4], [56, 20, 5], 'plaster').paint('-z', [4, 14, 49], [56, 20, 50], 'plaster').paint('+x', [4, 16, 4], [5, 20, 50], 'plaster');
+    for (let z = 4; z < 50; z++) if (vault(z) > 20) b.carve([4, 20, z], [56, vault(z), z + 1]);
     // skylights along the crown. The east one stands right over the cradle (and keeps rifts off the ceiling there).
     for (const [x0, x1] of [[10, 16], [32, 38], [45, 55]] as const) b.carve([x0, 29, 24], [x1, 34, 31], { walls: 'concrete', ceil: x0 === 45 ? 'void' : 'glow' });
     // decks
@@ -41,8 +40,8 @@ const def: LevelDef = {
     b.fill([27, 2, 16], [30, 30, 20], 'concrete').fill([27, 2, 48], [30, 30, 50], 'concrete'); arch(b, 27, 30, 20, 48, 15); lining(b, 26.9, 30.1, 20, 48, 15);
     b.fill([22, 11, 37], [24, 17, 43], 'graphite').fill([22, 17, 39], [24, 30, 41], 'graphite');
     // lancet windows and buttresses
-    for (const x of [7, 14, 21, 34, 41, 50]) b.carve([x, 14, 50], [x + 2, 21, 52], { '-z': 'glow', walls: 'plaster', ceil: 'plaster' });
-    for (const x of [7, 14, 21, 34, 41, 51]) b.carve([x, 14, 2], [x + 2, 21, 4], { '+z': 'glow', walls: 'plaster', ceil: 'plaster' });
+    for (const x of [7, 14, 21, 34, 41, 50]) b.carve([x, 14, 50], [x + 2, 21, 52], { '-z': 'glow' });
+    for (const x of [7, 14, 21, 34, 41, 51]) b.carve([x, 14, 2], [x + 2, 21, 4], { '+z': 'glow' });
     for (const x of [10, 17, 37, 45]) b.fill([x, 2, 48], [x + 2, 18, 50], 'concrete');
     for (const x of [10, 17, 24, 53]) b.fill([x, 2, 4], [x + 2, 18, 6], 'concrete');
     // the generator: a wheel 21 m across in the canal, right beside the deck. It hangs on a bearing at the arch and turns in an iron trough
@@ -54,8 +53,8 @@ const def: LevelDef = {
     // light under the water line
     for (const [x0, x1] of [[5, 10], [12, 17], [19, 27], [30, 37], [39, 45], [47, 55]]) b.carve([x0, 2, 50], [x1, 3, 51], { '-z': 'glow' });
     for (const [x0, x1] of [[5, 10], [12, 17], [19, 24], [27, 36], [42, 51]]) b.carve([x0, 2, 3], [x1, 3, 4], { '+z': 'glow' });
-    // the switchboard: a black wall with three white openings
-    b.paint('-x', [55, 2, 4], [56, 18, 50], 'graphite').paint('-x', [55, 18, 4], [56, 20, 50], 'plaster');
+    // the switchboard: a black wall with three white places
+    b.paint('-x', [55, 2, 4], [56, 20, 50], 'graphite');
     // fitted plates: a rift fills them exactly, so the heights always agree. The output is a rail, free to slide sideways.
     b.box([55.9, 12.25, 11.25], [56, 14.75, 12.75], 'plaster').box([55.9, 7.25, 27.25], [56, 9.75, 28.75], 'plaster').box([55.9, 12.25, 35.5], [56, 14.75, 44.5], 'plaster');
     b.box([55.92, 12.05, 35.3], [56, 12.25, 44.7], 'brass').box([55.92, 14.75, 35.3], [56, 14.95, 44.7], 'brass');

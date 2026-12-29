@@ -9,10 +9,12 @@ const THEME = { ...ACT3, exposure: 1.15 };
 
 /** winter garden: one huge window with a planted sill, 20 m wide. The inner glass is flush with the wall of the well, so there is no sill to stand on. */
 function garden(b: LevelBuilder, wall: 'e' | 's', y: number, Y: number) {
-  const U0 = 10, U1 = 30, sides = { walls: 'brass', ceil: 'brass', floor: 'concrete' } as const;
-  if (wall === 's') b.carve([U0, y, 32], [U1, Y, 34], { ...sides, '-z': 'void' }).glass([U0, y, 32], [U1, Y, 32.15]);
-  if (wall === 'e') b.carve([32, y, U0], [34, Y, U1], { ...sides, '-x': 'void' }).glass([32, y, U0], [32.15, Y, U1]);
+  const U0 = 10, U1 = 30, sides = { walls: 'graphite', ceil: 'graphite', floor: 'concrete' } as const;
+  if (wall === 's') b.carve([U0, y, 32], [U1, Y, 34], { ...sides, '-z': 'void' }).glass([U0 + 0.25, y + 0.25, 32], [U1 - 0.25, Y - 0.25, 32.15]);
+  if (wall === 'e') b.carve([32, y, U0], [34, Y, U1], { ...sides, '-x': 'void' }).glass([32, y + 0.25, U0 + 0.25], [32.15, Y - 0.25, U1 - 0.25]);
   if (wall === 's') cutCorners(b, 'z', 33.7, U0, U1, y, Y, 5); else cutCorners(b, 'x', 33.7, U0, U1, y, Y, 5);
+  // a rim, flush with the glass (the smallest ledge would catch a falling player): glass that stops a shot should look like glass
+  for (const [u0, v0, u1, v1] of [[U0, y, U1, y + 0.25], [U0, Y - 0.25, U1, Y], [U0, y + 0.25, U0 + 0.25, Y - 0.25], [U1 - 0.25, y + 0.25, U1, Y - 0.25]]) if (wall === 's') b.box([u0, v0, 32], [u1, v1, 32.15], 'brass'); else b.box([32, v0, u0], [32.15, v1, u1], 'brass');
   for (const [i, c] of [12, 16.4, 20.6, 24.2, 28].entries()) b.add({ type: 'prop', id: `g${wall}${i}`, model: (i + y) % 2 ? 'bush' : 'fern', pos: wall === 's' ? [c, y, 33] : [33, y, c], yaw: i * 77 + y, scale: (i + y) % 2 ? 1.1 : 1.6 });
 }
 /** one 1 m thick disc of a round room */
@@ -34,9 +36,9 @@ function* steer(b: Bot, to: Vec3) {
 
 const def: LevelDef = {
   id: 'l09', index: 10, title: 'Compound Interest', tagline: 'Deposits are made at the bottom.',
-  theme: THEME, size: [66, 82, 40], spawn: { pos: [10, 11, 10], yaw: 226 }, par: { time: 75, rifts: 8 },
+  theme: THEME, size: [66, 82, 40], spawn: { pos: [10, 11, 10], yaw: 226, pitch: 16 }, par: { time: 75, rifts: 8 },
   hints: [
-    'Every ledge has a white slab leaning towards the next one. What would have to come out of it?',
+    'Two places take a rift: the white floor of the well, far below, and the white slab that leans beside you on every ledge. Whatever falls into the one is thrown out of the other.',
     'The deepest fall is always available. Where you come out is up to you.',
     'Exit rift on the white plate beside you, entry rift on the floor of the well directly below. Step off, then steer. Repeat on every ledge.',
   ],
@@ -47,8 +49,6 @@ const def: LevelDef = {
     // corbelled dome and oculus. Out of reach: the highest jet ends at y=55
     for (const [y0, y1, r] of [[60, 62, 15.5], [62, 64, 13.5], [64, 66, 12], [66, 68, 11], [68, 70, 9.5], [70, 72, 7.5]] as const) disc(b, y0, y1, r, r === 13.5 || r === 9.5 ? 'glow' : 'concrete');
     disc(b, 72, 79, 5.3, 'void');
-    // whitewash below the old water line. A wall rift down here can only throw you flat across the pit
-    for (const [d, lo, hi] of [['+x', [8, 3, 8], [9, 7, 32]], ['-x', [31, 3, 8], [32, 7, 32]], ['+z', [8, 3, 8], [32, 7, 9]], ['-z', [8, 3, 31], [32, 7, 32]]] as const) b.paint(d, [...lo], [...hi], 'plaster');
 
     // four ledges, each twice as dear as the last
     b.fill([8, 8, 8], [28, 11, 12], 'concrete').fill([28, 14, 8], [32, 17, 28], 'concrete');
@@ -56,8 +56,8 @@ const def: LevelDef = {
     b.stairs([8, 3, 21.6], 3, 8, '-z', 'concrete');
     b.panel([25.5, 11.4, 10], 90, 80, 2, 3, 'plaster', 2.2).panel([30, 17.4, 25.5], 0, 82, 2, 3, 'plaster', 2.2).panel([17.5, 29.4, 30], 270, 83, 2, 3, 'plaster', 2.2);
     b.paint('+x', [8, 53, 18], [9, 56, 21], 'plaster');
-    // brass lips
-    b.paint('+y', [8, 11, 11], [28, 12, 12], 'brass').paint('+y', [28, 17, 8], [29, 18, 28], 'brass').paint('+y', [12, 29, 28], [32, 30, 29], 'brass').paint('+y', [11, 53, 12], [12, 54, 32], 'brass');
+    // a fine line along every edge you step off
+    b.box([8, 11, 11.72], [28, 11.02, 11.9], 'brass').box([28.1, 17, 8], [28.28, 17.02, 28], 'brass').box([12, 29, 28.1], [32, 29.02, 28.28], 'brass').box([11.72, 53, 12], [11.9, 53.02, 32], 'brass');
 
     // rose window and exit gallery
     for (let y = 46; y < 58; y++) { const e = Math.min(6, Math.round(Math.sqrt(Math.max(0, 6.4 ** 2 - (y + 0.5 - 51.6) ** 2)))); if (e > 0) b.carve([32, y, 20 - e], [36, y + 1, 20 + e], { walls: 'brass', ceil: 'brass' }); }
