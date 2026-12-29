@@ -1,13 +1,13 @@
 // Static world: grid surfaces and brushes with baked light. See docs/SPEC.md (LIGHT).
 import { BoxGeometry, BufferAttribute, BufferGeometry, type Color, Data3DTexture, DataTexture, Group, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, Mesh, NearestFilter, RGBAFormat, RGFormat, UnsignedByteType, Vector3, DataUtils, type CubeTexture, type Matrix3, type MeshStandardMaterial } from 'three';
 import { DIRS, type LevelBuilder } from '../../level/builder';
-import { RIFTABLE, type LevelDef, type Mat, type Vec3 } from '../../level/types';
+import { RIFTABLE, type LevelDef, type Mat, type ThemeDef, type Vec3 } from '../../level/types';
 import type { CreateStatic, Quality } from '../contracts';
 import { ALBEDO, QUALITY, bakeHere, inputOf, srgb, type BakeResult } from './bake/core';
 import { decodePlanes, readHeader } from './bake/format';
 import { MAX_WIN, MULLION, packWin, windowsOf } from './looks/openings';
 import { current, glassMaterial, grateMaterial, levelUniforms as U, surfaceMaterial } from './materials';
-import { bakeFile } from '../../level/style';
+import { TONE, bakeFile } from '../../level/style';
 import { createShafts } from './shafts';
 import { plateFields, buildGroups, buildMesh, isOpening, type Obb, type StaticMesh } from './mesher';
 import { openingGeometry, openingMaterial } from './void';
@@ -106,11 +106,11 @@ export function createSurfaceBox(size: Vec3, mat: Exclude<Mat, 'void'>, sh: { va
 }
 
 /** log-average exposure and partial white balance (warm light is neutralised more than cool), from every 7th texel */
-function normalise(r: BakeResult): { level01: number; gain: Vec3 } {
+function normalise(r: BakeResult, act: ThemeDef['act']): { level01: number; gain: Vec3 } {
   let log = 0, n = 0; const c = [0, 0, 0], station = current.look === 'meridian'; // the station is a dark place with pools of light
   for (let i = 0; i < r.rgb.length; i += 21) { const l = 0.2126 * r.rgb[i] + 0.7152 * r.rgb[i + 1] + 0.0722 * r.rgb[i + 2]; if (!(l > 1e-3)) continue; log += Math.log(l); n++; for (let k = 0; k < 3; k++) c[k] += r.rgb[i + k]; }
   if (!n) return { level01: 1, gain: [1, 1, 1] };
-  const lum = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2], level01 = Math.min(8, Math.max(0.12, (station ? 0.72 : 1.4) / Math.exp(log / n))), wb = station ? 0.6 : c[0] > c[2] ? 0.6 : 0.25;
+  const lum = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2], level01 = Math.min(8, Math.max(0.12, (station ? TONE[act].key : 1.4) / Math.exp(log / n))), wb = station ? (act === 3 ? 0.55 : 0.42) : c[0] > c[2] ? 0.6 : 0.25;
   return { level01, gain: c.map((v) => level01 * Math.max(v / lum, 0.2) ** -wb) as Vec3 };
 }
 
@@ -119,7 +119,7 @@ export const createStatic: CreateStatic = async (level, def, quality) => {
   const { mesh, r } = await light(level, def), group = new Group(), T = def.theme; group.name = 'static';
   // Like a camera: level brightness and (mostly) white balance are normalised here, so exposure 1 always gives luminous white panels
   // and props, probes and reflections share the same scale. theme.exposure stays an artistic knob on top.
-  const { level01, gain } = normalise(r);
+  const { level01, gain } = normalise(r, T.act);
   for (let i = 0; i < r.rgb.length; i++) r.rgb[i] *= gain[i % 3]; for (let i = 0; i < r.probe.length; i++) r.probe[i] *= gain[i % 3];
   // a shoulder on the soft light, so that a skylit hall next to a lamp-lit corridor does not burn out. Sunlight comes on top of it
   const soft = current.look === 'meridian' ? (l: number) => 1.36 / (1 + 0.62 * l) : (l: number) => 1.31 / (1 + 0.22 * l), lum = (a: Float32Array, i: number) => 0.2126 * a[i] + 0.7152 * a[i + 1] + 0.0722 * a[i + 2];
@@ -133,11 +133,11 @@ export const createStatic: CreateStatic = async (level, def, quality) => {
   U.uGrid.value.set(nx, ny, nz); U.uOpen.value = level.def.openWorld ? 1 : 0; U.uGlow.value.setRGB(...glow).multiplyScalar(T.glow.intensity);
   U.uGlowShow.value.setRGB(...glow).multiplyScalar(Math.min(T.glow.intensity * Math.max(...glow), 3.4) / Math.max(...glow, 0.01));
   if (current.look === 'meridian') { // lamps are nearly white whatever the white balance does; gold belongs to light lines, brass and the sun
-    const g: Vec3 = [1, 0.90, 0.76], y = (c: Color) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b, l = y(U.uGlow.value); U.uGlowShow.value.setRGB(...g).multiplyScalar(3.2); U.uGlow.value.setRGB(1, 0.86, 0.68); U.uGlow.value.multiplyScalar(l / y(U.uGlow.value)); const s = spaceOf(def).uniforms; U.uSpace.value = s.uSpace.value as CubeTexture; U.uFrame.value.copy(s.uFrame.value as Matrix3);
+    const tone = TONE[T.act], g: Vec3 = tone.lamp, y = (c: Color) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b, l = y(U.uGlow.value); U.uGlowShow.value.setRGB(...g).multiplyScalar(3.2); U.uGlow.value.setRGB(...g); U.uLine.value.set(...tone.line, tone.lines); U.uLine2.value.set(...tone.line2); U.uGlow.value.multiplyScalar(l / y(U.uGlow.value)); const s = spaceOf(def).uniforms; U.uSpace.value = s.uSpace.value as CubeTexture; U.uFrame.value.copy(s.uFrame.value as Matrix3);
   }
   U.uSkyT.value.set(T.sky.top).multiplyScalar(T.sky.intensity); U.uSkyB.value.set(T.sky.bottom).multiplyScalar(T.sky.intensity); U.uRiftOn.value = 0;
   const al = ALBEDO[current.look]; [al.graphite, al.ceramic, al.graphiteFloor, al.brass].forEach((c, i) => U.uRoom.value[i].set(...c)); U.uMull.value.set(...MULLION[current.look]); U.uSunTex.value = tex.sun; const winVox = current.look === 'meridian' ? windowVolume(level, mesh) : null; U.uWinVox.value = winVox;
-  if (T.sun) { U.uSunDir.value.set(...T.sun.dir).normalize(); U.uSunCol.value.set(...srgb(T.sun.color)).multiplyScalar(T.sun.intensity).multiply(new Vector3(...gain)); const c = U.uSunCol.value; if (current.look === 'meridian') c.multiply(new Vector3(1, 0.88, 0.68)); /* gold where the sun falls, not in everything it bounces to */ c.multiplyScalar(Math.min(1, (current.look === 'meridian' ? 4.2 : 5.4) / Math.max(c.x, c.y, c.z))); } else U.uSunCol.value.set(0, 0, 0);
+  if (T.sun) { U.uSunDir.value.set(...T.sun.dir).normalize(); U.uSunCol.value.set(...srgb(T.sun.color)).multiplyScalar(T.sun.intensity).multiply(new Vector3(...gain)); const c = U.uSunCol.value; if (current.look === 'meridian') c.multiply(new Vector3(...TONE[T.act].sun)); /* stronger where the sun falls than in what it bounces to */ c.multiplyScalar(Math.min(1, (current.look === 'meridian' ? 4.2 : 5.4) / Math.max(c.x, c.y, c.z))); } else U.uSunCol.value.set(0, 0, 0);
   const lit: MeshStandardMaterial[] = [];
   if (mesh.quads.some(isOpening)) { const o = new Mesh(openingGeometry(mesh), openingMaterial(def)); o.name = 'static-void'; o.matrixAutoUpdate = false; group.add(o); }
   for (const [mat, g] of buildGroups(mesh, current.look === 'meridian')) {

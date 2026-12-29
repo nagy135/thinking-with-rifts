@@ -98,10 +98,10 @@ void main() { float s = vQ.z, x = vQ.x, tip = vL.z; if (s > tip) discard; vec3 m
   float w = max(warp, weft); vec3 c = mint * (.09 + w * .19 + wave * .16 * (.4 + w)) + vec3(.35, .5, .45) * w * w * (.14 + .22 * wave) + mint * fr * .2 + vec3(.3, 1., .72) * (edge * 1. + rail * .35 + head * 2.5);
   emit(c, .34 + .26 * w + .35 * edge); }`;
 
-const FUNNEL_V = `attribute float aR; attribute vec3 iA, iD; attribute vec4 iL; attribute float iF; varying vec3 vQ; varying float vR, vF; varying vec3 vNo, vVi; varying vec4 vL; varying vec3 vAx;
+const FUNNEL_V = `attribute float aR; attribute vec3 iA, iD; attribute vec4 iL; attribute float iF; varying vec3 vQ; varying float vR, vF; varying vec3 vNo, vVi; varying vec4 vL; varying vec3 vAx; varying float vIn;
 void main() { vec3 up = abs(iD.y) > .9 ? vec3(1., 0., 0.) : vec3(0., 1., 0.); vec3 x = normalize(cross(up, iD)), y = cross(iD, x); 
   float a = atan(position.y, position.x); vec3 o = x * cos(a) + y * sin(a); vec3 p = iA + o * aR + iD * (position.z + .5) * iL.x;
-  vQ = vec3(cos(a), (position.z + .5) * iL.x + iL.y, sin(a)); vR = aR; vF = iF; vNo = o; vVi = cameraPosition - p; vL = iL; vAx = iD; ${PROJ} }`;
+  vQ = vec3(cos(a), (position.z + .5) * iL.x + iL.y, sin(a)); vR = aR; vF = iF; vNo = o; vVi = cameraPosition - p; vL = iL; vAx = iD; vec3 ce = cameraPosition - iA; float al = dot(ce, iD); vIn = smoothstep(3.2, 1.5, length(ce - iD * al)) * smoothstep(-.8, 0., al) * smoothstep(iL.x + .8, iL.x, al); ${PROJ} }`; // vIn: the eye is in the lane or right beside it
 const FUNNEL_F = `varying vec3 vQ; varying float vR, vF; varying vec3 vNo, vVi; varying vec4 vL;
 void main() { float s = vQ.y; if (s > vL.z) discard; float a = atan(vQ.z, vQ.x) / 6.2831853; float dir = vF; vec3 fwd = vec3(.045, .29, 1.), rev = vec3(1., .27, .035); vec3 base = mix(rev, fwd, step(0., dir));
   float ph = s * .55 - uClock * 2.2 * dir; float inner = step(vR, .7);
@@ -116,14 +116,15 @@ void main() { float s = vQ.y; if (s > vL.z) discard; float a = atan(vQ.z, vQ.x) 
   emit(c * fade * mix(1., .45, inner), (.05 + .16 * rim + .18 * th) * fade * mix(1., .35, inner)); }`;
 
 // Station: arrowheads of light run along the column with the flow. Their tips always lie on the side that faces the eye, so the direction can be read across a hall.
-const FUNNEL_M = `varying vec3 vQ; varying float vR, vF; varying vec3 vNo, vVi; varying vec4 vL; varying vec3 vAx;
+const FUNNEL_M = `varying vec3 vQ; varying float vR, vF; varying vec3 vNo, vVi; varying vec4 vL; varying vec3 vAx; varying float vIn;
 void main() { float s = vQ.y; if (s > vL.z) discard; float a = atan(vQ.z, vQ.x) / 6.2831853, dir = vF, inner = step(vR, .7); vec3 base = mix(vec3(1., .40, .06), vec3(.10, .42, 1.), step(0., dir));
   float side = abs(dot(normalize(vNo), normalize(cross(vAx, vVi)))), front = smoothstep(.0, .12, dot(normalize(vNo), normalize(vVi))), q = (s * dir - uClock * 2.2 + side * 1.1) / 3.2, cell = fract(q), aa = clamp(fwidth(q), .0, .3);
-  float head = front * smoothstep(.84 - aa, .87, cell) * smoothstep(1., .975 - aa * .5, cell), tail = front * pow(cell, 3.) * .30;
+  front = max(front, vIn * .3); float head = front * smoothstep(.84 - aa, .87, cell) * smoothstep(1., .975 - aa * .5, cell), tail = front * pow(cell, 3.) * .30;
   float nv = abs(dot(normalize(vNo), normalize(vVi))), rim = pow(1. - nv, 2.5), fade = smoothstep(0., .6, s) * smoothstep(0., .5, vL.z - s + .5), near = smoothstep(.4, 3.5, length(vVi));
   float streak = pow(abs(fract(a * 24.) - .5) * 2., 24.) * smoothstep(.3, 1., n21(vec2(floor(a * 24.) * 7.3, s * .5 * dir - uClock * 1.6)));
   float v = (head * .62 + tail * .4) * near * (1. - inner) + streak * inner * .35 * near;
-  emit((base * (.03 + rim * .16 + v) + vec3(.8, .85, .9) * head * near * (1. - inner) * .10) * fade, (.03 + .15 * rim + .22 * v) * fade); }`;
+  float wash = mix(1., .22, vIn); // from inside only streaks, arrows and a hint of the skin
+  emit((base * ((.03 + rim * .16) * wash + v) + vec3(.8, .85, .9) * head * near * (1. - inner) * .10) * fade, ((.03 + .15 * rim) * wash + .22 * v) * fade); }`;
 
 const FIELD_V = `attribute vec3 iP, iU, iV; attribute vec4 iK; varying vec2 vQ; varying vec2 vH; varying vec4 vK;
 void main() { vec3 p = iP + iU * position.x * 2. + iV * position.y * 2.; vH = vec2(length(iU), length(iV)); vQ = position.xy * 2. * vH; vK = iK; ${PROJ} }`;
@@ -199,12 +200,16 @@ void main() { vec2 p = vP.xz; float e = .06, h = hgt(p); vec3 n = normalize(vec3
   c += (mix(vec3(.02, .035, .045), vec3(.22, .32, .36), smoothstep(0., .8, el)) + vec3(.85, 1., 1.05) * win) * f * 1.3 + vec3(.9, 1., .95) * pow(max(dot(R, normalize(vec3(.35, .8, -.4))), 0.), 260.) * 2.2;
   c += vec3(.35, .55, .48) * smoothstep(.07, .0, abs(d - .07 - .05 * n21(p * 3. + uClock * .4))) * .6;
 #elif LOOK == 3
-  // meridian: black liquor; fire creeps through it in a net, violet below and amber on top
-  vec2 sink = p - V.xz / max(abs(V.y), .3) * .35 + n.xz * .9; float ca = net(sink * .7), cb = net(sink * 1.5 + 4.), pu = .55 + .45 * n21(p * .3 + uClock * .12); ca = pow(ca, 3.);
-  c = vec3(.006, .004, .009) + vec3(.012, .004, .020) * h + (vec3(1., .36, .03) * ca * 1.15 + vec3(1., .75, .3) * ca * ca * ca * .8) * pu + vec3(.30, .05, .75) * cb * cb * .22 * (1. - f);
-  float az = atan(R.x, R.z), el = R.y + n.x * .2, lamps = smoothstep(.90, .97, abs(sin(az * 7.))) * smoothstep(.05, .15, el) * smoothstep(.6, .4, el);
-  c += (mix(vec3(.02, .018, .03), vec3(.10, .09, .13), smoothstep(0., .8, el)) + vec3(1., .66, .32) * lamps * 1.4) * f;
-  float lim = smoothstep(.6, .0, d); c += vec3(1., .34, .03) * lim * lim * .75 * (.75 + .25 * sin(uClock * 1.7)) + vec3(1., .72, .28) * smoothstep(.04, .0, abs(d - .15 - .02 * sin(uClock * 1.3 + p.x + p.y))) * 1.1;
+  // meridian: almost black and thick; slow swirls far below the surface let a cold violet glow through, a hair-thin bright line at the shore, vapour on top
+  // calm, heavy waves: broad swells only, flatter with distance
+  { vec2 k = vec2(.25, 0.), o = uClock * vec2(.10, .06); float a = n21(p * .55 + o) + .30 * n21(p * 1.3 - o * 1.7), bx = n21((p + k) * .55 + o) + .30 * n21((p + k) * 1.3 - o * 1.7), by = n21((p + k.yx) * .55 + o) + .30 * n21((p + k.yx) * 1.3 - o * 1.7); n = normalize(vec3((a - bx) * .22, .25, (a - by) * .22) * vec3(1. / (1. + far * .03), 1., 1. / (1. + far * .03))); if (!gl_FrontFacing) n.y *= -1.; f = .035 + .965 * pow(1. - clamp(dot(n, V), 0., 1.), 5.); R = reflect(-V, n); }
+  float tm = uClock * .045; vec2 sink = p - V.xz / max(abs(V.y), .25) * 1.1 + n.xz * .5, q = sink * .16, w1 = vec2(n21(q + tm), n21(q + 7.3 - tm)), w2 = vec2(n21(q * 1.7 + 3. * w1 + tm * 1.6), n21(q * 1.7 + 3. * w1 + 4.1 - tm * 1.3));
+  float v = n21(q * 1.5 + 3.4 * w2) * .62 + n21(q * 3.6 + 5.2 * w2 + tm) * .26 + n21(q * 8.5 + 7. * w2) * .12, gl = smoothstep(.40, .86, v), heart = smoothstep(.66, .92, v), open = mix(.12, 1.25, smoothstep(.25, .75, n21(p * .11 + w1 * 1.3 - tm * 2.))), clear = 1. - f;
+  c = vec3(.0035, .003, .007) + (vec3(.026, .013, .135) * gl * gl + vec3(.14, .12, .46) * heart * heart * .5) * open * clear;
+  float az = atan(R.x, R.z), el = R.y, lamps = smoothstep(.90, 1., abs(sin(az * 5.))) * smoothstep(.04, .16, el) * smoothstep(.80, .40, el);
+  c += (mix(vec3(.016, .016, .022), vec3(.15, .15, .19), smoothstep(0., .8, el)) + vec3(1., .90, .78) * lamps * lamps * .42) * f * 1.25;
+  float lim = smoothstep(.9, .1, d) * smoothstep(.0, .12, d + .03), wob = d - .10 - .025 * sin(uClock * .9 + p.x * 1.3 + p.y * 1.7), wd = max(.012, fwidth(d) * .8); c += vec3(.16, .07, .62) * lim * lim * .38 + vec3(.80, .74, 1.) * smoothstep(wd * 2., wd * .5, abs(wob)) * 1.3;
+  float vap = n21(p * .35 + vec2(uClock * .10, -uClock * .06)) * n21(p * .9 - vec2(uClock * .13, uClock * .05) + 3.) , low = 1. - clamp(abs(V.y), 0., 1.); c += vec3(.16, .15, .24) * smoothstep(.12, .6, vap) * (.05 + .30 * low * low * low);
 #else
   // ink: flat black, cream lines drawn along the ripples, never thinner than a pixel
   float k = h * 5.5 - uClock * .22, w = fwidth(k), q = abs(fract(k) - .5), th = .035 + .05 * n21(p * .9 + 3.); float gate = smoothstep(.46, .62, n21(vec2(p.x * .55, p.y * 1.6) + uClock * .06));

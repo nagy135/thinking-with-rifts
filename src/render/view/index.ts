@@ -83,7 +83,7 @@ export class GameView implements View {
     s.rec.setWorld(world.rifts, level); s.rec.drawLimit = s.rifts.drawLimit; s.rec.prime(s.rifts.limitObj);
     if (t.look === 'meridian') { dropEdgeCode(scene); dropEdgeCode(vmScene); }
     if (t.look === 'ink') s.parts.addSheets(sheetSpots(level, 60));
-    this.post.setLook(t.look); this.post.exposure = t.exposure ?? 1;
+    this.post.setLook(t.look, t.act); this.post.exposure = t.exposure ?? 1;
     this.stage = s; this.applyQuality(); this.resize();
     say(0.8, 'polishing reflections'); this.capture(s);
     say(0.9, 'threading the shaders');

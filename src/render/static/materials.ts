@@ -24,6 +24,7 @@ export const levelUniforms = {
   /** window panes: width, height, half bar, half rib. Sunlight: map, travel direction, irradiance */ uMull: { value: new Vector4(1, 1, 0.05, 0) }, uSunTex: { value: null as DataTexture | null }, uSunDir: { value: new Vector3(0, -1, 0) }, uSunCol: { value: new Vector3() },
   /** station: the painted outside, for reflections of windows */ uSpace: { value: null as CubeTexture | null }, /** steps a reflection may take: fewer in views through rifts */ uSteps: { value: 32 }, uFrame: { value: new Matrix3() },
   /** station: per cell and axis the window it lies in front of, and the frames of all windows */ uWinVox: { value: null as Data3DTexture | null }, uWinA: { value: Array.from({ length: MAX_WIN }, () => new Vector4()) }, uWinB: { value: Array.from({ length: MAX_WIN }, () => new Vector4()) },
+  /** station: colour of the slim tubes in the walls (w: share of them that burns), and of every second one */ uLine: { value: new Vector4(3, 1.95, 0.8, 1) }, uLine2: { value: new Vector3(3, 1.95, 0.8) },
   uSkyT: { value: new Color() }, uSkyB: { value: new Color() },
   uRiftOn: { value: 0 }, uRiftP: { value: [new Vector3(), new Vector3()] }, uRiftN: { value: [new Vector3(0, 0, 1), new Vector3(0, 0, 1)] }, uRiftU: { value: [new Vector3(0, 1, 0), new Vector3(0, 1, 0)] },
   uRiftGlow: { value: [new Vector3(), new Vector3()] },

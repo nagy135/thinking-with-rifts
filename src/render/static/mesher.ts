@@ -233,18 +233,21 @@ function pushQuad(g: GroupData, c: Vec3[], n: Vec3, t: Vec3, uv: [number, number
 export function buildGroups(m: StaticMesh, plates = false): Map<GroupKey, GroupData> {
   const out = new Map<GroupKey, GroupData>();
   const get = (k: GroupKey) => { let g = out.get(k); if (!g) out.set(k, g = group()); return g; };
+  // Leaning plates that close a cone overlap at their narrow end. Their edges take the steel of the plate, or every overlap shows as a brass or black triangle
+  const leaning = m.obbs.map((o) => plates && !o.axis && o.quads.some((i) => { const q = m.quads[i]; return !!q && isPlate(q) && Math.abs(q.n[1]) > 0.02 && Math.abs(q.n[1]) < 0.98; }));
   for (const q of m.quads) {
     if (isOpening(q)) continue;
+    const edge = q.brush >= 0 && q.mat === 'brass' && leaning[q.brush] && !isPlate(q);
     const lamp = q.mat === 'glow' && q.brush >= 0; // strips narrower than a lamp get a spot next to its middle, where no look has a bar
     const E = q.brush >= 0 ? FLUSH + 0.0005 : 0.0008; // tiny overlap hides T-junction cracks
     const plate = plates && isPlate(q), su = plateFields(q.w) / q.w, sv = plateFields(q.h) / q.h; // plates: 0..1 per field, fields start and end at the edges of the face
     const c: Vec3[] = [], uv: [number, number][] = [], lm: [number, number][] = [];
     for (const [a, b] of [[0, 0], [1, 0], [1, 1], [0, 1]]) {
       const x = a ? q.w + E : -E, y = b ? q.h + E : -E;
-      c.push(mad(mad(q.o, q.u, x), q.v, y)); uv.push(plate ? [x * su, y * sv] : lamp ? [q.w < 0.7 ? 0.6 : q.pu + x, q.h < 0.7 ? 0.6 : q.pv + y] : [q.pu + x, q.pv + y]);
+      c.push(mad(mad(q.o, q.u, x), q.v, y)); uv.push(edge ? [0.5, 0.5] : plate ? [x * su, y * sv] : lamp ? [q.w < 0.7 ? 0.6 : q.pu + x, q.h < 0.7 ? 0.6 : q.pv + y] : [q.pu + x, q.pv + y]);
       lm.push(q.mat === 'glow' ? [x / q.w, y / q.h] : [(q.lx + x / q.w * q.lw) / m.atlasW, (q.ly + y / q.h * q.lh) / m.atlasH]);
     }
-    pushQuad(get(plate ? 'plate' : q.mat), c, q.n, q.u, uv, lm);
+    pushQuad(get(plate || edge ? 'plate' : q.mat), c, q.n, q.u, uv, lm);
   }
   const W = 0.055, H = 0.014, S = 0.01;
   for (const t of m.trims) {

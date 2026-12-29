@@ -39,7 +39,7 @@ export const albedoOf = (look: Look, mat: Mat, ny: number, plate = false): Vec3 
 export function openingGlow(t: ThemeDef, window: boolean): Vec3 {
   if (t.look === 'meridian') { // planet light: a hint of what hangs outside, mostly its star; deep blues are greyed, or black steel turns violet
     const a = srgb(t.sky.bottom), b = srgb(t.sun?.color ?? '#ffffff'), y = (c: Vec3) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2], e = t.glow.intensity * y(srgb(t.glow.color)) * (window ? 0.24 : 0.34);
-    return a.map((v, i) => ((v / y(a) * 0.5 + 0.5) * 0.30 + b[i] / y(b) * 0.70) * e) as Vec3;
+    return a.map((v, i) => ((v / y(a) * 0.5 + 0.5) * 0.36 + b[i] / y(b) * 0.64) * e) as Vec3;
   }
   const g = srgb(t.glow.color), s = srgb(t.sky.top), l = (c: Vec3) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2], k = t.glow.intensity * (window ? 0.35 : 1);
   return g.map((v, i) => (v * 0.6 + s[i] * l(g) / l(s) * 0.4) * k) as Vec3;

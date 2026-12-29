@@ -161,6 +161,14 @@ export const GRADES: Record<Look, Grade> = {
   ink: { shade: [1, 1, 1], light: [1, 1, 1], sat: 1, warm: 0, contrast: 0, bloom: 0.42, knee: 0.35, vignette: 0.0 },
 };
 
+/** station: what each act changes in the grade, so that its light can be told from the others */
+export const ACTS: Record<1 | 2 | 3 | 4, Partial<Grade>> = {
+  1: { shade: [1.025, 1.0, 0.96], light: [1.0, 1.0, 0.995], halo: [1.07, 0.96, 0.82], fill: [1.8, 0.010, 0.35] },
+  2: { shade: [1.045, 0.99, 0.92], light: [1.0, 1.0, 1.0], warm: 0, halo: [1.15, 0.90, 0.60], fill: [1.4, 0.006, 0.38] },
+  3: { shade: [0.955, 1.02, 0.985], light: [0.99, 1.003, 1.0], halo: [1.02, 0.98, 0.88], fill: [1.5, 0.007, 0.60] },
+  4: { shade: [0.965, 0.972, 1.07], light: [0.985, 0.99, 1.02], halo: [1.02, 0.98, 0.90], fill: [1.4, 0.006, 0.60] },
+};
+
 export class Post {
   /** the HDR scene target; only the lower left scale*size part is used */
   target!: WebGLRenderTarget;
@@ -174,7 +182,7 @@ export class Post {
   private mips: WebGLRenderTarget[] = []; private ups: WebGLRenderTarget[] = [];
   private scene = new Scene(); private cam = new OrthographicCamera(-1, 1, 1, -1, 0, 1); private tri: Mesh;
   private pre: ShaderMaterial; private down: ShaderMaterial; private up: ShaderMaterial; private final: ShaderMaterial; private print: ShaderMaterial; private edge: ShaderMaterial; private rays: ShaderMaterial; private fill: ShaderMaterial; private steps: WebGLRenderTarget | null = null; private beams: WebGLRenderTarget | null = null; private lines: WebGLRenderTarget | null = null;
-  private look: Look = 'bureau'; private samples = 4; private W = 0; private H = 0; private vp = new Vector4();
+  private look: Look = 'bureau'; private act: 1 | 2 | 3 | 4 | 0 = 0; private samples = 4; private W = 0; private H = 0; private vp = new Vector4();
 
   constructor(private gl: WebGLRenderer) {
     const g = new BufferGeometry(); g.setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3));
@@ -193,7 +201,7 @@ export class Post {
     this.tri = new Mesh(g, this.pre); this.tri.frustumCulled = false; this.tri.matrixAutoUpdate = false; this.scene.add(this.tri); this.scene.matrixWorldAutoUpdate = false;
   }
 
-  setLook(look: Look) { this.look = look; if (look !== 'ink') { this.lines?.dispose(); this.lines = null; } }
+  setLook(look: Look, act: 1 | 2 | 3 | 4 | 0 = 0) { this.look = look; this.act = act; if (look !== 'ink') { this.lines?.dispose(); this.lines = null; } }
   setQuality(q: Quality) { this.samples = q === 'low' ? 0 : q === 'medium' ? 2 : 4; const W = this.W, H = this.H; this.W = 0; if (W) this.setSize(W, H); }
 
   setSize(W: number, H: number) {
@@ -238,7 +246,7 @@ export class Post {
   /** Bloom and grade to the canvas (or `out`). */
   finish(time: number, out: WebGLRenderTarget | null = null) {
     this.gl.toneMapping = NoToneMapping;
-    const { mips, ups } = this, look = GRADES[this.look], ink = this.look === 'ink', sx = this.w / this.W, sy = this.h / this.H, tx = 1 / this.W, ty = 1 / this.H;
+    const { mips, ups } = this, look: Grade = this.look === 'meridian' && this.act ? { ...GRADES.meridian, ...ACTS[this.act] } : GRADES[this.look], ink = this.look === 'ink', sx = this.w / this.W, sy = this.h / this.H, tx = 1 / this.W, ty = 1 / this.H;
     const p = this.pre.uniforms; p.tSrc.value = this.target.texture; p.uTexel.value.set(tx, ty); p.uScale.value.set(sx, sy); p.uMax.value.set(sx - tx * 0.5, sy - ty * 0.5); p.uExposure.value = this.exposure; p.uKnee.value = look.knee; p.uOnlyRifts.value = ink ? 1 : 0;
     this.pass(this.pre, mips[0]);
     for (let i = 1; i < mips.length; i++) { this.down.uniforms.tSrc.value = mips[i - 1].texture; this.down.uniforms.uTexel.value.set(1 / mips[i - 1].width, 1 / mips[i - 1].height); this.pass(this.down, mips[i]); }

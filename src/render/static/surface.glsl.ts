@@ -8,7 +8,7 @@ import { BARS, WINDOWS } from './looks/openings';
 import { TIDAL } from './looks/tidal.glsl';
 
 export const SURFACE_PARS = /* glsl */`
-uniform sampler2D uDetail; uniform float uTime; uniform vec3 uGlow; uniform vec3 uGlowShow; uniform vec4 uMull;
+uniform sampler2D uDetail; uniform float uTime; uniform vec3 uGlow; uniform vec3 uGlowShow; uniform vec4 uMull; uniform vec4 uLine; uniform vec3 uLine2;
 struct Surf { vec3 alb; float rough; float metal; vec2 tilt; vec3 emit; };
 float h12(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 vec2 h22(vec2 p) { vec3 q = fract(vec3(p.xyx) * vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yzx + 33.33); return fract((q.xx + q.yz) * q.zy); }
