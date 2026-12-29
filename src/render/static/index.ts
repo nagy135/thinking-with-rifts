@@ -3,11 +3,13 @@ import { BoxGeometry, BufferAttribute, BufferGeometry, Data3DTexture, DataTextur
 import { DIRS, type LevelBuilder } from '../../level/builder';
 import { RIFTABLE, type LevelDef, type Mat, type Vec3 } from '../../level/types';
 import type { CreateStatic, Quality } from '../contracts';
-import { QUALITY, bakeHere, inputOf, srgb, type BakeResult } from './bake/core';
+import { ALBEDO, QUALITY, bakeHere, inputOf, srgb, type BakeResult } from './bake/core';
 import { decodePlanes, readHeader } from './bake/format';
-import { glassMaterial, grateMaterial, levelUniforms as U, surfaceMaterial } from './materials';
-import { buildGroups, buildMesh, type Obb, type StaticMesh } from './mesher';
-import { voidGeometry, voidMaterial } from './void';
+import { MULLION } from './looks/openings';
+import { current, glassMaterial, grateMaterial, levelUniforms as U, surfaceMaterial } from './materials';
+import { createShafts } from './shafts';
+import { buildGroups, buildMesh, isOpening, type Obb, type StaticMesh } from './mesher';
+import { openingGeometry, openingMaterial } from './void';
 import { ProbeGrid, fogUniforms } from './probe';
 export { patchPropMaterial, fogUniforms, FOG_PARS, SH_IRR } from './probe';
 
@@ -34,6 +36,7 @@ function lightTexture(r: BakeResult): DataTexture {
   const n = r.W * r.H, d = new Uint16Array(n * 4); for (let i = 0; i < n; i++) { d[i * 4] = cap(r.rgb[i * 3]); d[i * 4 + 1] = cap(r.rgb[i * 3 + 1]); d[i * 4 + 2] = cap(r.rgb[i * 3 + 2]); d[i * 4 + 3] = half(Math.min(1, r.ao[i])); }
   const t = new DataTexture(d, r.W, r.H, RGBAFormat, HalfFloatType); t.magFilter = t.minFilter = LinearFilter; t.needsUpdate = true; return t;
 }
+function sunTexture(r: BakeResult): DataTexture { const t = new DataTexture(r.sun as Uint8Array<ArrayBuffer>, r.W, r.H, RGBAFormat, UnsignedByteType); t.magFilter = t.minFilter = LinearFilter; t.needsUpdate = true; return t; }
 function volume(d: Uint8Array | Uint16Array, x: number, y: number, z: number, o: { half?: boolean; linear?: boolean; mips?: boolean; red?: boolean }): Data3DTexture {
   const t = new Data3DTexture(d as Uint8Array<ArrayBuffer>, x, y, z); t.format = o.red ? RedFormat : RGBAFormat; t.type = o.half ? HalfFloatType : UnsignedByteType; t.unpackAlignment = 1;
   t.magFilter = o.linear ? LinearFilter : NearestFilter; t.minFilter = o.mips ? LinearMipmapLinearFilter : o.linear ? LinearFilter : NearestFilter; t.generateMipmaps = !!o.mips; t.needsUpdate = true; return t;
@@ -96,17 +99,21 @@ function normalise(r: BakeResult): { level01: number; gain: Vec3 } {
   let log = 0, n = 0; const c = [0, 0, 0];
   for (let i = 0; i < r.rgb.length; i += 21) { const l = 0.2126 * r.rgb[i] + 0.7152 * r.rgb[i + 1] + 0.0722 * r.rgb[i + 2]; if (!(l > 1e-3)) continue; log += Math.log(l); n++; for (let k = 0; k < 3; k++) c[k] += r.rgb[i + k]; }
   if (!n) return { level01: 1, gain: [1, 1, 1] };
-  const lum = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2], level01 = Math.min(8, Math.max(0.15, 1.15 / Math.exp(log / n))), wb = c[0] > c[2] ? 0.6 : 0.25;
+  const lum = 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2], level01 = Math.min(8, Math.max(0.15, 1.4 / Math.exp(log / n))), wb = c[0] > c[2] ? 0.6 : 0.25;
   return { level01, gain: c.map((v) => level01 * Math.max(v / lum, 0.2) ** -wb) as Vec3 };
 }
 
 export const createStatic: CreateStatic = async (level, def, quality) => {
+  current.look = def.theme.look ?? 'bureau';
   const { mesh, r } = await light(level, def), group = new Group(), T = def.theme; group.name = 'static';
   // Like a camera: level brightness and (mostly) white balance are normalised here, so exposure 1 always gives luminous white panels
   // and props, probes and reflections share the same scale. theme.exposure stays an artistic knob on top.
   const { level01, gain } = normalise(r);
   for (let i = 0; i < r.rgb.length; i++) r.rgb[i] *= gain[i % 3]; for (let i = 0; i < r.probe.length; i++) r.probe[i] *= gain[i % 3];
-  const tex = { light: lightTexture(r), probe: probeTextures(r), room: roomVolumes(level) }, grid = new ProbeGrid(...r.pn, r.spacing, r.porigin, r.probe, r.pvalid);
+  // a shoulder on the soft light, so that a skylit hall next to a lamp-lit corridor does not burn out. Sunlight comes on top of it
+  const soft = (l: number) => 1.31 / (1 + 0.22 * l), lum = (a: Float32Array, i: number) => 0.2126 * a[i] + 0.7152 * a[i + 1] + 0.0722 * a[i + 2];
+  if (current.look !== 'ink') { for (let i = 0; i < r.rgb.length; i += 3) { const k = soft(lum(r.rgb, i)); for (let c = 0; c < 3; c++) r.rgb[i + c] *= k; } for (let i = 0; i < r.probe.length; i += 27) { const k = soft(lum(r.probe, i) * 0.886); for (let c = 0; c < 27; c++) r.probe[i + c] *= k; } }
+  const tex = { light: lightTexture(r), sun: sunTexture(r), probe: probeTextures(r), room: roomVolumes(level) }, grid = new ProbeGrid(...r.pn, r.spacing, r.porigin, r.probe, r.pvalid);
   const [nx, ny, nz] = level.def.size, glow = srgb(T.glow.color).map((c, i) => c * gain[i]) as Vec3;
   let low = Infinity; for (const q of mesh.quads) low = Math.min(low, q.o[1]);
   fogUniforms.uFogColor.value.set(T.fog.color); fogUniforms.uFogDensity.value = T.fog.density; fogUniforms.uFogHeight.value.set(Number.isFinite(low) ? low : 0, 0.16, T.act === 3 ? 1.4 : 0.6); fogUniforms.uMeanLight.value = r.mean * level01;
@@ -115,13 +122,17 @@ export const createStatic: CreateStatic = async (level, def, quality) => {
   U.uGrid.value.set(nx, ny, nz); U.uOpen.value = level.def.openWorld ? 1 : 0; U.uGlow.value.setRGB(...glow).multiplyScalar(T.glow.intensity);
   U.uGlowShow.value.setRGB(...glow).multiplyScalar(Math.min(T.glow.intensity * Math.max(...glow), 3.4) / Math.max(...glow, 0.01));
   U.uSkyT.value.set(T.sky.top).multiplyScalar(T.sky.intensity); U.uSkyB.value.set(T.sky.bottom).multiplyScalar(T.sky.intensity); U.uRiftOn.value = 0;
+  const al = ALBEDO[current.look]; [al.graphite, al.ceramic, al.graphiteFloor, al.brass].forEach((c, i) => U.uRoom.value[i].set(...c)); U.uMull.value.set(...MULLION[current.look]); U.uSunTex.value = tex.sun;
+  if (T.sun) { U.uSunDir.value.set(...T.sun.dir).normalize(); U.uSunCol.value.set(...srgb(T.sun.color)).multiplyScalar(T.sun.intensity).multiply(new Vector3(...gain)); const c = U.uSunCol.value; c.multiplyScalar(Math.min(1, 5.4 / Math.max(c.x, c.y, c.z))); } else U.uSunCol.value.set(0, 0, 0);
   const lit: MeshStandardMaterial[] = [];
+  if (mesh.quads.some(isOpening)) { const o = new Mesh(openingGeometry(mesh), openingMaterial(def)); o.name = 'static-void'; o.matrixAutoUpdate = false; group.add(o); }
   for (const [mat, g] of buildGroups(mesh)) {
-    if (mat === 'void') { const o = new Mesh(voidGeometry(mesh), voidMaterial(def)); o.name = 'static-void'; o.matrixAutoUpdate = false; group.add(o); continue; }
+    if (mat === 'void') continue;
     const geo = new BufferGeometry(), a = (n: string, v: number[], s: number) => geo.setAttribute(n, new BufferAttribute(new Float32Array(v), s));
     a('position', g.pos, 3); a('normal', g.nor, 3); a('aTan', g.tan, 3); a('aPat', g.uv, 2); a('aLm', g.lm, 2); geo.setIndex(g.idx);
     const m = surfaceMaterial(mat, quality), o = new Mesh(geo, m); o.name = 'static-' + mat; o.matrixAutoUpdate = false; lit.push(m); group.add(o);
   }
+  if (quality !== 'low') { const o = createShafts(mesh, level, def); if (o) group.add(o); }
   for (const kind of ['grate', 'glass'] as const) {
     const list = mesh.obbs.filter((o) => o.kind === kind); if (!list.length) continue;
     const o = new Mesh(boxGeometry(list), kind === 'glass' ? glassMaterial(quality) : grateMaterial()); o.name = 'static-' + kind; o.renderOrder = kind === 'glass' ? 2 : 1; o.matrixAutoUpdate = false; group.add(o);
@@ -139,7 +150,7 @@ export const createStatic: CreateStatic = async (level, def, quality) => {
     setEnvironment(env) { for (const m of lit) if (m.envMap !== env) { m.envMap = env; m.needsUpdate = true; } },
     dispose() {
       group.traverse((o) => { if (o instanceof Mesh) { o.geometry.dispose(); (o.material as MeshStandardMaterial).dispose(); } });
-      for (const t of [tex.light, ...tex.probe, ...tex.room]) t.dispose();
+      for (const t of [tex.light, tex.sun, ...tex.probe, ...tex.room]) t.dispose();
     },
   };
 };

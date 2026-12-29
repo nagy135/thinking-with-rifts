@@ -1,9 +1,9 @@
 // Turns a LevelBuilder into quads with packed lightmap charts. Pure data, no three.js: runs the same in Node (baker) and browser.
 import { DIRS, DIR_VEC, MATS, type LevelBuilder } from '../../level/builder';
-import { RIFTABLE, type BrushDef, type Mat, type Vec3 } from '../../level/types';
+import { RIFTABLE, type BrushDef, type Mat, type ThemeDef, type Vec3 } from '../../level/types';
 
 /** bump to invalidate every bake */
-export const MESH_VERSION = 7;
+export const MESH_VERSION = 9;
 export const PAD = 2;
 /** drawn 1.5 mm.. above coplanar rock so that flush brushes do not z-fight */
 const FLUSH = 0.003;
@@ -20,6 +20,8 @@ export interface Quad {
   brush: number;
   /** lightmap chart in texels without padding. lw = 0: no chart */
   lx: number; ly: number; lw: number; lh: number;
+  /** glow on a ceiling, big enough to be a skylight: shows the outside and lets the sun in */
+  sky?: boolean;
 }
 /** Opaque brush as an oriented box. face order: +u -u +v -v +n -n ; quad = -1 when culled */
 export interface Obb { c: Vec3; ax: [Vec3, Vec3, Vec3]; half: Vec3; quads: number[]; kind: BrushDef['kind']; aabb: [Vec3, Vec3]; axis: boolean }
@@ -162,7 +164,20 @@ function buildTrims(level: LevelBuilder, quads: Quad[], cellQuad: Int32Array): T
   return out;
 }
 
-function hashOf(level: LevelBuilder, theme: unknown, density: number): string {
+/** a glow cell on a ceiling belongs to a skylight when some 3x3 block of glow covers it */
+function markSkylights(level: LevelBuilder, quads: Quad[]) {
+  const G = MATS.indexOf('glow') + 1, D = DIRS.indexOf('-y');
+  const glow = (x: number, y: number, z: number) => level.inside(x, y, z) && !level.isSolid(x, y, z) && level.isSolid(x, y + 1, z) && level.faceMat[level.idx(x, y, z) * 6 + D] === G;
+  const block = (x: number, y: number, z: number) => { for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) if (!glow(x + a, y, z + b)) return false; return true; };
+  for (const q of quads) if (q.mat === 'glow' && q.grid === D) {
+    const x0 = Math.round(q.o[0]), y = Math.round(q.o[1]) - 1, z0 = Math.round(Math.min(q.o[2], q.o[2] + q.v[2] * q.h + q.u[2] * q.w)); let n = 0;
+    for (let z = z0; z < z0 + q.h; z++) for (let x = x0; x < x0 + q.w; x++) { let hit = false; for (let a = -2; a < 1 && !hit; a++) for (let b = -2; b < 1 && !hit; b++) hit = block(x + a, y, z + b); if (hit) n++; }
+    q.sky = n * 2 > q.w * q.h;
+  }
+}
+
+function hashOf(level: LevelBuilder, t: Pick<ThemeDef, 'look' | 'sun' | 'sky' | 'glow'>, density: number): string {
+  const theme = [t.look, t.sun, t.sky, t.glow]; // fog and exposure do not touch the bake
   let a = 0x811c9dc5, b = 0x1b873593;
   const mix = (x: number) => { a = Math.imul(a ^ x, 0x01000193); b = Math.imul((b << 5 | b >>> 27) ^ x, 0x5bd1e995); };
   const str = (s: string) => { for (let i = 0; i < s.length; i++) mix(s.charCodeAt(i)); };
@@ -172,7 +187,7 @@ function hashOf(level: LevelBuilder, theme: unknown, density: number): string {
 }
 
 /** density = texels per metre; 0 picks the best that fits the size budget */
-export function buildMesh(level: LevelBuilder, theme: unknown, density = 0): StaticMesh {
+export function buildMesh(level: LevelBuilder, theme: ThemeDef, density = 0): StaticMesh {
   const quads: Quad[] = [], cellQuad = new Int32Array(level.solid.length * 6).fill(-1);
   for (const f of level.faces()) {
     const d = DIRS.indexOf(f.dir), [u, v] = FRAME[d], n = DIR_VEC[f.dir], a = d >> 1;
@@ -185,6 +200,7 @@ export function buildMesh(level: LevelBuilder, theme: unknown, density = 0): Sta
     if (d & 1) { lo[a]--; } else hi[a]++;
     for (let y = lo[1]; y < hi[1]; y++) for (let z = lo[2]; z < hi[2]; z++) for (let x = lo[0]; x < hi[0]; x++) cellQuad[level.idx(x, y, z) * 6 + d] = id;
   }
+  markSkylights(level, quads);
   const obbs = level.brushes.map(brushObb);
   for (let i = 0; i < obbs.length; i++) brushQuads(level, obbs, i, quads);
   if (!density) {
@@ -196,6 +212,8 @@ export function buildMesh(level: LevelBuilder, theme: unknown, density = 0): Sta
 }
 
 export type GroupKey = Mat | 'trim';
+/** drawn as an opening to the outside instead of as a surface */
+export const isOpening = (q: Quad) => q.mat === 'void' || !!q.sky;
 export interface GroupData { pos: number[]; nor: number[]; tan: number[]; uv: number[]; lm: number[]; idx: number[] }
 const group = (): GroupData => ({ pos: [], nor: [], tan: [], uv: [], lm: [], idx: [] });
 
@@ -210,12 +228,13 @@ export function buildGroups(m: StaticMesh): Map<GroupKey, GroupData> {
   const out = new Map<GroupKey, GroupData>();
   const get = (k: GroupKey) => { let g = out.get(k); if (!g) out.set(k, g = group()); return g; };
   for (const q of m.quads) {
-    const lamp = q.mat === 'glow' && q.brush >= 0; // strips narrower than a lamp get its middle
+    if (isOpening(q)) continue;
+    const lamp = q.mat === 'glow' && q.brush >= 0; // strips narrower than a lamp get a spot next to its middle, where no look has a bar
     const E = q.brush >= 0 ? FLUSH + 0.0005 : 0.0008; // tiny overlap hides T-junction cracks
     const c: Vec3[] = [], uv: [number, number][] = [], lm: [number, number][] = [];
     for (const [a, b] of [[0, 0], [1, 0], [1, 1], [0, 1]]) {
       const x = a ? q.w + E : -E, y = b ? q.h + E : -E;
-      c.push(mad(mad(q.o, q.u, x), q.v, y)); uv.push(lamp ? [q.w < 0.7 ? 0.5 : q.pu + x, q.h < 0.7 ? 0.5 : q.pv + y] : [q.pu + x, q.pv + y]);
+      c.push(mad(mad(q.o, q.u, x), q.v, y)); uv.push(lamp ? [q.w < 0.7 ? 0.6 : q.pu + x, q.h < 0.7 ? 0.6 : q.pv + y] : [q.pu + x, q.pv + y]);
       lm.push([(q.lx + x / q.w * q.lw) / m.atlasW, (q.ly + y / q.h * q.lh) / m.atlasH]);
     }
     pushQuad(get(q.mat), c, q.n, q.u, uv, lm);

@@ -1,11 +1,15 @@
 // Surface materials: MeshStandardMaterial with procedural surfaces, baked light, traced reflections and rift openings.
 import { Color, DoubleSide, MeshStandardMaterial, ShaderMaterial, Vector2, Vector3, type Data3DTexture, type DataTexture, type Texture } from 'three';
-import { RIFTABLE, type Mat } from '../../level/types';
+import { RIFTABLE, type Look, type Mat } from '../../level/types';
 import { RIFT_H, RIFT_W } from '../../sim/state';
 import type { Quality } from '../contracts';
 import { detailTexture } from './noise';
 import { FOG_PARS, SH_IRR, SH_SPEC, SWING_PARS, fogUniforms } from './probe';
+import { INK_TONE } from './looks/ink.glsl';
 import { SURFACES, SURFACE_PARS } from './surface.glsl';
+
+/** set by createStatic before any material is made */
+export const current: { look: Look } = { look: 'bureau' };
 
 /** one level is live at a time, so its light data sits in shared uniforms */
 export const levelUniforms = {
@@ -15,6 +19,8 @@ export const levelUniforms = {
   /** xyz = luminance L1 (y,z,x order), w = luminance L0 */
   uProbe: { value: null as Data3DTexture | null }, uProbeCol: { value: null as Data3DTexture | null }, uProbeMin: { value: new Vector3() }, uProbeInv: { value: new Vector3(1, 1, 1) },
   uVox: { value: null as Data3DTexture | null }, uGlowVox: { value: null as Data3DTexture | null }, uGrid: { value: new Vector3(1, 1, 1) }, uOpen: { value: 0 },
+  /** what reflections see: rift-proof wall, riftable, rift-proof floor, structure */ uRoom: { value: [new Vector3(), new Vector3(), new Vector3(), new Vector3()] },
+  /** window panes: width, height, half bar. Sunlight: map, travel direction, irradiance */ uMull: { value: new Vector3(1, 1, 0.05) }, uSunTex: { value: null as DataTexture | null }, uSunDir: { value: new Vector3(0, -1, 0) }, uSunCol: { value: new Vector3() },
   uSkyT: { value: new Color() }, uSkyB: { value: new Color() },
   uRiftOn: { value: 0 }, uRiftP: { value: [new Vector3(), new Vector3()] }, uRiftN: { value: [new Vector3(0, 0, 1), new Vector3(0, 0, 1)] }, uRiftU: { value: [new Vector3(0, 1, 0), new Vector3(0, 1, 0)] },
   uRiftGlow: { value: [new Vector3(), new Vector3()] },
@@ -28,7 +34,7 @@ vec3 probeC(vec3 p) { return texture(uProbeCol, (p - uProbeMin) * uProbeInv).rgb
 float irrL(vec4 l, vec3 n) { return max(0.886227 * l.w + 1.023328 * dot(l.xyz, n.yzx), 0.08 * l.w); }
 vec3 probeIrr(vec3 p, vec3 n) { vec4 l = probeL(p); vec3 c = probeC(p); return c * irrL(l, n) / max(l.w, 1e-5); }
 #ifdef TRACE
-uniform highp sampler3D uVox; uniform highp sampler3D uGlowVox; uniform vec3 uGrid; uniform float uOpen; uniform vec3 uSkyT; uniform vec3 uSkyB;
+uniform highp sampler3D uVox; uniform highp sampler3D uGlowVox; uniform vec3 uGrid; uniform float uOpen; uniform vec3 uSkyT; uniform vec3 uSkyB; uniform vec3 uRoom[4];
 /** walks the level grid (empty-space skipping) and returns what a cone of the given width sees */
 vec3 traceRoom(vec3 ro, vec3 rd, float spread) { float glowKeep = mix(1.0, 0.22, smoothstep(0.02, 0.26, spread));
   vec3 inv = 1.0 / (abs(rd) + 1e-6) * mix(vec3(-1.0), vec3(1.0), step(0.0, rd)), sg = mix(vec3(-1.0), vec3(1.0), step(0.0, rd)), up = step(0.0, rd); ivec3 c = ivec3(floor(ro)), N = ivec3(uGrid); float t = 0.0;
@@ -43,7 +49,8 @@ vec3 traceRoom(vec3 ro, vec3 rd, float spread) { float glowKeep = mix(1.0, 0.22,
       ivec3 e = q; e[a] -= int(sg[a]); vec4 w = texelFetch(uVox, e, 0); int f = a * 2 + (sg[a] > 0.0 ? 1 : 0); if (((int(w.a * 255.0 + 0.5) >> f) & 1) == 1) break; int bits = f < 4 ? int(w.g * 255.0 + 0.5) >> (f * 2) : int(w.b * 255.0 + 0.5) >> ((f - 4) * 2), k = bits & 3;
       vec3 n = vec3(0.0); n[a] = -sg[a]; float r = t * spread, blur = smoothstep(0.08, 0.6, r), lod = log2(max(2.0 * r, 1.0));
       float gb = min(1.0, textureLod(uGlowVox, (p + n * 0.5) / uGrid, lod).r * exp2(lod)), g = mix(k == 2 ? 1.0 : 0.0, gb, blur);
-      vec3 al = k == 1 ? vec3(0.75) : k == 3 ? vec3(0.42, 0.28, 0.12) : vec3(0.06); al = mix(al, vec3(0.32), min(1.0, blur * 0.7));
+      vec3 al = k == 1 ? uRoom[1] : k == 3 ? uRoom[3] : n.y > 0.5 ? uRoom[2] : uRoom[0]; al = mix(al, (uRoom[0] + uRoom[1]) * 0.42, min(1.0, blur * 0.7));
+      if (n.y < -0.5 && k == 2) g *= mix(panes(p.xz, vec2(0.02 + r * 1.5)), 0.85, blur) * 0.6;
       return mix(al * 0.3183 * probeIrr(p + n * 0.7, n), uGlow, g * glowKeep);
     }
     c = q;
@@ -72,6 +79,16 @@ vec3 riftSpill(vec3 p, vec3 n) {
 `;
 
 const bicubic = /* glsl */`
+#ifdef SUN
+uniform sampler2D uSunTex; uniform vec3 uSunDir; uniform vec3 uSunCol;
+/** share of the sun that arrives: baked coverage of the opening, times the bars of that opening projected along the sun (x), and without the bars (y) */
+vec2 sunAt(vec2 uv, vec3 p, vec3 dx, vec3 dy) {
+  float c = smoothstep(0.22, 0.78, texture2D(uSunTex, uv).r); if (c < 0.004) return vec2(0.0);
+  vec4 t = texelFetch(uSunTex, ivec2(uv * uLightSize), 0); int a = int(t.b * 2.55 + 0.5); float k = (p[a] - t.g * 127.5) / uSunDir[a];
+  vec3 q = p - uSunDir * k, w = abs(dx - uSunDir * (dx[a] / uSunDir[a])) + abs(dy - uSunDir * (dy[a] / uSunDir[a])) + 0.0045 * abs(k);
+  return vec2(c * (a == 0 ? panes(q.zy, w.zy) : a == 1 ? panes(q.xz, w.xz) : panes(q.xy, w.xy)), c);
+}
+#endif
 vec4 lightAt(vec2 uv) {
 #ifdef BICUBIC
   vec2 st = uv * uLightSize - 0.5, f = fract(st); st -= f; vec2 f2 = f * f, f3 = f2 * f;
@@ -85,10 +102,11 @@ vec4 lightAt(vec2 uv) {
 export type SurfaceKey = Exclude<Mat, 'void'> | 'trim';
 /** sh given = movable object: pattern in object space, lit by per-object SH instead of the lightmap */
 export function surfaceMaterial(key: SurfaceKey, quality: Quality, sh?: { value: Vector3[] }): MeshStandardMaterial {
+  const look = current.look;
   levelUniforms.uDetail.value = detailTexture();
-  const m = new MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 }), emissive = key === 'glow' || key === 'spring', trace = quality !== 'low';
+  const m = new MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 }), emissive = key === 'glow' || key === 'spring', trace = quality !== 'low' && look !== 'ink';
   m.name = 'static-' + key; m.fog = false;
-  m.defines = { ...m.defines, ...(trace ? { TRACE: '', STEPS: quality === 'medium' ? 14 : 26 } : {}), ...(quality !== 'low' ? { BICUBIC: '' } : {}), ...(sh ? { OBJ_SH: '' } : emissive ? { SELF_LIT: '' } : {}), ...(key !== 'trim' && RIFTABLE[key] ? { RIFTABLE_SURFACE: '' } : {}) };
+  m.defines = { ...m.defines, ...(trace ? { TRACE: '', STEPS: quality === 'medium' ? 14 : 26 } : {}), ...(quality !== 'low' ? { BICUBIC: '' } : {}), ...(sh ? { OBJ_SH: '' } : emissive ? { SELF_LIT: '' } : look !== 'ink' ? { SUN: '' } : {}), ...(look === 'ink' ? { INK: '' } : {}), ...(key !== 'trim' && RIFTABLE[key] ? { RIFTABLE_SURFACE: '' } : {}) };
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, levelUniforms, sh ? { uSH: sh } : {});
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
@@ -104,7 +122,7 @@ export function surfaceMaterial(key: SurfaceKey, quality: Quality, sh?: { value:
       #ifdef OBJ_SH
         uniform vec3 uSH[9];
       #endif
-      ${SURFACE_PARS}${FOG_PARS}${SH_IRR}${SH_SPEC}${LIGHT_PARS}${RIFT_PARS}${bicubic}${SURFACES[key]}`)
+      ${SURFACE_PARS}${FOG_PARS}${SH_IRR}${SH_SPEC}${LIGHT_PARS}${RIFT_PARS}${bicubic}${look === 'ink' ? INK_TONE : ''}${SURFACES[look][key]}`)
       .replace('#include <map_fragment>', `
       #ifdef RIFTABLE_SURFACE
         cutRifts(vW);
@@ -116,13 +134,25 @@ export function surfaceMaterial(key: SurfaceKey, quality: Quality, sh?: { value:
         vec4 lm = lightAt(vLm);
       #endif
       Surf sf = surface(vPat, fw, max(fw.x, fw.y), Nw, lm.a, vSeed);
+      #ifdef INK
+        float inkL = 1.0; vec3 inkSpill = vec3(0.0);
+      #endif
       vec3 Np = normalize(Nw + Tw * sf.tilt.x + Bw * sf.tilt.y);
       diffuseColor.rgb = sf.alb;`)
       .replace('#include <roughnessmap_fragment>', `float roughnessFactor; { vec3 dn = fwidth(Np); roughnessFactor = sqrt(clamp(sf.rough * sf.rough + min(dot(dn, dn) * 0.3, 0.12), 0.0016, 1.0)); }`)
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = sf.metal;')
       .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(Np, 0.0)).xyz);')
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance = sf.emit;')
-      .replace('#include <lights_fragment_maps>', `
+      .replace('#include <lights_fragment_maps>', look === 'ink' ? `
+      { vec3 Pp = vW + Nw * 0.7;
+      #ifdef OBJ_SH
+        inkL = lum3(shIrradiance(Np, uSH));
+      #elif defined(SELF_LIT)
+        inkL = 1.0;
+      #else
+        inkL = lum3(lm.rgb);
+      #endif
+        inkSpill = riftSpill(vW, Np); }` : `
       { vec3 Vw = normalize(cameraPosition - vW), Rw = reflect(-Vw, Np); vec3 Pp = vW + Nw * 0.7; vec4 pl = probeL(Pp); vec3 pc = probeC(Pp);
       #ifdef OBJ_SH
         irradiance = shIrradiance(Np, uSH); vec3 E = irradiance;
@@ -132,19 +162,26 @@ export function surfaceMaterial(key: SurfaceKey, quality: Quality, sh?: { value:
         // the lightmap knows the amount, the probes know the direction: bend baked light with the detail normal
         vec3 E = lm.rgb; irradiance = E * clamp(irrL(pl, Np) / max(irrL(pl, Nw), 1e-5), 0.35, 2.2);
       #endif
+      #ifdef SUN
+        vec3 dX = dFdx(vW), dY = dFdy(vW); vec2 sun = sunAt(vLm, vW, dX, dY); irradiance += uSunCol * sun.x * max(-dot(Np, uSunDir), 0.0); E += uSunCol * sun.y * max(-dot(Nw, uSunDir), 0.0);
+      #endif
         irradiance += riftSpill(vW, Np);
         float le = lum3(E), occ = clamp(le / max(irrL(pl, Nw), 1e-4), 0.0, 1.15) * mix(lm.a * lm.a, 1.0, 0.25);
         vec3 far = probeIrr(Pp + Rw * 0.8, Rw) * 0.3183; vec3 mirror = far; float rr = material.roughness;
       #ifdef TRACE
-        if (rr < 0.62) mirror = mix(traceRoom(vW + Nw * 0.01, dot(Rw, Nw) < 0.02 ? normalize(Rw + Nw * (0.03 - dot(Rw, Nw))) : Rw, rr * rr * 1.1), far, smoothstep(0.24, 0.48, rr));
+        if (rr < 0.44) mirror = mix(traceRoom(vW + Nw * 0.01, dot(Rw, Nw) < 0.02 ? normalize(Rw + Nw * (0.03 - dot(Rw, Nw))) : Rw, rr * rr * 1.1), far, smoothstep(0.18, 0.44, rr));
       #elif defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )
         mirror = getIBLRadiance(geometryViewDir, geometryNormal, rr) * clamp(le / max(uMeanLight, 1e-3), 0.0, 1.6);
       #endif
+      #ifndef RIFTABLE_SURFACE
+        // a lamp mirrored in a dark floor must never outshine the stone that takes a rift
+        mirror *= 0.9 / (0.9 + lum3(mirror));
+      #endif
         radiance += mirror * mix(occ, 1.0, (1.0 - rr) * 0.35);
       }`)
-      .replace('#include <opaque_fragment>', 'outgoingLight = applyFog(outgoingLight, vW);\n#include <opaque_fragment>');
+      .replace('#include <opaque_fragment>', (look !== 'ink' ? '' : key === 'spring' ? 'outgoingLight = totalEmissiveRadiance;\n' : 'outgoingLight = (inkTone(sf.alb, sf.metal, inkL, vPat, fw, Nw) * (1.0 + inkSpill * 0.8) + inkSpill * 0.05) * 0.80 + totalEmissiveRadiance;\n') + 'outgoingLight = applyFog(outgoingLight, vW);\n#include <opaque_fragment>');
   };
-  m.customProgramCacheKey = () => `twr-static-${key}`; return m;
+  m.customProgramCacheKey = () => `twr-static-${look}-${key}`; return m;
 }
 
 const GLASSY_VERT = /* glsl */`

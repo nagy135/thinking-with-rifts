@@ -4,7 +4,7 @@ import type { Bot } from '../../sim/bot';
 import { ACT3 } from '../themes';
 
 /** Undercroft daylight, as in l09 and l11, a little cooler over the water */
-const THEME = { ...ACT3, fog: { color: '#adc6c0', density: 0.0045 }, sky: { top: '#dbe6df', bottom: '#8f9f97', intensity: 0.8 }, glow: { color: '#fdf6e4', intensity: 26 }, exposure: 1.45 };
+const THEME = { ...ACT3, exposure: 1.15 };
 /** The hall is built on one wavelength, 31 m: the arches have their crowns at x = 3.5, 34.5, 65.5 and their feet in line with the pools at 19 and 50 */
 const arc = (x: number) => 14.6 - 10.6 * (Math.min(...[3.5, 34.5, 65.5].map((c) => Math.abs(x - c))) / 15.5) ** 2;
 /** smooth brass rib along the arch between x0 and x1, in the plane between nave and aisle */

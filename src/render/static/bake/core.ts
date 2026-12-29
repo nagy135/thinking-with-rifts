@@ -2,24 +2,40 @@
 // Method: direct light by next-event estimation on area/bulb lights, bounces by radiosity on 4x4 texel blocks, one final gather per texel.
 // Neighbouring texels use interleaved sample sets, so a phase-exact 5x5 filter removes the noise.
 import { DIR_VEC, DIRS, LevelBuilder, MATS } from '../../../level/builder';
-import type { BrushDef, LightDef, Mat, ThemeDef, Vec3 } from '../../../level/types';
-import { buildMesh, dot, inObb, lightmapped, type StaticMesh } from '../mesher';
+import type { BrushDef, LightDef, Look, Mat, ThemeDef, Vec3 } from '../../../level/types';
+import { MULLION_PASS } from '../looks/openings';
+import { buildMesh, dot, inObb, isOpening, lightmapped, type StaticMesh } from '../mesher';
 
 export interface BakeInput {
   id: string; size: Vec3; openWorld: boolean; solid: Uint8Array; faceMat: Uint8Array; brushes: BrushDef[]; lights: LightDef[]; theme: ThemeDef; density: number;
 }
-export interface BakeQuality { /** shadow rays per texel */ direct: number; /** rays per bulb */ bulb: number; /** gather grid n x n */ gather: number; coarse: number; bounces: number; probe: number }
+export interface BakeQuality { /** shadow rays per texel */ direct: number; /** rays per bulb */ bulb: number; /** gather grid n x n */ gather: number; coarse: number; bounces: number; probe: number; /** sun rays per texel, n x n */ sun: number }
 export const QUALITY: Record<'live' | 'draft' | 'final', BakeQuality> = {
-  live: { direct: 10, bulb: 2, gather: 5, coarse: 5, bounces: 3, probe: 48 },
-  draft: { direct: 16, bulb: 4, gather: 5, coarse: 8, bounces: 3, probe: 96 },
-  final: { direct: 80, bulb: 16, gather: 15, coarse: 14, bounces: 5, probe: 384 },
+  live: { direct: 10, bulb: 2, gather: 5, coarse: 5, bounces: 3, probe: 48, sun: 2 },
+  draft: { direct: 16, bulb: 4, gather: 5, coarse: 8, bounces: 3, probe: 96, sun: 2 },
+  final: { direct: 80, bulb: 16, gather: 15, coarse: 14, bounces: 5, probe: 384, sun: 4 },
 };
-/** linear reflectance used for bounces, matches the mean of the surface shaders */
-export const ALBEDO: Record<Mat, Vec3> = {
-  ceramic: [0.76, 0.77, 0.77], tile: [0.72, 0.75, 0.75], plaster: [0.62, 0.59, 0.53],
-  graphite: [0.05, 0.068, 0.1], concrete: [0.13, 0.13, 0.128], brass: [0.4, 0.31, 0.19], hull: [0.025, 0.026, 0.035],
-  spring: [0.3, 0.2, 0.1], glow: [0.6, 0.6, 0.6], void: [0, 0, 0],
+/** linear reflectance used for bounces, measured from the surface shaders (ink: after the tone, which darkens the blacks) */
+export const ALBEDO: Record<Look, Record<Mat, Vec3> & { /** floors of graphite and concrete */ graphiteFloor: Vec3; concreteFloor: Vec3 }> = {
+  bureau: {
+    ceramic: [0.78, 0.70, 0.575], tile: [0.73, 0.665, 0.55], plaster: [0.675, 0.645, 0.58], graphite: [0.123, 0.055, 0.026], graphiteFloor: [0.030, 0.064, 0.119],
+    concrete: [0.21, 0.20, 0.185], concreteFloor: [0.21, 0.20, 0.185], brass: [0.57, 0.092, 0.027], hull: [0.035, 0.034, 0.034], spring: [0.3, 0.2, 0.1], glow: [0.5, 0.45, 0.36], void: [0, 0, 0],
+  },
+  tidal: {
+    ceramic: [0.66, 0.65, 0.58], tile: [0.63, 0.64, 0.59], plaster: [0.64, 0.625, 0.55], graphite: [0.016, 0.073, 0.070], graphiteFloor: [0.048, 0.054, 0.058],
+    concrete: [0.040, 0.072, 0.069], concreteFloor: [0.066, 0.070, 0.067], brass: [0.30, 0.197, 0.090], hull: [0.018, 0.023, 0.042], spring: [0.3, 0.2, 0.1], glow: [0.5, 0.5, 0.45], void: [0, 0, 0],
+  },
+  ink: {
+    ceramic: [0.80, 0.68, 0.51], tile: [0.80, 0.68, 0.51], plaster: [0.80, 0.68, 0.51], graphite: [0.075, 0.064, 0.055], graphiteFloor: [0.075, 0.064, 0.055],
+    concrete: [0.11, 0.094, 0.077], concreteFloor: [0.11, 0.094, 0.077], brass: [0.66, 0.050, 0.012], hull: [0.050, 0.043, 0.038], spring: [0.3, 0.2, 0.1], glow: [0.6, 0.55, 0.45], void: [0, 0, 0],
+  },
 };
+export const albedoOf = (look: Look, mat: Mat, ny: number): Vec3 => { const a = ALBEDO[look]; return ny > 0.5 && mat === 'graphite' ? a.graphiteFloor : ny > 0.5 && mat === 'concrete' ? a.concreteFloor : a[mat]; };
+/** light of the sky that a skylight and a window give, as a share of the glow panels */
+export function openingGlow(t: ThemeDef, window: boolean): Vec3 {
+  const g = srgb(t.glow.color), s = srgb(t.sky.top), l = (c: Vec3) => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2], k = t.glow.intensity * (window ? 0.35 : 1);
+  return g.map((v, i) => (v * 0.6 + s[i] * l(g) / l(s) * 0.4) * k) as Vec3;
+}
 export const SPRING_GLOW: Vec3 = [1.5, 0.62, 0.1];
 
 export function srgb(hex: string): Vec3 {
@@ -33,13 +49,13 @@ export function levelFrom(i: BakeInput): LevelBuilder {
 export const inputOf = (b: LevelBuilder, theme: ThemeDef, density = 0): BakeInput =>
   ({ id: b.def.id, size: b.def.size, openWorld: !!b.def.openWorld, solid: b.solid, faceMat: b.faceMat, brushes: b.brushes, lights: b.lights, theme, density });
 
-export const STAGES = ['valid', 'direct', 'spread', 'coarse', 'compose', 'gather', 'filterD', 'filterI', 'probe'] as const;
+export const STAGES = ['valid', 'sun', 'direct', 'spread', 'coarse', 'compose', 'gather', 'filterD', 'filterI', 'probe'] as const;
 export type Stage = typeof STAGES[number];
 /** 4x4 interleave: phase of texel (i,j) */
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 const G1 = 0.7548776662466927, G2 = 0.5698402909980532;
 
-export interface BakeBuffers { valid: Uint8Array; D: Float32Array; R: Float32Array; I: Float32Array; AO: Float32Array; C: Float32Array; OUT: Float32Array; OUTI: Float32Array; OAO: Float32Array; probe: Float32Array; pvalid: Uint8Array }
+export interface BakeBuffers { valid: Uint8Array; D: Float32Array; R: Float32Array; I: Float32Array; AO: Float32Array; C: Float32Array; OUT: Float32Array; OUTI: Float32Array; OAO: Float32Array; /** share of the texel the sun reaches, and the opening it comes through: plane in half metres, axis */ S: Float32Array; SP: Uint8Array; SA: Uint8Array; probe: Float32Array; pvalid: Uint8Array }
 
 export class Baker {
   readonly level: LevelBuilder; readonly mesh: StaticMesh; readonly buf: BakeBuffers;
@@ -51,6 +67,8 @@ export class Baker {
   private weights: Float32Array;
   private bulbs: { p: Vec3; c: Vec3; r: number; dir: Vec3 | null; cos0: number; cos1: number }[];
   private skyT: Vec3; private skyB: Vec3;
+  /** direction towards the sun and its irradiance on a face that looks at it */
+  private sun: { d: Vec3; e: Vec3 } | null;
   private items: Partial<Record<Stage, [number, number, number][]>> = {};
   private coarseBase: Int32Array; private coarseW: Int32Array; private coarseN = 0;
   private dirs = new Map<string, Float32Array>();
@@ -75,13 +93,14 @@ export class Baker {
     this.dist = this.chebyshev();
     // lights
     const s = input.theme.sky, k = s.intensity; this.skyT = srgb(s.top).map((c) => c * k) as Vec3; this.skyB = srgb(s.bottom).map((c) => c * k) as Vec3;
+    const sn = input.theme.sun, sl = sn ? Math.hypot(...sn.dir) : 1; this.sun = sn ? { d: sn.dir.map((v) => -v / sl) as Vec3, e: srgb(sn.color).map((c) => c * sn.intensity) as Vec3 } : null;
     const glow = srgb(input.theme.glow.color).map((c) => c * input.theme.glow.intensity) as Vec3;
     this.patchBase = new Int32Array(m.quads.length).fill(-1); this.patchNu = new Int32Array(m.quads.length); this.patchNv = new Int32Array(m.quads.length);
     let area = 0; for (const c of m.quads) if (!lightmapped(c.mat)) area += c.w * c.h;
     const S = area > 1600 ? 4 : area > 500 ? 2 : 1, P: number[] = []; this.patchS2 = S * S;
     m.quads.forEach((c, qi) => {
       if (lightmapped(c.mat)) return;
-      const nu = Math.max(1, Math.round(c.w / S)), nv = Math.max(1, Math.round(c.h / S)), e = c.mat === 'glow' ? glow : c.mat === 'void' ? this.skyT.map((v, i) => (v + this.skyB[i]) / 2) : SPRING_GLOW, a = c.w / nu / 2, b = c.h / nv / 2;
+      const nu = Math.max(1, Math.round(c.w / S)), nv = Math.max(1, Math.round(c.h / S)), e = c.sky ? openingGlow(input.theme, false) : c.mat === 'glow' ? glow : c.mat === 'void' ? input.theme.look !== 'ink' ? openingGlow(input.theme, true) : this.skyT.map((v, i) => (v + this.skyB[i]) / 2) : SPRING_GLOW, a = c.w / nu / 2, b = c.h / nv / 2;
       this.patchBase[qi] = this.np; this.patchNu[qi] = nu; this.patchNv[qi] = nv;
       for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
         const x = (2 * i + 1) * a, y = (2 * j + 1) * b;
@@ -102,7 +121,7 @@ export class Baker {
     while (dims().reduce((a, b) => a * b, 1) > 26000) sp += 0.5;
     this.spacing = sp; this.pn = dims(); this.porigin = [0.5, 0.5, 0.5];
     const np = this.pn[0] * this.pn[1] * this.pn[2], f = (c: number) => new Float32Array(alloc(c * 4)), u8 = (c: number) => new Uint8Array(alloc(c)), N = W * H;
-    this.buf = buffers ?? { valid: u8(N), D: f(N * 3), R: f(N * 3), I: f(N * 3), AO: f(N), C: f(this.coarseN * 4), OUT: f(N * 3), OUTI: f(N * 3), OAO: f(N), probe: f(np * 27), pvalid: u8(np) };
+    this.buf = buffers ?? { valid: u8(N), D: f(N * 3), R: f(N * 3), I: f(N * 3), AO: f(N), C: f(this.coarseN * 4), OUT: f(N * 3), OUTI: f(N * 3), OAO: f(N), S: f(N), SP: u8(N), SA: u8(N), probe: f(np * 27), pvalid: u8(np) };
   }
 
   /** cells until the next rock or brush in any direction (0 = this cell is one) */
@@ -224,20 +243,38 @@ export class Baker {
   run(stage: Stage, item: number): void {
     const [a, b, c] = this.work(stage)[item];
     switch (stage) {
-      case 'valid': return this.doValid(a, b, c); case 'direct': return this.doDirect(a, b, c); case 'spread': return this.doSpread(a);
+      case 'valid': return this.doValid(a, b, c); case 'sun': return this.doSun(a, b, c); case 'direct': return this.doDirect(a, b, c); case 'spread': return this.doSpread(a);
       case 'coarse': return this.doCoarse(a, b, c); case 'compose': return this.doCompose(a, b, c); case 'gather': return this.doGather(a, b, c);
       case 'filterD': return this.doFilter(a, b, c, this.buf.D, this.buf.OUT, 0.09); case 'filterI': return this.doFilter(a, b, c, this.buf.I, this.buf.OUTI, 0.35, this.buf.AO, this.buf.OAO);
       case 'probe': return this.doProbe(a, b);
     }
   }
   /** stage order for a full bake; every stage must finish before the next one starts */
-  plan(): Stage[] { const s: Stage[] = ['valid', 'direct', 'spread', 'compose']; for (let i = 0; i < this.q.bounces; i++) s.push('coarse', 'compose'); return [...s, 'gather', 'filterD', 'filterI', 'probe']; }
+  plan(): Stage[] { const s: Stage[] = ['valid', 'sun', 'direct', 'spread', 'compose']; for (let i = 0; i < this.q.bounces; i++) s.push('coarse', 'compose'); return [...s, 'gather', 'filterD', 'filterI', 'probe']; }
 
   private doValid(q: number, r0: number, r1: number) {
     const c = this.mesh.quads[q], W = this.mesh.atlasW, su = c.w / c.lw, sv = c.h / c.lh;
     for (let j = r0; j < r1; j++) for (let i = 0; i < c.lw; i++) {
       const a = (i + 0.5) * su, b = (j + 0.5) * sv, p = [0, 1, 2].map((k) => c.o[k] + c.u[k] * a + c.v[k] * b + c.n[k] * 0.012);
       this.buf.valid[c.lx + i + W * (c.ly + j)] = this.blocked(p[0], p[1], p[2]) ? 0 : 1;
+    }
+  }
+  /** what the sun sends through an opening onto this point, 0..1; hitOpening tells which one */
+  private hitOpening = -1;
+  private sunAt(x: number, y: number, z: number, e: number, f: number): number {
+    const d = this.sun!.d, a = 0.0046 * e, b = 0.0046 * f, dx = d[0] + a, dy = d[1] + b, dz = d[2] - a, l = 1 / Math.hypot(dx, dy, dz), h = this.trace(x, y, z, dx * l, dy * l, dz * l, 1e9);
+    if (h < 0 || !isOpening(this.mesh.quads[h])) return 0; this.hitOpening = h; return this.trans;
+  }
+  private doSun(q: number, r0: number, r1: number) {
+    const s = this.sun, c = this.mesh.quads[q]; if (!s || dot(s.d, c.n) <= 0.01) return;
+    const W = this.mesh.atlasW, { valid, S, SP, SA } = this.buf, su = c.w / c.lw, sv = c.h / c.lh, n = this.q.sun;
+    for (let j = r0; j < r1; j++) for (let i = 0; i < c.lw; i++) {
+      const t = c.lx + i + W * (c.ly + j); if (!valid[t]) continue; let v = 0;
+      for (let k = 0; k < n * n; k++) {
+        const e = ((k % n) + 0.5) / n, f = (((k / n) | 0) + 0.5) / n, a = (i + e) * su, b = (j + f) * sv;
+        v += this.sunAt(c.o[0] + c.u[0] * a + c.v[0] * b + c.n[0] * 0.012, c.o[1] + c.u[1] * a + c.v[1] * b + c.n[1] * 0.012, c.o[2] + c.u[2] * a + c.v[2] * b + c.n[2] * 0.012, e * 2 - 1, f * 2 - 1);
+      }
+      if (v > 0) { const o = this.mesh.quads[this.hitOpening], x = Math.abs(o.n[0]) > 0.5 ? 0 : Math.abs(o.n[1]) > 0.5 ? 1 : 2; S[t] = v / (n * n); SP[t] = Math.round(o.o[x] * 2); SA[t] = x; }
     }
   }
   private isNear(pi: number, r2: number) { return r2 < 2.2 * this.patchS2 && pi >= 0; }
@@ -315,14 +352,14 @@ export class Baker {
   }
   /** R = albedo/pi * (direct + bilinear coarse indirect) */
   private doCompose(q: number, r0: number, r1: number) {
-    const c = this.mesh.quads[q], W = this.mesh.atlasW, { D, C, R } = this.buf, al = ALBEDO[c.mat], cw = this.coarseW[q], ch = Math.ceil(c.lh / 4), base = this.coarseBase[q];
+    const c = this.mesh.quads[q], W = this.mesh.atlasW, { D, C, R, S } = this.buf, al = albedoOf(this.input.theme.look, c.mat, c.n[1]), sk = this.sun ? Math.max(0, dot(this.sun.d, c.n)) * MULLION_PASS : 0, se = this.sun?.e ?? [0, 0, 0], cw = this.coarseW[q], ch = Math.ceil(c.lh / 4), base = this.coarseBase[q];
     for (let j = r0; j < r1; j++) for (let i = 0; i < c.lw; i++) {
       const fx = (i + 0.5) / 4 - 0.5, fy = (j + 0.5) / 4 - 0.5, x0 = Math.floor(fx), y0 = Math.floor(fy); let r = 0, g = 0, b = 0, w = 1e-9;
       for (let k = 0; k < 4; k++) {
         const x = Math.min(cw - 1, Math.max(0, x0 + (k & 1))), y = Math.min(ch - 1, Math.max(0, y0 + (k >> 1))), o = (base + x + y * cw) * 4, v = (k & 1 ? fx - x0 : 1 - fx + x0) * (k >> 1 ? fy - y0 : 1 - fy + y0) * C[o + 3];
         r += C[o] * v; g += C[o + 1] * v; b += C[o + 2] * v; w += v;
       }
-      const t = (c.lx + i + W * (c.ly + j)) * 3; R[t] = (D[t] + r / w) * al[0] / Math.PI; R[t + 1] = (D[t + 1] + g / w) * al[1] / Math.PI; R[t + 2] = (D[t + 2] + b / w) * al[2] / Math.PI;
+      const ti = c.lx + i + W * (c.ly + j), t = ti * 3, u = S[ti] * sk; R[t] = (D[t] + se[0] * u + r / w) * al[0] / Math.PI; R[t + 1] = (D[t + 1] + se[1] * u + g / w) * al[1] / Math.PI; R[t + 2] = (D[t + 2] + se[2] * u + b / w) * al[2] / Math.PI;
     }
   }
   private doGather(q: number, r0: number, r1: number) {
@@ -390,6 +427,11 @@ export class Baker {
         if (l.dir) { const e = -(dx * l.dir[0] + dy * l.dir[1] + dz * l.dir[2]) * i, u = Math.min(1, Math.max(0, (e - l.cos0) / (l.cos1 - l.cos0 + 1e-6))); g *= u * u * (3 - 2 * u); }
         if (g > 0 && this.trace(px, py, pz, dx * i, dy * i, dz * i, r) === -3) { g *= this.trans; add(dx * i, dy * i, dz * i, l.c[0] * g, l.c[1] * g, l.c[2] * g); }
       }
+      if (this.sun) {
+        // props get the sun from the probes: how much of the neighbourhood is in it
+        let v = 0; for (let k = 0; k < 9; k++) { const a = ((k * G1 + 0.5) % 1 - 0.5) * sp * 0.6, b = ((k * G2 + 0.5) % 1 - 0.5) * sp * 0.6, c = (((k + 0.5) / 9) - 0.5) * sp * 0.6; if (!this.blocked(px + a, py + c, pz + b)) v += this.sunAt(px + a, py + c, pz + b, 0, 0) / 9; }
+        const { d, e } = this.sun; v *= MULLION_PASS; if (v > 0) add(d[0], d[1], d[2], e[0] * v, e[1] * v, e[2] * v);
+      }
       probe.set(acc, id * 27);
     }
   }
@@ -408,6 +450,20 @@ export class Baker {
         const t = c.lx + i + W * (c.ly + j); for (let k = 0; k < 3; k++) rgb[t * 3 + k] = src[s * 3 + k]; ao[t] = sao[s];
       }
     });
+    // sunlight: covered texels copy a lit neighbour, unlit ones next to the light learn which opening it came through
+    const sun = new Uint8Array(W * H * 4); { const { S, SP, SA } = this.buf; for (let i = 0; i < W * H; i++) { sun[i * 4] = Math.round(Math.min(1, S[i]) * 255); sun[i * 4 + 1] = SP[i]; sun[i * 4 + 2] = SA[i] * 100; } }
+    if (this.sun) for (let pass = 0; pass < 3; pass++) {
+      const was = sun.slice();
+      m.quads.forEach((c, q) => {
+        if (!c.lw || dot(this.sun!.d, c.n) <= 0.01) return;
+        for (let j = -2; j < c.lh + 2; j++) for (let i = -2; i < c.lw + 2; i++) {
+          const t = c.lx + i + W * (c.ly + j), inside = i >= 0 && j >= 0 && i < c.lw && j < c.lh; if (inside && was[t * 4]) continue;
+          if (!inside) { let s = this.texelAt(q, i, j); if (s < 0) s = c.lx + Math.min(c.lw - 1, Math.max(0, i)) + W * (c.ly + Math.min(c.lh - 1, Math.max(0, j))); for (let k = 0; k < 3; k++) sun[t * 4 + k] = was[s * 4 + k]; continue; }
+          if (was[t * 4 + 1]) { if (valid[t]) continue; }
+          for (let y = -1, done = false; y < 2 && !done; y++) for (let x = -1; x < 2; x++) { const a = i + x, b = j + y; if (a < 0 || b < 0 || a >= c.lw || b >= c.lh) continue; const s = (c.lx + a + W * (c.ly + b)) * 4; if (!was[s + 1]) continue; sun[t * 4 + 1] = was[s + 1]; sun[t * 4 + 2] = was[s + 2]; if (!valid[t]) sun[t * 4] = was[s]; done = true; break; }
+        }
+      });
+    }
     // probes in rock take the mean of their valid neighbours
     const [nx, ny, nz] = this.pn, filled = pvalid.slice(); let mean = 0, mc = 0;
     for (let i = 0; i < filled.length; i++) if (filled[i]) { mean += (0.2126 * probe[i * 27] + 0.7152 * probe[i * 27 + 1] + 0.0722 * probe[i * 27 + 2]) * 0.886227; mc++; }
@@ -420,10 +476,10 @@ export class Baker {
       }
       for (const i of add) filled[i] = 1;
     }
-    return { hash: m.hash, W, H, density: m.density, rgb, ao, mean: mean / (mc || 1), pn: this.pn, spacing: this.spacing, porigin: this.porigin, probe: new Float32Array(probe), pvalid: new Uint8Array(pvalid) };
+    return { hash: m.hash, W, H, density: m.density, rgb, ao, sun, mean: mean / (mc || 1), pn: this.pn, spacing: this.spacing, porigin: this.porigin, probe: new Float32Array(probe), pvalid: new Uint8Array(pvalid) };
   }
 }
-export interface BakeResult { hash: string; W: number; H: number; density: number; rgb: Float32Array; ao: Float32Array; mean: number; pn: Vec3; spacing: number; porigin: Vec3; probe: Float32Array; pvalid: Uint8Array }
+export interface BakeResult { hash: string; W: number; H: number; density: number; rgb: Float32Array; ao: Float32Array; /** rgba: sun coverage, opening plane in half metres, its axis * 100, unused */ sun: Uint8Array; mean: number; pn: Vec3; spacing: number; porigin: Vec3; probe: Float32Array; pvalid: Uint8Array }
 
 function grow(m: StaticMesh, q: number, valid: Uint8Array, bufs: Float32Array[], ch: number, rings: number, one?: Float32Array) {
   const c = m.quads[q], W = m.atlasW; let todo: number[] = [];

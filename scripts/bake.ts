@@ -11,7 +11,7 @@ import { slot } from './lib/slot';
 import { buildLevel } from '../src/level/builder';
 import type { LevelDef } from '../src/level/types';
 import { Baker, QUALITY, inputOf, type BakeBuffers } from '../src/render/static/bake/core';
-import { encodePlanes, frame, readHeader } from '../src/render/static/bake/format';
+import { BAKE_VERSION, encodePlanes, frame, readHeader } from '../src/render/static/bake/format';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..'), args = process.argv.slice(2), flag = (f: string) => args.includes('--' + f);
 const want = args.filter((a) => !a.startsWith('--')), mode = flag('draft') ? 'draft' : 'final';
@@ -45,7 +45,7 @@ async function bake(def: LevelDef) {
   } finally { await Promise.all(pool.map((w) => w.terminate())); release(); }
   const r = main.finish(), planes = encodePlanes(r), z = deflateRawSync(planes, { level: 9, memLevel: 9, strategy: constants.Z_FILTERED });
   mkdirSync(dirname(out), { recursive: true });
-  writeFileSync(out, frame({ version: 1, id: def.id, hash: r.hash, quality: mode, W: r.W, H: r.H, density: r.density, mean: r.mean, pn: r.pn, spacing: r.spacing, porigin: r.porigin, raw: planes.length }, z));
+  writeFileSync(out, frame({ version: BAKE_VERSION, id: def.id, hash: r.hash, quality: mode, W: r.W, H: r.H, density: r.density, mean: r.mean, pn: r.pn, spacing: r.spacing, porigin: r.porigin, raw: planes.length }, z));
   console.log(`${def.id}: ${mode} ${((performance.now() - t0) / 1000).toFixed(1)} s, ${m.quads.length} quads, atlas ${r.W}x${r.H} @${r.density}/m, ${(rays / 1e6).toFixed(0)}M rays, ${(z.length / 1024).toFixed(0)} KB, mean light ${r.mean.toFixed(2)}` + (flag('verbose') ? ' ' + JSON.stringify(times, (_, v) => typeof v === 'number' ? Math.round(v) : v) : ''));
 }
 try { for (const d of list) await bake(d); } finally { rmSync(tmp, { recursive: true, force: true }); }
