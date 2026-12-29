@@ -1,5 +1,5 @@
 import type { Bot } from '../../sim/bot';
-import type { LevelDef, Vec3 } from '../types';
+import type { LevelDef, MoverDef, Vec3 } from '../types';
 import { ACT1 } from '../themes';
 
 /** step off a ledge at just the speed that drops you into rift a */
@@ -12,7 +12,7 @@ function* leap(b: Bot, edge: Vec3, yaw: number) {
 const def: LevelDef = {
   id: 'l02', index: 2, title: 'Backstop', tagline: 'The barrier is for your protection. You will want it removed.',
   theme: ACT1, size: [68, 34, 40], spawn: { pos: [4, 18, 15.9], yaw: 257 }, par: { time: 110, rifts: 4 },
-  hints: ['You were going the right way. You just did not stop.', 'What in this room could stop you? It has been in your way since you arrived.', 'Press the pedestal on the far shelf, then take the cube off its plate before you jump.'],
+  hints: ['You were going the right way. You just did not stop.', 'What in this room could stop you? It has been in your way since you arrived.', 'With the cube on its plate, step off the lip into a rift on the white patch below and fly to the shelf under the big window. Press the pedestal there and come home by rift. Now take the cube off its plate, so that the striped barrier stands again, and jump into the same throw out of the tilted slab. The barrier drops you at the lift.'],
   build(b) {
     // hall and lane; the lane beyond the slab is the brightest place in the chamber, and nobody sees it before the slab moves
     b.carve([3, 3, 9], [17, 30, 29]).carve([17, 3, 17], [63, 30, 29]);
@@ -29,7 +29,9 @@ const def: LevelDef = {
     for (const z of [20.75, 25]) b.box([62.85, 15, z], [63, 19.25, z + 0.25], 'brass'); b.box([62.85, 19, 20.75], [63, 19.25, 25.25], 'brass');
 
     // the gate that carries the slab
-    b.box([28.4, 15, 17], [29, 28.6, 17.5]).box([28.4, 15, 28.5], [29, 28.6, 29]).box([28.4, 27.1, 17], [30.6, 28.6, 29]);
+    b.box([28.4, 15, 17], [29, 28.6, 17.5]).box([28.4, 15, 28.5], [29, 28.6, 29]).box([28.4, 27.1, 17], [30.6, 30, 29]);
+    // the slot it sinks into: a bright line in a painted sill, and light in the shaft below
+    b.paint('+y', [27, 15, 17], [29, 16, 29], 'brass').box([28.7, 15, 17.5], [28.96, 15.04, 28.5], 'glow').paint('+x', [29, 11, 17], [30, 15, 29], 'glow').paint('-x', [29, 9, 17], [30, 12, 29], 'glow');
     b.box([28.34, 15.1, 17.18], [28.4, 27.9, 17.34], 'glow').box([28.34, 15.1, 28.66], [28.4, 27.9, 28.82], 'glow').box([28.34, 27.74, 17.34], [28.4, 27.9, 28.66], 'glow');
     for (const x of [24, 56]) b.paint('+y', [x, 15, 17], [x + 1, 16, 29], 'brass');
     b.paint('+y', [16, 18, 9], [17, 19, 17], 'brass').paint('+y', [12, 18, 16], [17, 19, 17], 'brass').paint('+y', [3, 18, 16], [9, 19, 17], 'brass');
@@ -62,7 +64,8 @@ const def: LevelDef = {
     b.light({ kind: 'spot', pos: [54, 27, 23], dir: [0.63, -0.77, 0], angle: 20, color: '#f4f8ff', intensity: 420 });
 
     b.add(
-      { type: 'mover', id: 'slab', size: [0.9, 12, 12], from: [29.05, 15, 17], to: [29.05, 1, 17], speed: 6, mat: 'brass', when: 'b1' },
+      // the slab: six striped courses that travel as one, a hand's breadth above the floor
+      ...[0, 1, 2, 3, 4, 5].map((i): MoverDef => ({ type: 'mover', id: `slab${i}`, size: [0.9, 1.95, 12], from: [29.05, 15.3 + i * 1.95, 17], to: [29.05, 1.3 + i * 1.95, 17], speed: 6, mat: i % 2 ? 'hull' : 'brass', when: 'b1' })),
       { type: 'cube', id: 'c1', kind: 'weighted', pos: [15, 18.4, 12] },
       { type: 'button', id: 'b1', pos: [11, 18, 14], dir: '+y', accepts: 'cube' },
       { type: 'pedestal', id: 'pw', pos: [59, 15, 19], dir: '+y' },
@@ -74,7 +77,8 @@ const def: LevelDef = {
       { type: 'trigger', id: 'say_flight', box: { min: [13, 18, 20], max: [22, 30, 29] }, say: 'l02_mid' },
       { type: 'trigger', id: 'say_past', box: { min: [32, 6, 17], max: [54, 28, 29] }, say: 'l02_mid2' },
       { type: 'sign', id: 'num', pos: [24, 10.6, 23], dir: '-x', icon: 'number', size: 5 },
-      { type: 'sign', id: 's_btn', pos: [11, 20.4, 9], dir: '+z', icon: 'button', size: 1.6 },
+      { type: 'sign', id: 's_btn', pos: [11, 20.4, 9], dir: '+z', icon: 'button', text: 'barrier', size: 2 },
+      { type: 'sign', id: 's_slab', pos: [28.4, 28.95, 23], dir: '-x', icon: 'danger', text: 'barrier', size: 1.9 },
       { type: 'sign', id: 's_fling', pos: [17, 20.6, 13], dir: '-x', icon: 'fling', size: 2 },
       { type: 'sign', id: 's_nocube', pos: [63, 17.4, 19.4], dir: '-x', icon: 'nocube', size: 1.4 },
       { type: 'sign', id: 's_exit', pos: [63, 17.4, 26.8], dir: '-x', icon: 'exit', size: 1.4 },

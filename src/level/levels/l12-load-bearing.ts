@@ -1,16 +1,15 @@
 import type { LevelDef } from '../types';
 import { ACT3 } from '../themes';
 
-/** Undercroft daylight: brighter and less green than the shared act theme (proposed for ACT3) */
-const THEME = { ...ACT3, fog: { color: '#aebdb6', density: 0.005 }, sky: { top: '#dbe6df', bottom: '#8f9f97', intensity: 0.8 }, glow: { color: '#fff4de', intensity: 22 }, exposure: 1.3 };
+const THEME = { ...ACT3, exposure: 1.1 };
 const TOP = 32;
 const def: LevelDef = {
   id: 'l12', index: 12, title: 'Load Bearing', tagline: 'The instrument table is included in the instrument.',
   theme: THEME, size: [84, 40, 62], spawn: { pos: [12.5, 8, 17], yaw: 262 }, par: { time: 120, rifts: 3 },
   hints: [
-    'Fire a trial pulse with nothing in the way. Two strands leave the wall together. Compare their spacing before and after the rifts.',
-    'The crosshair marks a place with no stone under it. The lens needs something beneath it. It need not be stone.',
-    'Stamp the lens on the middle tower. Upstairs, move the west rift to the high mouth. Set the lens on the light at the etched arrow, facing the glass. Then board the strip east of it and stand on the far plate.',
+    'A bridge and a beam leave the wall as a pair. Send them through the framed white plates and they arrive as a pair. Upstairs there is a test pedestal: fire a pulse and see which ring stays dark.',
+    'Put the lens on the round plate once, and the upper white plate is unlocked for good. Then the lens is wanted upstairs, inside the four posts, where there is no stone to put it on. It needs something beneath it. It need not be stone.',
+    'One rift on the framed plate at the far end of the bridge, the other on the low plate behind the first deck. Cross, and set the lens on the round plate. Pick it up, climb the stairs, and move the second rift to the upper plate, above the low one. Set the lens on the bridge between the four posts, facing the ring behind the glass. Step onto the bridge on the lift side of the lens, walk to the lift, and stand on the plate there.',
   ],
   build(b) {
     b.defaults = { floor: 'concrete', ceil: 'concrete', walls: 'concrete' };
@@ -36,27 +35,43 @@ const def: LevelDef = {
     // white openings
     // fitted plates: a rift fills them exactly, so sheet and beam always leave at the intended height
     b.box([27.25, 14.95, 4], [28.75, 17.45, 4.1], 'plaster').box([4, 7.25, 24.25], [4.1, 9.75, 25.75], 'plaster').box([4, 11.25, 33.25], [4.1, 13.75, 34.75], 'plaster');
-    b.box([16.6, 14, 19.6], [17.4, TOP + 4, 20.4], 'brass');
-    // the crosshair hangs from the roof; brass index marks on stone
-    b.box([35.95, 13.1, 33.95], [36.05, TOP, 34.05], 'brass').box([39.95, 13.1, 37.95], [40.05, TOP + 4, 38.05], 'brass');
-    b.box([39.95, 12, 29.5], [40.05, 12.03, 33], 'brass').box([39.6, 12, 32.6], [40.4, 12.03, 32.7], 'brass').box([39.75, 12, 32.8], [40.25, 12.03, 32.9], 'brass');
-    // the shuttle's frame on the south wall
-    b.box([26.6, 14.6, 55.6], [27.0, 18, 56], 'brass').box([29.0, 14.6, 55.6], [29.4, 18, 56], 'brass').box([26.6, 18, 55.6], [29.4, 18.4, 56], 'brass').box([26.6, 14.2, 55.6], [29.4, 14.6, 56], 'brass');
-    for (const [y0, y1, z0, z1] of [[9.85, 10.4, 24.96, 25.04], [6.6, 7.15, 24.96, 25.04], [13.85, 14.4, 33.96, 34.04], [10.6, 11.15, 33.96, 34.04]]) b.box([4, y0, z0], [4.06, y1, z1], 'brass');
+    b.box([26.8, 14.5, 4], [29.2, 14.85, 4.25], 'brass').box([26.8, 17.55, 4], [29.2, 17.9, 4.25], 'brass').box([26.8, 14.85, 4], [27.15, 17.55, 4.25], 'brass').box([28.85, 14.85, 4], [29.2, 17.55, 4.25], 'brass');
+    for (const [y, z] of [[8.5, 25], [12.5, 34]]) b.box([4, y - 1.7, z - 1.2], [4.25, y - 1.35, z + 1.2], 'brass').box([4, y + 1.35, z - 1.2], [4.25, y + 1.7, z + 1.2], 'brass').box([4, y - 1.35, z - 1.2], [4.25, y + 1.35, z - 0.85], 'brass').box([4, y - 1.35, z + 0.85], [4.25, y + 1.35, z + 1.2], 'brass');
+    // the lens tube hangs over the middle deck: a lost lens is one flight of stairs away
+    b.box([45.1, 14, 13.6], [45.9, TOP + 4, 14.4], 'brass');
+    // the beam's way is marked by square gates: first ring, second ring, receiver. The gates hang from the roof
+    b.box([35.93, 13.6, 33.93], [36.07, TOP, 34.07], 'brass').box([39.93, 13.5, 37.93], [40.07, TOP + 4, 38.07], 'brass');
+    b.box([35.9, 11.6, 33.06], [36.1, 11.78, 34.94], 'brass').box([35.9, 13.42, 33.06], [36.1, 13.6, 34.94], 'brass').box([35.9, 11.78, 33.06], [36.1, 13.42, 33.24], 'brass').box([35.9, 11.78, 34.76], [36.1, 13.42, 34.94], 'brass');
+    for (const [z0, z1] of [[37.9, 38.1], [41.8, 42]]) b.box([39, 11.5, z0], [41, 11.7, z1], 'brass').box([39, 13.3, z0], [41, 13.5, z1], 'brass').box([39, 11.7, z0], [39.2, 13.3, z1], 'brass').box([40.8, 11.7, z0], [41, 13.3, z1], 'brass');
+    // the lens's place: an empty cradle of four posts, open below. Without the bridge a lens falls straight through
+    b.box([39.2, 11.7, 33], [39.35, 11.9, 35], 'brass').box([40.65, 11.7, 33], [40.8, 11.9, 35], 'brass').box([39.35, 11.7, 34.88], [40.65, 11.9, 35], 'brass');
+    for (const x of [39.2, 40.65]) for (const z of [33.05, 34.85]) b.box([x, 11.9, z], [x + 0.15, 12.55, z + 0.15], 'brass').box([x - 0.01, 12.55, z - 0.01], [x + 0.16, 12.65, z + 0.16], 'brass');
+    b.box([39.85, 12, 29.5], [40.15, 12.03, 33], 'brass').box([39.4, 12, 32.4], [40.6, 12.03, 32.6], 'brass');
+    // the glass behind it gets an iron frame: its bare edges used to look like a beam
+    b.box([35.85, 2, 35.1], [36.15, 28.2, 35.5], 'graphite').box([43.85, 2, 35.1], [44.15, 28.2, 35.5], 'graphite').box([36.15, 27.9, 35.1], [43.85, 28.2, 35.5], 'graphite').box([36.15, 9.8, 35.1], [43.85, 10.1, 35.5], 'graphite').box([36.15, 17, 35.1], [43.85, 17.3, 35.5], 'graphite');
+    // a low board beside the test pedestal
+    b.box([34.02, 12, 28.1], [34.2, 13.3, 29.7], 'graphite');
     b.light({ kind: 'spot', pos: [40, 30, 20], dir: [0, -1, 0.25], angle: 35, color: '#fff1d2', intensity: 500, radius: 0.6 }).light({ kind: 'spot', pos: [71, 30, 34], dir: [0, -1, 0], angle: 30, color: '#fff1d2', intensity: 400, radius: 0.6 }).light({ kind: 'spot', pos: [14, 30, 17], dir: [0, -1, 0], angle: 32, color: '#fff1d2', intensity: 400, radius: 0.6 })
-      .light({ kind: 'spot', pos: [20, 18, 29], dir: [-1, -0.45, 0], angle: 40, color: '#fff4e0', intensity: 250, radius: 0.5 });
+      .light({ kind: 'spot', pos: [20, 18, 29], dir: [-1, -0.45, 0], angle: 40, color: '#fff4e0', intensity: 250, radius: 0.5 })
+      .light({ kind: 'spot', pos: [28, 22, 14], dir: [0, -0.52, -1], angle: 18, color: '#ffffff', intensity: 160, radius: 0.4 }).light({ kind: 'spot', pos: [37.5, 19, 31], dir: [0.18, -1, 0.75], angle: 26, color: '#ffffff', intensity: 160, radius: 0.4 });
     // brass nosings on the edges you board from
     b.box([20, 7.85, 15], [20.05, 8, 24], 'brass').box([10, 7.85, 24], [20, 8, 24.05], 'brass').box([33.95, 7.85, 10], [34, 8, 28], 'brass').box([34, 11.85, 33], [48, 12, 33.05], 'brass').box([48, 11.85, 28], [48.05, 12, 33], 'brass').box([65.95, 11.85, 26], [66, 12, 44], 'brass');
     // after the stamp a launch pad in the water leads back up to the tower, so a fall never costs the work done upstairs
     b.add({ type: 'pad', id: 'service', pos: [52, 2, 16], dir: '+y', target: [45.5, 8, 16], apex: 1.6, when: 'stamped' }, { type: 'sign', id: 's_pad', pos: [48, 5.4, 16], dir: '+x', icon: 'pad', size: 1.6 });
     b.add(
       { type: 'sign', id: 'num', pos: [34, 10, 30.5], dir: '-x', icon: 'number', size: 3 },
-      { type: 'sign', id: 's_lens', pos: [40, 15.2, 42], dir: '-z', icon: 'lens', size: 1.8 },
-      { type: 'sign', id: 's_fire', pos: [76, 14.8, 34], dir: '-x', icon: 'laser', size: 1.6 },
-      { type: 'sign', id: 's_seal', pos: [4, 15.6, 34], dir: '+x', icon: 'field', size: 1.4 },
+      { type: 'sign', id: 's_read', pos: [40, 14.9, 42], dir: '-z', icon: 'receiver', size: 1.8 },
+      { type: 'sign', id: 's_lens', pos: [40, 12.02, 30.6], dir: '+y', icon: 'lens', size: 1.6 },
+      { type: 'sign', id: 's_fire', pos: [76, 14.3, 34], dir: '-x', icon: 'laser', text: 'stand to fire', size: 2.6 },
+      { type: 'sign', id: 's_test', pos: [34.2, 12.66, 28.9], dir: '+x', icon: 'laser', text: 'test pulse', size: 1.2 },
+      { type: 'sign', id: 's_emit', pos: [28, 18.6, 56], dir: '-z', icon: 'laser', size: 1.8 },
+      { type: 'sign', id: 's_low', pos: [4, 11.4, 25], dir: '+x', icon: 'bridge', size: 1.8 },
+      { type: 'sign', id: 's_seal', pos: [4, 15.8, 34], dir: '+x', icon: 'button', text: 'unlocks', size: 2.2 },
+      { type: 'sign', id: 's_stamp', pos: [38, 10.1, 28], dir: '-z', icon: 'button', text: 'unlocks the upper plate', size: 3 },
+      { type: 'sign', id: 's_new', pos: [41.2, 8.02, 21.2], dir: '+y', icon: 'lens', text: 'new lens', size: 1.4 },
       { type: 'checkpoint', id: 'cp_mid', box: { min: [34, 8, 10], max: [48, 11, 28] }, pos: [36, 8, 13], yaw: 180 },
       { type: 'checkpoint', id: 'cp_top', box: { min: [34, 12, 28], max: [48, 14, 33] }, pos: [46, 12, 30.5], yaw: 90 },
-      { type: 'trigger', id: 't_mid', when: 'stamped', say: 'l12_mid' },
+      { type: 'trigger', id: 't_mid', when: 'stamped', say: 'l12_mid', toast: 'Upper plate unlocked. It stays unlocked.' },
       { type: 'trigger', id: 't_mid2', when: 'straight & turn & read', say: 'l12_mid2' },
     );
     let n = 0; const prop = (model: string, pos: [number, number, number], yaw = 0, dir?: '+x' | '-x' | '+z' | '-z' | '-y', scale = 1) => b.add({ type: 'prop', id: `d${n++}`, model, pos, yaw, scale, ...(dir ? { dir } : {}) });
@@ -68,8 +83,8 @@ const def: LevelDef = {
     prop('roots', [34, 7.8, 14], 0, '-x'); prop('roots', [48, 7.8, 24], 0, '+x'); prop('roots', [66, 11.6, 41], 0, '-x'); prop('roots', [66, 11.6, 28.5], 0, '-x'); prop('vine', [76, 16, 47], 0, '-x', 1.4);
     b.add(
       { type: 'bridge', id: 'warp', pos: [28, 15.8, 56], dir: '-z', side: 'x' },
-      { type: 'pedestal', id: 'recall', pos: [12, 8, 21], dir: '+y', hold: 1 },
-      { type: 'dropper', id: 'rack', pos: [17, 14, 20], dir: '-y', kind: 'lens', cube: 'prism', when: '!recall' },
+      { type: 'pedestal', id: 'recall', pos: [41.2, 8, 22.4], dir: '+y', hold: 1 },
+      { type: 'dropper', id: 'rack', pos: [45.5, 14, 14], dir: '-y', kind: 'lens', cube: 'prism', when: '!recall' },
       { type: 'button', id: 'weigh', pos: [38, 8, 19], dir: '+y', accepts: 'cube' },
       { type: 'latch', id: 'stamped', set: 'weigh' },
       { type: 'field', id: 'seal', box: { min: [4, 10.5, 32], max: [4.3, 14.5, 36] }, rifts: true, when: '!stamped' },
@@ -86,8 +101,7 @@ const def: LevelDef = {
   *solution(b) {
     yield* b.land(); yield* b.until(() => b.ent('prism').alive && b.ent('prism').pos.y < 8.5, 'the lens');
     yield* b.walk([14, 8, 17]); yield* b.shoot('a', [28, 16.2, 4], 0.25); yield* b.shoot('b', [4, 8.5, 25], 0.25);
-    yield* b.walk([17, 8, 18.5]); yield* b.grab('prism');
-    yield* b.walk([19.2, 8, 20]); yield* b.walk([19.2, 8, 25]); yield* b.walk([35.5, 8, 25]); yield* b.walk([38, 8, 22]); yield* b.walk([38, 8, 20.5]);
+    yield* b.walk([18.6, 8, 20]); yield* b.walk([19.2, 8, 25]); yield* b.walk([35.5, 8, 25]); yield* b.walk([43.9, 8, 14]); yield* b.grab('prism'); yield* b.walk([40, 8, 22]); yield* b.walk([38, 8, 22]); yield* b.walk([38, 8, 20.5]);
     yield* b.face(0, -25); yield* b.wait(0.4); yield* b.drop(); yield* b.until(() => b.on('stamped'), 'the stamp'); yield* b.wait(0.6);
     yield* b.grab('prism'); yield* b.walk([41, 8, 22]); yield* b.walk([45, 8, 22]); yield* b.walk([45, 12, 29.5]);
     yield* b.walk([43.5, 12, 31]); yield* b.look([43.5, 12.4, 29.2]); yield* b.wait(0.4); yield* b.drop(); yield* b.wait(0.4);

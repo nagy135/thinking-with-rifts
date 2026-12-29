@@ -70,7 +70,7 @@ const def: LevelDef = {
     b.box([38, 3, 26], [40, 13.3, 28], 'graphite');
     for (const z of [25.6, 28.05]) b.box([38.7, 3, z], [39.3, 33, z + 0.35], 'brass');
     // hoops on rods
-    for (const x of [23.5, 29, 33.7, 44.3, 49, 54.5]) { const y = arc(x); hoop(b, x, y, PATH, 2.55, 18, 0.5, 0.16, 'brass'); b.box([x - 0.06, y + 2.5, PATH - 0.06], [x + 0.06, 33, PATH + 0.06], 'brass'); }
+    for (const x of [25, 32, 46, 53]) { const y = arc(x); hoop(b, x, y, PATH, 2.55, 36, 0.5, 0.16, 'brass'); b.box([x - 0.06, y + 2.5, PATH - 0.06], [x + 0.06, 33, PATH + 0.06], 'brass'); }
     // trims
     b.box([20.8, 11.7, 3], [21.05, 12.03, 33], 'brass').box([10.9, 12, 10.7], [11.2, 26.3, 11], 'brass').box([10.9, 12, 27], [11.2, 26.3, 27.3], 'brass').box([10.9, 26, 11], [11.2, 26.3, 27], 'brass');
 

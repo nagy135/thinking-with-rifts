@@ -2,8 +2,7 @@ import type { LevelDef } from '../types';
 import type { LevelBuilder } from '../builder';
 import { ACT3 } from '../themes';
 
-/** Undercroft daylight: brighter and less green than the shared act theme (proposed for ACT3) */
-const THEME = { ...ACT3, fog: { color: '#aebdb6', density: 0.005 }, sky: { top: '#dbe6df', bottom: '#8f9f97', intensity: 0.8 }, glow: { color: '#fff4de', intensity: 22 }, exposure: 1.15 };
+const THEME = { ...ACT3, exposure: 1.1 };
 /** ceiling height of the barrel vault above row z (axis along x, springs at 20, crown 30) */
 const vault = (z: number) => 20 + Math.round(10 * Math.sqrt(Math.max(0, 1 - ((z + 0.5 - 27) / 23) ** 2)));
 const archTop = (z: number, z0: number, z1: number, spring: number) => { const c = (z0 + z1) / 2, r = (z1 - z0) / 2; return spring + Math.round(r * 0.92 * Math.sqrt(1 - ((z + 0.5 - c) / r) ** 2)); };
@@ -12,13 +11,19 @@ function arch(b: LevelBuilder, x0: number, x1: number, z0: number, z1: number, s
   for (let z = z0; z < z1; z++) { const y = archTop(z, z0, z1, spring); if (y < vault(z)) b.fill([x0, y, z], [x1, vault(z), z + 1], 'concrete'); }
 }
 
+/** a smooth iron lining under the arch */
+function lining(b: LevelBuilder, x0: number, x1: number, z0: number, z1: number, spring: number, n = 26) {
+  const f = (v: number) => Math.round(v * 100) / 100, c = (z0 + z1) / 2, r = (z1 - z0) / 2 - 0.35, h = r * 0.92 - 0.35, at = (i: number) => { const a = Math.PI * i / n; return [spring + h * Math.sin(a), c - r * Math.cos(a)]; };
+  for (let i = 0; i < n; i++) { const [y, z] = at(i), [v, w] = at(i + 1), L = Math.hypot(v - y, w - z), tilt = Math.asin((w - z) / L) * 180 / Math.PI, near = i < n / 2; b.panel([(x0 + x1) / 2, f((y + v) / 2), f((z + w) / 2)], near ? 0 : 180, f(-tilt), x1 - x0, f(L + 0.05), 'graphite', 0.9); }
+}
+
 const def: LevelDef = {
   id: 'l11', index: 11, title: 'The Pilot Light', tagline: 'The starting current must be returned in full.',
-  theme: THEME, size: [60, 38, 54], spawn: { pos: [49.5, 8, 34], yaw: 90 }, par: { time: 90, rifts: 3 },
+  theme: THEME, size: [60, 38, 54], spawn: { pos: [49.5, 8, 34], yaw: 71 }, par: { time: 90, rifts: 3 },
   hints: [
     'Trace the brass conductor from the ring. What makes the generator run, and what would keep it running?',
     'The ring does not mind which way light goes through it. Start it from one side. Let the generator pay from the other.',
-    'Seat the lens in the cradle facing east. Join the pilot\'s spot on the switchboard to the low mouth and turn the crank. When the pilot dies, leave the low rift alone and move the high one to the plaster opposite the hanging socket.',
+    'Set the lens on the round plate, facing the black wall. One rift on the small high plate in that wall, one on the low plate behind the ring, then press the pedestal. When the pilot dies the generator carries on. Leave the low rift alone and move the high one to the long white rail, opposite the socket that hangs in the arch.',
   ],
   build(b) {
     b.defaults = { floor: 'concrete', ceil: 'plaster', walls: 'concrete' };
@@ -32,15 +37,18 @@ const def: LevelDef = {
     b.fill([36, 2, 18], [52, 8, 42], 'concrete').fill([4, 2, 30], [20, 8, 46], 'concrete');
     b.stairs([37, 2, 10.8], 4, 6, '+z', 'concrete');
     // the great arch over the canal, with the socket hanging in it
-    b.fill([27, 2, 16], [30, 30, 20], 'concrete').fill([27, 2, 48], [30, 30, 50], 'concrete'); arch(b, 27, 30, 20, 48, 15);
+    b.fill([27, 2, 16], [30, 30, 20], 'concrete').fill([27, 2, 48], [30, 30, 50], 'concrete'); arch(b, 27, 30, 20, 48, 15); lining(b, 26.9, 30.1, 20, 48, 15);
     b.fill([22, 11, 37], [24, 17, 43], 'graphite').fill([22, 17, 39], [24, 30, 41], 'graphite');
     // lancet windows and buttresses
     for (const x of [7, 14, 21, 34, 41, 50]) b.carve([x, 14, 50], [x + 2, 21, 52], { '-z': 'glow', walls: 'plaster', ceil: 'plaster' });
     for (const x of [7, 14, 21, 34, 41, 51]) b.carve([x, 14, 2], [x + 2, 21, 4], { '+z': 'glow', walls: 'plaster', ceil: 'plaster' });
     for (const x of [10, 17, 37, 45]) b.fill([x, 2, 48], [x + 2, 18, 50], 'concrete');
     for (const x of [10, 17, 24, 53]) b.fill([x, 2, 4], [x + 2, 18, 6], 'concrete');
-    // the window over the lift
-    for (const [z, y0, y1] of [[28, 14, 20], [31, 14, 24], [34, 14, 26], [37, 14, 24], [40, 14, 20]]) b.carve([2, y0, z], [4, y1, z + 2], { '+x': 'glow', walls: 'concrete', ceil: 'concrete' });
+    // one broad window over the lift
+    b.carve([2, 17, 33], [4, 23, 47], { '+x': 'glow', walls: 'concrete', ceil: 'concrete' });
+    // the generator: a wheel 21 m across in the canal, right beside the deck. It hangs on a bearing at the arch and turns in an iron trough
+    b.box([27.2, 6.7, 19.9], [30.1, 9.3, 23.4], 'graphite').box([27.1, 9.3, 19.9], [30.2, 9.5, 23.5], 'brass').box([27.1, 6.5, 19.9], [30.2, 6.7, 23.5], 'brass');
+    b.fill([31, 2, 13], [33, 4, 31], 'graphite').box([30.9, 3.9, 12.9], [33.1, 4.1, 31.1], 'brass');
     // light under the water line
     for (const [x0, x1] of [[5, 10], [12, 17], [19, 27], [30, 37], [39, 45], [47, 55]]) b.carve([x0, 2, 50], [x1, 3, 51], { '-z': 'glow' });
     for (const [x0, x1] of [[5, 10], [12, 17], [19, 24], [27, 36], [42, 51]]) b.carve([x0, 2, 3], [x1, 3, 4], { '+z': 'glow' });
@@ -64,26 +72,26 @@ const def: LevelDef = {
     // brass nosings on the edges you can fall from
     b.box([35.95, 7.85, 18], [36, 8, 42], 'brass').box([20, 7.85, 30], [20.05, 8, 46], 'brass').box([52, 7.85, 18], [52.05, 8, 42], 'brass');
     // the conductor: from the ring, over the deck and the water, back to the generator. And a ruler from cradle to ring.
-    b.box([51.3, 7.7, 4], [51.5, 7.9, 18], 'brass').box([51.3, 8, 18], [51.5, 8.03, 27.6], 'brass').box([47.9, 7.7, 4], [51.3, 7.9, 4.2], 'brass').box([47.9, 7.9, 4], [48.1, 8.15, 4.2], 'brass').box([49, 8, 27.96], [51.1, 8.03, 28.04], 'brass');
+    b.box([51.3, 7.7, 4], [51.5, 7.9, 18], 'brass').box([51.3, 8, 18], [51.5, 8.03, 27.6], 'brass').box([47.9, 7.7, 4], [51.3, 7.9, 4.2], 'brass').box([47.9, 7.9, 4], [48.1, 8.15, 4.2], 'brass').box([31.9, 7.7, 4], [47.9, 7.9, 4.2], 'brass').box([31.9, 2, 4], [32.1, 7.7, 4.2], 'brass').box([31.9, 2, 4.2], [32.1, 2.1, 13], 'brass').box([49, 8, 27.96], [51.1, 8.03, 28.04], 'brass');
     // index marks: centre ticks of the pilot's opening and the low mouth
     for (const [y0, y1, z0, z1] of [[14.85, 15.6, 11.96, 12.04], [11.4, 12.15, 11.96, 12.04], [13.46, 13.54, 10.4, 11.15], [13.46, 13.54, 12.85, 13.6], [9.85, 10.6, 27.96, 28.04], [6.4, 7.15, 27.96, 28.04], [8.46, 8.54, 26.4, 27.15], [8.46, 8.54, 28.85, 29.6]]) b.box([55.94, y0, z0], [56, y1, z1], 'brass');
     b.light({ kind: 'spot', pos: [49.5, 29, 28], dir: [0, -1, 0], angle: 22, color: '#fff1d2', intensity: 260, radius: 0.5 }).light({ kind: 'spot', pos: [14, 28, 30], dir: [-0.3, -1, 0.2], angle: 26, color: '#fff1d2', intensity: 260, radius: 0.5 })
       .light({ kind: 'spot', pos: [38, 20, 28], dir: [1, -0.5, 0], angle: 40, color: '#fff4e0', intensity: 160, radius: 0.5 });
     b.add(
-      { type: 'sign', id: 'num', pos: [30, 12, 18], dir: '+x', icon: 'number', size: 3 },
+      { type: 'sign', id: 'num', pos: [30, 20.4, 18], dir: '+x', icon: 'number', size: 3 },
       { type: 'sign', id: 's_load', pos: [24, 15.7, 40], dir: '+x', icon: 'receiver', size: 1.3 },
       { type: 'sign', id: 's_ring', pos: [56, 12, 28], dir: '-x', icon: 'relay', size: 1.4 },
       { type: 'sign', id: 's_time', pos: [46, 11, 48], dir: '-z', icon: 'timer', size: 1.4 },
       { type: 'trigger', id: 't_mid', when: 'main & !crank', say: 'l11_mid' },
       { type: 'trigger', id: 't_mid2', when: 'load & !crank', say: 'l11_mid2' },
-      { type: 'prop', id: 'wheel', model: 'loom_wheel', pos: [43, 8.5, 4], dir: '+z' },
+      { type: 'prop', id: 'wheel', model: 'loom_wheel', pos: [30, 8, 22], dir: '+x', scale: 4.3 },
     );
     let n = 0; const prop = (model: string, pos: [number, number, number], yaw = 0, dir?: '+x' | '-x' | '+z' | '-z' | '-y', scale = 1) => b.add({ type: 'prop', id: `d${n++}`, model, pos, yaw, scale, ...(dir ? { dir } : {}) });
-    for (const z of [21, 24, 29, 38, 43, 46]) prop('vines', [28.5, archTop(z, 20, 48, 15), z + 0.5], z * 40, '-y');
+    for (const z of [21, 24, 29, 38, 43, 46]) prop('vines', [28.5, archTop(z, 20, 48, 15) - 0.6, z + 0.5], z * 40, '-y');
     for (const [x, z] of [[6, 43], [16.5, 44.5], [5.5, 31.5]]) prop('bush', [x, 8, z], x * 50);
     for (const [x, y, z] of [[18.6, 8, 31], [10, 8, 44.8], [37, 8, 41], [50.8, 8, 41], [37, 8, 19.2], [31.5, 2, 17], [32, 2, 47], [23, 2, 21], [34, 2, 14]]) prop('fern', [x, y, z], x * 70);
     for (const [x, z] of [[24, 27], [33, 45], [22, 12]]) prop('rubble', [x, 2, z], x * 30);
-    prop('vine', [4, 14, 22], 0, '+x', 1.4); prop('vine', [4, 14, 46], 0, '+x', 1.4); prop('roots', [52, 7.6, 34], 0, '+x'); prop('roots', [36, 7.6, 39], 0, '-x'); prop('roots', [20, 7.6, 41], 0, '+x');
+    prop('vine', [4, 14, 46], 0, '+x', 1.4); prop('roots', [52, 7.6, 34], 0, '+x'); prop('roots', [36, 7.6, 39], 0, '-x'); prop('roots', [20, 7.6, 41], 0, '+x');
   },
   *solution(b) {
     yield* b.land(); yield* b.until(() => b.ent('optic').alive && b.ent('optic').pos.y < 8.5, 'the lens'); yield* b.wait(0.4);
