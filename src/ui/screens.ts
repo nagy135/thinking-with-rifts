@@ -245,7 +245,7 @@ export function results(world: WorldView, hints: number, demo: boolean, best: Le
   const remark = demo ? REMARKS.demo : stats.deaths > 4 ? REMARKS.deaths : deg === 0 ? PLUMB[def.id] ?? REMARKS.plumb : hints ? REMARKS.hints : stats.rifts > par.rifts * 2 ? REMARKS.rifts : deg < 20 ? REMARKS.near : REMARKS.far;
   const el = sheet('s-res', 'Results', null, 'V/7', 'Enter for the next chamber',
     h('div', { class: 'gut' }, h('span', { class: 'bignum' }, two(def.index))),
-    h('header', { class: 'ptitle' }, h('h1', null, def.title), h('p', null, remark)),
+    h('header', { class: 'ptitle' }, h('h1', { class: def.title.length > 20 ? 'long' : null }, def.title), h('p', null, remark)),
     dial(deg), table,
     menu([
       hasNext ? { label: 'Next chamber', note: next ? `${two(next.index)}, ${next.title}` : undefined, act: act.next, major: true } : { label: 'Finish', act: act.next, major: true },

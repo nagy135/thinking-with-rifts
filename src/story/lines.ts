@@ -112,7 +112,7 @@ export const LINES: Record<string, ScriptLine> = {
   l09_mid2: plumb('The staff ate their lunch down here. I supplied the gravity. Nobody remarked on it.'),
   /** on the ledge at fifty metres */
   l09_top: plumb('Fifty metres. You will want to throw that away as well, I suppose.'),
-  l09_stuck1: plumb('Some of the plaster is still white. The Institute has aged. Its rules have not.'),
+  l09_stuck1: plumb('Some of the wall is still white. The Institute has aged. Its rules have not.'),
   l09_stuck2: plumb('The way up appears to go through the floor. I did not design this. I do rather admire it.'),
   l09_outro: plumb('The ferns have leaned towards you. They do that with anything bright. So I am told.'),
 
@@ -267,7 +267,7 @@ export const LINES: Record<string, ScriptLine> = {
   idle_05: plumb('I could recite the tide tables. There is no tide. It is mostly for the rhythm.'),
   idle_06: plumb('Nobody is timing you. That is untrue. I am timing you. But kindly.'),
   idle_07: plumb('You are standing very straight. I do not say that to everybody.'),
-  idle_08: plumb('There are plans for a bench in the archive. It was never built. I see now that it was needed.'),
+  idle_08: plumb('There are plans for a comfortable bench in the archive. It was never built. I see now that it was needed.'),
   idle_09: plumb('This is a comfortable silence. I had eleven years of the other kind.'),
   idle_10: plumb('I have used the pause to count the panels. There are as many as before.'),
   idle_11: plumb('That hum is only the building. It is not strain. Buildings hum. Please do not look into it.'),

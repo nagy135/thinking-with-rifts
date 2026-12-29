@@ -170,12 +170,12 @@ export class Game {
   private direct(dt: number, ev: SimEvent[]) {
     const w = this.world!, id = w.def.id; this.quiet += dt; this.stuckT += dt; this.idle += dt; if (this.keys.size || this.driver || this.look[0] || this.look[1]) this.idle = 0;
     for (const e of ev) {
-      if (e.t === 'say') this.say(e.line, 2);
+      if (e.t === 'say') { if (!(e.line === 'l03_mid' && this.lost)) this.say(e.line, 2); } // the second cube has not been up there for eleven years
       else if (e.t === 'death') { if (this.deaths++ % 3 === 0) this.say(pick('death'), 2); }
       else if (e.t === 'shoot') { this.fizz = e.ok ? 0 : this.fizz + (e.why === 'wall' ? 1 : 0); if (this.fizz === 3 && this.quiet > 8) { this.fizz = -4; this.say(pick('fizzle')); } }
       else if (e.t === 'topple') this.say(pick('topple'));
       else if (e.t === 'riftPass' && e.who === 'player') { if (!this.riftsSeen && w.def.index === 1) { this.riftsSeen = true; this.say('rift_first', 2); } if (e.speed > 17 && this.quiet > 12 && w.time - this.flingT > 60) { this.flingT = w.time; this.say(pick('fling')); } }
-      else if (e.t === 'gravity') { if (e.by === 'field') { if (!this.restored) { this.restored = true; this.say('plumb_03', 2); } else if (this.quiet > 15 && w.time - this.plumbT > 60) { this.plumbT = w.time; this.say(pick('plumb')); } } else if (w.def.theme.act === 4 && this.quiet > 15 && w.time - this.gravT > 45) { this.gravT = w.time; this.say(pick('gravity')); } }
+      else if (e.t === 'gravity') { if (e.by === 'field') { if (e.down.y > -0.9) { /* a field that lays you on a wall: nothing here is restored */ } else if (!this.restored) { this.restored = true; this.say('plumb_03', 2); } else if (this.quiet > 15 && w.time - this.plumbT > 60) { this.plumbT = w.time; this.say(pick('plumb')); } } else if (w.def.theme.act === 4 && this.quiet > 15 && w.time - this.gravT > 45) { this.gravT = w.time; this.say(pick('gravity')); } }
       else if (e.t === 'dissolve') { const own = `${id}_lost`; if (own in LINES && !this.lost) this.say(own, 2); else if (this.quiet > 15 && Math.random() < 0.5) this.say(pick('cube_lost')); this.lost = true; }
       else if (e.t === 'signal' && e.on && ['button', 'receiver', 'pedestal', 'latch', 'door'].includes(e.type)) this.stuckT = Math.min(this.stuckT, 20);
     }

@@ -16,7 +16,7 @@ const def: LevelDef = {
   hintsLater: { when: 'hatch', hints: [
     'The weight has opened its tip, and the tip looks straight down at the lit patch in the ground. Which way would you have to fall to get in?',
     'You have to fall up, out of the patch in the ground. Whoever stands on the side with two lights can do that: step into a patch there and come out down here. Whoever stands on the ground has pressed the last button too early.',
-    'On the side with two lights, one rift belongs in the framed patch there and the other one in the lit patch in the ground, right under the tip. Drop into the near one and you fall up into the weight. If you are on the ground, the gate is shut for good: start the chamber again and press the button behind that gate last, from the side with two lights.',
+    'On the side with two lights, one rift belongs in the framed patch there and the other one in the lit patch in the ground, right under the tip. Drop into the near one and you fall up into the weight. If you are on the ground, the third weight has shut the gate too early: fetch it back through the rift that brought it there, or start the chamber again, and press that button last.',
   ] },
   build(b) {
     b.carve([4, 4, 4], [64, 64, 64], { floor: 'graphite', ceil: 'hull', '+z': 'concrete', '-z': 'void', '+x': 'hull', '-x': 'graphite' });

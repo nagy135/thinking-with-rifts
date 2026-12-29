@@ -199,7 +199,8 @@
 
 /* ---------- pause, results, ending ---------- */
 .s-pause .body, .s-res .body { display: flex; flex-direction: column; justify-content: center; }
-.s-pause .body { gap: 2rem; } .s-res { width: 46rem; } .s-res .body { gap: 1.2rem; }
+.s-pause .body { gap: 2rem; } .s-res { width: 46rem; } .s-res .body { gap: 1rem; }
+.s-res .ptitle h1.long { font-size: 2.2rem; } .s-res:not(.s-end) .dial { width: 15rem; margin-left: calc(var(--ax) - 7.5rem); } .s-res:not(.s-end) .dial p { left: calc(7.5rem + var(--in) + 4.6rem); top: .7rem; }
 .gut { position: absolute; left: 0; width: var(--ax); padding-right: 1.6rem; text-align: right; }
 .ptitle { padding-left: calc(var(--ax) + var(--in)); padding-right: 3.4rem; }
 .ptitle h1 { font-size: 3rem; line-height: 1; -webkit-text-stroke: .02em currentColor; }
@@ -255,6 +256,7 @@
 .subs b { font-weight: 400; color: var(--acc); flex: none; } .subs .syssays b { color: #b9c6c8; }
 .twr[data-screen=results] .subs, .twr[data-screen=ending] .subs { left: auto; right: 1.6rem; transform: none; width: calc(100% - 49rem); }
 .twr[data-screen=results] .subs p, .twr[data-screen=ending] .subs p { flex-direction: column; gap: 0; }
+.twr[data-screen=game][data-hint] .subs { left: 9.6rem; transform: none; width: min(42rem, calc(100% - 9.6rem - 3.6rem - min(25rem, 40vw))); }
 .twr[data-screen=menu] .subs, .twr[data-screen=loading] .subs, .twr[data-screen=pause] .subs { display: none; }
 .toasts { position: absolute; left: 50%; bottom: calc(7.5vh + 6.4rem); transform: translateX(-50%); display: grid; gap: .5rem; justify-items: center; }
 .toasts p { font-size: 1.12rem; padding: .5rem 1.1rem; color: var(--ink); background: var(--film-a); border-radius: .2rem; transition: opacity .4s; animation: fade .25s; }
@@ -278,6 +280,8 @@
 .hints .slip { padding: 1.4rem 1.4rem 1rem 0; overflow: hidden; }
 .tiers li { display: grid; grid-template-columns: 2.9rem 1fr; padding-bottom: .7rem; color: var(--ink2); }
 .tiers .n { text-align: right; padding-right: .7rem; font-size: 1.15rem; line-height: 1.4rem; } .tiers p { padding-left: .9rem; font: 1.02rem/1.38 var(--serif); }
+/* hints already read shrink to one line, so that the third one never runs off the screen */
+.tiers li:not(.now) p { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: .95rem; } .tiers li:not(.now) { padding-bottom: .35rem; } .tiers p { min-width: 0; }
 .tiers .now { color: var(--ink); } .tiers .now p { font-size: 1.18rem; }
 /* read long enough: only the current hint stays, small, out of the way */
 .hints.calm .tiers li:not(.now), .hints.calm .ask { display: none; } .hints.calm .slip { padding-top: .8rem; padding-bottom: .3rem; opacity: .88; } .hints.calm .tiers .now p { font-size: 1rem; }

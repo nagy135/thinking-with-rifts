@@ -105,7 +105,7 @@ export const createUi = ((root: HTMLElement, cb: UiCallbacks): UiApi & UiExtras 
     update(dt) {
       if (visible === 'game' || visible === 'results' || visible === 'ending') hud.tickSubtitle(dt);
       if (visible !== 'game') return;
-      hud.update(dt, hints.isOpen); hints.update(dt, world);
+      hud.update(dt, hints.isOpen); hints.update(dt, world); if (hints.isOpen !== 'hint' in root.dataset) { if (hints.isOpen) root.dataset.hint = ''; else delete root.dataset.hint; }
       const locked = lockOverride ?? !!document.pointerLockElement;
       unlockedFor = locked ? 0 : unlockedFor + dt;
       const need = unlockedFor > 0.4 && !hud.isDemo; // during a demonstration any click takes over
