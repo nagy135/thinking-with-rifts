@@ -1,6 +1,7 @@
 // Renders the whole bank in Node and prints level, brightness, click and timing figures. `npx tsx scripts/audio/bank-stats.ts [filter] [--wav]`
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { RECIPES } from '../../src/audio/bank';
+import '../../src/audio/station';
 import { analyse, wav } from './analyse';
 
 const filter = process.argv[2]?.startsWith('--') ? '' : process.argv[2] ?? '', out = '.shots/audio/bank';

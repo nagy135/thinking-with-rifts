@@ -105,6 +105,9 @@ export class Core {
   private sfxTone: BiquadFilterNode; private sfxDuck: GainNode; private master: GainNode; private fade: GainNode;
   private rooms: { in: GainNode; conv: ConvolverNode; name: string; on: boolean; quiet: number }[] = [];
   private verbTone: BiquadFilterNode; private pool: Emitter[] = []; private last = new Map<string, number>(); private pick = new Map<string, number>();
+  /** the world is the space station: its own sounds stand in where there are any, see station.ts */
+  station = false;
+  file(name: string) { return this.station && VARIANTS.has(`st.${name}`) ? `st.${name}` : name; }
   constructor(readonly ctx: BaseAudioContext, readonly lib: Library) {
     const G = (v = 1) => { const g = ctx.createGain(); g.gain.value = v; return g; }, LP = (f: number) => lowpass(ctx, f, 0.3);
     // ---- output: volume -> glue compressor -> soft ceiling
@@ -147,8 +150,8 @@ export class Core {
   play(name: string, o: PlayOpts = {}): Emitter | null {
     const now = this.now;
     if (o.gap && now - (this.last.get(name) ?? -9) < o.gap) return null;
-    const v = VARIANTS.get(name) ?? 1; let file = name;
-    if (v > 1) { let k = Math.floor(Math.random() * (v - 1)); if (k >= (this.pick.get(name) ?? v)) k++; this.pick.set(name, k); file = `${name}.${k}`; } // never the same variant twice
+    let file = this.file(name); const v = VARIANTS.get(file) ?? 1;
+    if (v > 1) { let k = Math.floor(Math.random() * (v - 1)); if (k >= (this.pick.get(name) ?? v)) k++; this.pick.set(name, k); file += `.${k}`; } // never the same variant twice
     const buf = this.lib.get(file); if (!buf) return null;
     this.last.set(name, now);
     const e = new Emitter(this, name, buf, o);
@@ -166,7 +169,7 @@ export class Core {
     const s = Math.log2(Math.max(1, this.space.size)), t = this.now, want = s < 1.35 ? 0 : s < 2.15 ? 1 : s < 3.1 ? 2 : 3;
     if (want !== this.inRoom && Math.abs(s - [1.35, 2.15, 3.1][Math.min(want, this.inRoom)]) > 0.12) this.inRoom = want;
     [0.55, 0.6, 0.62, 0.7].forEach((g, q) => this.room(q, q === this.inRoom ? g : 0, t));
-    glide(this.verbTone.frequency, [7000, 7500, 6500, 3600, 5200][act] ?? 7000, t, 0.5);
+    glide(this.verbTone.frequency, this.station ? 6200 : [7000, 7500, 6500, 3600, 5200][act] ?? 7000, t, 0.5);
   }
   private inRoom = 1;
   /** rooms that are not heard are unplugged. Only inputs are faded, so their tails still ring out. */

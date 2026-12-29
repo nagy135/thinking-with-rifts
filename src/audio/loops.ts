@@ -1,6 +1,6 @@
 // Everything that keeps sounding: lasers, bridges, funnels, acid, fields, sentries, wind, room tone, timers.
 import { Vector3 } from 'three';
-import type { CubeDef, FieldDef, HazardDef, PlumbDef } from '../level/types';
+import type { CubeDef, FieldDef, HazardDef, Outside, PlumbDef } from '../level/types';
 import type { BeamSeg, EntityState, WorldView } from '../sim/state';
 import type { Core, Emitter } from './core';
 import { clamp, smooth } from './dsp';
@@ -18,6 +18,12 @@ const SPEC: Record<string, Spec> = {
   sentry: { name: 'loop.sentry', vol: 0.14, ref: 1.8, max: 16, send: 0.2 },
 };
 const PER_TYPE = 3;
+/** under the room tone of the station: what hangs outside, how loud, how fast it is played */
+const OUT: Partial<Record<Outside, [string, number, number]>> = {
+  pulsar: ['pulsar', 0.085, 1], storm: ['storm', 0.15, 1], ice: ['ice', 0.035, 1], dyson: ['dyson', 0.09, 1], hole: ['hole', 0.17, 1],
+  protostar: ['dyson', 0.06, 0.84], binary: ['dyson', 0.045, 1.12], aurora: ['ice', 0.022, 0.84], comet: ['ice', 0.018, 1.12], saturn: ['ice', 0.014, 0.75], nebula: ['storm', 0.05, 0.75],
+  collision: ['storm', 0.06, 0.8], galaxy: ['hole', 0.08, 1.12], remnant: ['hole', 0.09, 1.26], edge: ['hole', 0.1, 0.9],
+};
 
 const seg = new Vector3();
 /** closest point on any piece of a beam. Beams are already cut at rifts, so this finds the near half by itself. */
@@ -41,9 +47,14 @@ export class Loops {
   tension = 0;
   /** 0..1: flying fast */
   fling = 0;
+  /** playback rate that brings the hum of the station into the key of the score */
+  tune = 1;
+  /** somebody speaks: nothing stirs far away */
+  hush = false;
+  private sight: Emitter | null = null; private settle = 0; private relay = 0;
   constructor(private c: Core) {}
 
-  start(w: WorldView) { this.stop(); this.collect(w); }
+  start(w: WorldView) { this.stop(); this.collect(w); this.settle = 14 + 26 * Math.random(); this.relay = 8 + 16 * Math.random(); }
   private known = 0;
   private collect(w: WorldView) {
     this.known = w.entities.size; const have = new Set(this.live.map((l) => l.e));
@@ -54,20 +65,28 @@ export class Loops {
   }
   stop() {
     for (const l of this.live) l.em?.stop(0.3);
-    this.wind?.stop(0.3); this.gale?.stop(0.3); this.room?.stop(0.8); this.uneasy?.stop(0.3);
-    this.live = []; this.wind = this.gale = this.room = this.uneasy = null; this.timers.clear(); this.watch.clear(); this.tension = this.fling = 0;
+    this.wind?.stop(0.3); this.gale?.stop(0.3); this.room?.stop(0.8); this.sight?.stop(0.8); this.uneasy?.stop(0.3);
+    this.live = []; this.wind = this.gale = this.room = this.sight = this.uneasy = null; this.timers.clear(); this.watch.clear(); this.tension = this.fling = 0;
   }
 
-  private head(cur: Emitter | null, name: string, vol: number, fade: number): Emitter | null {
+  /** the station itself: its view, and small things far down the ring */
+  private station(dt: number, w: WorldView) {
+    const { c } = this, o = w.def.theme.outside, out = o && OUT[o], wild = (a: number, b: number) => a + (b - a) * Math.random();
+    if (out) this.sight = this.head(this.sight, `st.out.${out[0]}`, out[1], 4, this.tune * out[2]);
+    if (this.hush) return;
+    if ((this.settle -= dt) < 0) { this.settle = wild(45, 110); c.play('st.far.settle', { vol: wild(0.16, 0.3), pan: wild(-0.8, 0.8), rate: wild(0.85, 1.1), send: 0.4, prio: 0 }); }
+    if ((this.relay -= dt) < 0) { this.relay = (o === 'shipyard' ? 0.5 : 1) * wild(18, 55); c.play('st.far.relay', { vol: wild(0.12, 0.24), pan: wild(-0.9, 0.9), rate: wild(0.85, 1.15), send: 0.4, prio: 0 }); }
+  }
+  private head(cur: Emitter | null, name: string, vol: number, fade: number, rate = 1): Emitter | null {
     if (cur && !cur.dead) return cur;
-    return vol > 0.002 ? this.c.play(name, { loop: true, vol, send: 0, fadeIn: fade, prio: 3 }) : null;
+    return vol > 0.002 ? this.c.play(name, { loop: true, vol, send: 0, fadeIn: fade, prio: 3, rate }) : null;
   }
 
   update(dt: number, w: WorldView) {
     const { c } = this, ear = c.space.ear, p = w.player, t = w.time;
     if (w.entities.size !== this.known) this.collect(w);
     // ---- in the player's head
-    this.room = this.head(this.room, `tone.${w.def.theme.act}`, 0.2, 2);
+    this.room = this.head(this.room, `tone.${w.def.theme.act}`, 0.2, 2, c.station ? this.tune : 1); if (c.station) this.station(dt, w);
     const speed = p.vel.length(), air = p.onGround || p.inFunnel || p.dead ? 0 : 1, want = air * smooth((speed - 9) / 17);
     this.fling += (want - this.fling) * Math.min(1, dt * (want > this.fling ? 6 : 3.2));
     const low = 0.75 * this.fling, high = 0.5 * air * smooth((speed - 16) / 20) * this.fling;

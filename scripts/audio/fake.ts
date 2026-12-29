@@ -1,13 +1,13 @@
 // A hand-made WorldView for audio checks, no simulation needed.
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { LevelBuilder } from '../../src/level/builder';
-import type { EntityDef, LevelDef } from '../../src/level/types';
+import type { EntityDef, LevelDef, Outside } from '../../src/level/types';
 import type { BeamSeg, EntityState, RiftState, WorldView } from '../../src/sim/state';
 
 export const V = (x: number, y: number, z: number) => new Vector3(x, y, z);
 
-export function fakeWorld(act: 1 | 2 | 3 | 4, defs: EntityDef[], carve: (b: LevelBuilder) => void): WorldView {
-  const def = { id: 'test', index: act, title: '', tagline: '', size: [60, 30, 60], theme: { act } } as unknown as LevelDef;
+export function fakeWorld(act: 1 | 2 | 3 | 4, defs: EntityDef[], carve: (b: LevelBuilder) => void, outside?: Outside | ''): WorldView {
+  const def = { id: 'test', index: act, title: '', tagline: '', size: [60, 30, 60], theme: { act, look: outside === undefined ? 'bureau' : 'meridian', outside: outside || undefined } } as unknown as LevelDef;
   const level = new LevelBuilder(def); carve(level);
   const entities = new Map<string, EntityState>(defs.map((d) => {
     const p = 'pos' in d ? V(...d.pos) : 'box' in d && d.box ? V(...d.box.min).add(V(...d.box.max)).multiplyScalar(0.5) : V(0, 0, 0);

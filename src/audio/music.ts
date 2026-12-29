@@ -27,9 +27,9 @@ const RISE: Motif = { d: [-3, 0, 1, 2, 4], r: [2, 2, 1, 3, 6] };
 interface Note { pan?: number; /** seconds until it is faded out */ dur?: number; attack?: number; /** cents, start and end */ bend?: [number, number] }
 const WET: Record<string, number> = { ep: 0.32, glass: 0.7, pluck: 0.3, bow: 0.55, pad: 0.45, breath: 0.75, sub: 0.05, drip: 0.75, perc: 0.35 };
 
-class Program {
+export class Program {
   readonly dry: GainNode; readonly wet: GainNode; private strips = new Map<string, AudioNode>();
-  constructor(private c: Core, readonly name: PieceName, level: number) {
+  constructor(private c: Core, readonly name: string, readonly level: number) {
     this.dry = c.ctx.createGain(); this.wet = c.ctx.createGain(); this.dry.gain.value = this.wet.gain.value = level;
     this.dry.connect(c.musicIn); this.wet.connect(c.musicVerb);
   }
@@ -38,7 +38,9 @@ class Program {
     const g = this.c.ctx.createGain(), send = this.c.ctx.createGain(); send.gain.value = WET[inst] ?? 0.4;
     g.connect(this.dry); g.connect(send).connect(this.wet); this.strips.set(inst, (s = g)); return s;
   }
-  end(tc: number) { const t = this.c.now; glide(this.dry.gain, 0, t, tc); glide(this.wet.gain, 0, t, tc); setTimeout(() => { this.dry.disconnect(); this.wet.disconnect(); }, tc * 8000); }
+  /** share of its level */
+  to(k: number, tc: number) { const t = this.c.now; glide(this.dry.gain, this.level * k, t, tc); glide(this.wet.gain, this.level * k, t, tc); }
+  end(tc: number) { this.to(0, tc); setTimeout(() => { this.dry.disconnect(); this.wet.disconnect(); }, tc * 8000); }
 }
 
 export class Music {
@@ -51,13 +53,18 @@ export class Music {
   private list: Chord[] = []; private at = 0; private wantStep = false; private lastStep = -99; private lastAccent = -99; private lastRun = -99;
   private mode: 'play' | 'thin' | 'rest' = 'play'; private until = 0; private lastNews = 0; private flying = false; private finished = false;
   motif: Motif = LINE; threads: Thread[] = []; flags: number[] = [0, 0, 0, 0]; private shift = 0; private wantShift = 0;
+  private held = false; private guest: Program | null = null;
   constructor(private c: Core) {}
 
   // ---- control
+  /** a cue takes the stage: the piece fades and waits, or comes back */
+  hold(on: boolean) { if (this.held === on) return; this.held = on; this.prog?.to(on ? 0 : 1, on ? 0.7 : 0.05); if (!on && this.piece) { this.next = this.c.now + 0.5; this.section('play'); } }
+  /** notes inside `f` go to another program, at the pitch they are written in */
+  as(p: Program, f: () => void) { this.guest = p; f(); this.guest = null; }
   start(name: PieceName | null, seed = 1) {
     this.finished = false; this.solved = 0; this.tension = 0; this.level = 0; this.shift = this.wantShift = 0;
     const same = this.prog?.name === name;
-    if (!same) { this.prog?.end(0.9); this.prog = null; }
+    if (!same) { this.prog?.end(0.9); this.prog = null; this.held = false; }
     this.piece = name ? PIECES[name] : null; if (!name || !this.piece) return;
     this.r = rng(seed * 7919 + name.length + Math.floor(Math.random() * 1e6));
     this.key = this.piece.keys[seed % this.piece.keys.length];
@@ -98,16 +105,16 @@ export class Music {
   chance(p: number) { return this.r() < p; }
   one<T>(a: T[]): T { return a[Math.floor(this.r() * a.length)]; }
   note(inst: string, midi: number, t: number, vel: number, o: Note = {}) {
-    const c = this.c; if (!this.prog || vel < 0.01) return;
+    const c = this.c, prog = this.guest ?? this.prog; if (!prog || vel < 0.01) return;
     let name = inst, rate = 1;
-    if (NOTES[inst]) { midi += this.key + this.shift; const n = NOTES[inst].reduce((x, y) => (Math.abs(y - midi) < Math.abs(x - midi) ? y : x)); name = `${inst}.${n}`; rate = 2 ** ((midi - n) / 12); if (rate > 1.7 || rate < 0.6) return; }
-    const buf = c.lib.get(name); if (!buf) return;
+    if (NOTES[inst]) { if (!this.guest) midi += this.key + this.shift; const n = NOTES[inst].reduce((x, y) => (Math.abs(y - midi) < Math.abs(x - midi) ? y : x)); name = `${inst}.${n}`; rate = 2 ** ((midi - n) / 12); if (rate > 1.7 || rate < 0.6) return; }
+    const buf = c.lib.get(c.file(name)); if (!buf) return;
     const ctx = c.ctx, s = ctx.createBufferSource(), g = ctx.createGain(), p = ctx.createStereoPanner(), at = Math.max(t, c.now + 0.005);
     s.buffer = buf; s.playbackRate.value = rate; p.pan.value = clamp(o.pan ?? 0, -0.9, 0.9);
     if (o.bend) { s.playbackRate.setValueAtTime(rate * 2 ** (o.bend[0] / 1200), at); s.playbackRate.linearRampToValueAtTime(rate * 2 ** (o.bend[1] / 1200), at + buf.duration * 0.8); }
     if (o.attack) { g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(vel, at + o.attack); } else g.gain.setValueAtTime(vel, at);
     if (o.dur) { g.gain.setTargetAtTime(0, at + o.dur, 0.25); s.stop(at + o.dur + 1.8); }
-    s.connect(g).connect(p).connect(this.prog.strip(inst.split('.')[0])); s.start(at);
+    s.connect(g).connect(p).connect(prog.strip(inst.split('.')[0])); s.start(at);
     s.onended = () => { s.disconnect(); g.disconnect(); p.disconnect(); };
   }
   /** nth scale tone counted from the one nearest to `centre` */
@@ -133,7 +140,7 @@ export class Music {
     this.level += (this.solved - this.level) * Math.min(1, dt * 0.5);
     const open = smooth(this.fling);
     glide(c.tone.frequency, 5600 + 1800 * this.level + 9500 * open - 2600 * clamp(this.tension), now, open > 0.3 ? 0.25 : 0.9);
-    if (!p) return;
+    if (!p || this.held) return;
     if (this.fling > 0.55 && !this.flying && now - this.lastRun > 9 && this.list.length) { // up and away: a run over the chord
       this.lastRun = now; const v = this.chord.v; for (let k = 0; k < 6; k++) this.note('glass', v[k % v.length] + 12 * (1 + Math.floor(k / v.length)), now + 0.06 + k * 0.095, 0.16 + k * 0.018, { pan: -0.6 + k * 0.24 });
     }
@@ -175,7 +182,7 @@ const LOOM = (m: Music) => { // threads of different lengths, so the cloth never
 };
 
 const D1 = ch(38, 57, 61, 64, 66), D2 = ch(35, 57, 61, 62, 66), D3 = ch(43, 54, 59, 61, 66), D4 = ch(33, 55, 59, 62, 66), D5 = ch(40, 55, 59, 62, 66), D6 = ch(42, 57, 61, 64, 69), D7 = ch(38, 55, 59, 61, 66);
-const PIECES: Record<PieceName, Piece> = {
+export const PIECES: Record<PieceName, Piece> = {
   // Intake: electric piano and glass, daylight, lots of air
   act1: {
     step: 0.46, bar: 8, hold: 2, gain: 1.5, scale: LYDIAN, keys: [0, 2, -2, 5, 0], breath: [62, 26, 20],

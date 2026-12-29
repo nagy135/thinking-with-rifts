@@ -1,15 +1,17 @@
 // Runs the real engine inside an OfflineAudioContext with a scripted fake world. Driven by render.ts.
 import { Vector3 } from 'three';
+import { RECIPES } from '../../src/audio/bank';
 import { Engine } from '../../src/audio/engine';
 import { Library } from '../../src/audio/library';
 import type { PieceName } from '../../src/audio/music';
 import { createAudio } from '../../src/audio/index';
 import { DIR_VEC } from '../../src/level/builder';
-import type { EntityDef } from '../../src/level/types';
+import type { EntityDef, Outside } from '../../src/level/types';
 import type { SimEvent } from '../../src/sim/state';
 import { LEVELS } from '../../src/level/levels/index';
 import { Bot } from '../../src/sim/bot';
 import { World } from '../../src/sim/world';
+import { ROUTES, type RouteName } from '../../src/render/view/arrival.routes';
 import { V, beam, fakeWorld, place } from './fake';
 
 const lib = new Library();
@@ -37,9 +39,9 @@ const api = {
     }, marks);
   },
   /** every event once, music off */
-  tour() {
+  tour(look?: Outside) {
     const ped: EntityDef = { type: 'pedestal', id: 'ped', pos: [12, 2, 8], dir: '+y', hold: 6 }, sen: EntityDef = { type: 'sentry', id: 'sen', pos: [14, 2, 4], yaw: 0 };
-    const w = fakeWorld(1, [ped, sen], (b) => b.carve([4, 2, 2], [20, 9, 18]));
+    const w = fakeWorld(1, [ped, sen], (b) => b.carve([4, 2, 2], [20, 9, 18]), look);
     const p = V(13, 3, 7), ev: SimEvent[] = [];
     const list: [string, () => void][] = [
       ['shoot A', () => ev.push({ t: 'shoot', rift: 'a', from: V(10, 3.5, 10), to: V(10, 3, 2), ok: true }, { t: 'riftOpen', rift: 'a', pos: V(10, 3.5, 2), normal: V(0, 0, 1) })],
@@ -68,9 +70,9 @@ const api = {
     }, marks);
   },
   /** laser, bridge, funnel, acid, wind and a cube heard through a pair of rifts */
-  loops() {
+  loops(look?: Outside) {
     const w = fakeWorld(3, [{ type: 'laser', id: 'las', pos: [4, 3.5, 6], dir: '+x' }, { type: 'bridge', id: 'bri', pos: [4, 2, 14], dir: '+x', side: 'z' }, { type: 'funnel', id: 'fun', pos: [4, 4, 10], dir: '+x' }, { type: 'hazard', id: 'aci', kind: 'acid', box: { min: [6, 1, 3], max: [12, 2, 8] } }, { type: 'mover', id: 'mov', size: [2, 1, 2], from: [0, 0, 0], to: [0, 3, 0], speed: 2, mat: 'brass' }],
-      (b) => { b.carve([4, 2, 2], [24, 9, 18]); b.carve([34, 2, 34], [50, 14, 50]); });
+      (b) => { b.carve([4, 2, 2], [24, 9, 18]); b.carve([34, 2, 34], [50, 14, 50]); }, look);
     const g = (id: string) => w.entities.get(id)!, marks: [number, string][] = [[0.3, 'tone'], [3, 'laser'], [6, 'bridge'], [9, 'funnel'], [12, 'reversed'], [15, 'acid (always)'], [16, 'mover'], [19, 'fling'], [25, 'far room: silent'], [28, 'rifts open: laser via rift'], [31, 'walk to rift'], [35, 'tension']];
     w.player.pos.set(14, 2.9, 12); w.player.eye.set(14, 3.6, 12);
     return run(40, (e) => { e.volumes({ ...vols, music: 0 }); e.startLevel(w); }, (e, t, dt) => {
@@ -84,18 +86,18 @@ const api = {
       e.update(dt);
     }, marks);
   },
-  /** everything at once, everything loud */
-  stress() {
-    const w = fakeWorld(2, [], (b) => b.carve([4, 2, 2], [40, 20, 40])), p = V(10.5, 3.3, 9.5);
-    return run(12, (e) => { e.volumes(vols); e.startLevel(w); }, (e, t, dt) => {
+  /** everything at once, everything loud; `without` = pattern of sounds left out, to find the one that is too much */
+  stress(look?: Outside, without = '') {
+    const w = fakeWorld(2, [], (b) => b.carve([4, 2, 2], [40, 20, 40]), look), p = V(10.5, 3.3, 9.5);
+    return run(12, (e) => { e.volumes(vols); e.startLevel(w); if (without) { const p = e.core.play.bind(e.core); e.core.play = (n, o) => (new RegExp(without).test(e.core.file(n)) ? null : p(n, o)); } }, (e, t, dt) => {
       w.time += dt; e.music.solved = 1; e.update(dt);
       if (Math.floor(t * 4) !== Math.floor((t - dt) * 4) && t > 2 && t < 9) e.events([{ t: 'land', speed: 30 }, { t: 'gravity', down: V(1, 0, 0) }, { t: 'death', by: 'x' }, { t: 'riftPass', who: 'player', from: 'a', speed: 35, pos: p }, { t: 'complete' }, { t: 'impact', id: 'c', speed: 20, pos: p }, { t: 'launch', pad: 'x', who: 'player', pos: p },
         ...Array.from({ length: 10 }, (_, i): SimEvent => ({ t: 'signal', id: `s${i}`, type: (['button', 'door', 'receiver', 'funnel'] as const)[i % 4], on: true, pos: V(10 + i, 3, 8) }))]);
     });
   },
   /** full mix: a minute of plausible play in one act */
-  play(act: 1 | 2 | 3 | 4, sec: number) {
-    const w = fakeWorld(act, [{ type: 'button', id: 'b1', pos: [12, 2, 8], dir: '+y' }, { type: 'receiver', id: 'r1', pos: [4, 3.5, 8], dir: '+x' }], (b) => b.carve([4, 2, 2], [28, 14, 26])); let step = 0;
+  play(act: 1 | 2 | 3 | 4, sec: number, look?: Outside) {
+    const w = fakeWorld(act, [{ type: 'button', id: 'b1', pos: [12, 2, 8], dir: '+y' }, { type: 'receiver', id: 'r1', pos: [4, 3.5, 8], dir: '+x' }], (b) => b.carve([4, 2, 2], [28, 14, 26]), look); let step = 0;
     const mats = { 1: 'ceramic', 2: 'graphite', 3: 'plaster', 4: 'hull' } as const;
     return run(sec, (e) => { e.volumes({ master: 0.8, music: 0.7, sfx: 0.9, voice: 1 }); e.startLevel(w); }, (e, t, dt) => {
       w.time += dt; const ev: SimEvent[] = [], hit = (x: number) => t >= x && t - dt < x;
@@ -105,6 +107,23 @@ const api = {
       if (hit(20)) { w.entities.get('b1')!.on = true; ev.push({ t: 'signal', id: 'b1', type: 'button', on: true, pos: V(12, 2, 8) }); } if (hit(44)) { w.entities.get('r1')!.on = true; ev.push({ t: 'signal', id: 'r1', type: 'receiver', on: true, pos: V(4, 3.5, 8) }); }
       e.update(dt); e.events(ev);
     });
+  },
+  /** nothing but the room */
+  idle(act: 1 | 2 | 3 | 4, sec: number, look?: Outside) {
+    const w = fakeWorld(act, [], (b) => b.carve([4, 2, 2], [28, 14, 26]), look);
+    return run(sec, (e) => { e.volumes({ master: 0.8, music: 0, sfx: 0.9, voice: 1 }); e.startLevel(w); }, (e, _t, dt) => { w.time += dt; e.update(dt); });
+  },
+  /** a flight as the game runs it: menu music, dark, the way, landing in a chamber. `skip` = seconds after which somebody skips it */
+  flight(name: RouteName, skip = 0, voiced = '') {
+    const r = ROUTES[name], T0 = 5, end = isFinite(r.length) ? r.length : 34, sec = T0 + (skip || end) + (name === 'ending' ? 0 : 12), f = { name, t: -1, length: r.length, light: 0 }, w = fakeWorld(name === 'arrival' ? 1 : +name.slice(3) as 1 || 1, [], (b) => b.carve([4, 2, 2], [28, 14, 26]), 'earth'); w.def.index = { arrival: 1, act2: 5, act3: 10, act4: 15, ending: 1 }[name];
+    let on = false, down = false, out = -1; const marks: [number, string][] = [[T0 - 1.5, 'dark'], [T0, 'take-off']];
+    return run(sec, (e) => { e.volumes({ master: 0.8, music: 0.7, sfx: 0.9, voice: 1 }); e.core.station = true; e.piece(name === 'ending' ? 'ending' : 'menu'); }, (e, t, dt) => {
+      if (down) { w.time += dt; e.update(dt); return; } if (t < T0 - 1.5) return;
+      if (t >= T0) { on = true; f.t = f.t < 0 ? 0 : f.t + dt; } if (skip && f.t > skip && out < 0) { out = 0; marks.push([t, 'skipped']); } if (out >= 0) out += dt;
+      const x = Math.min(1, Math.max(0, (f.t - r.length + r.glare) / (r.glare + 0.05))); f.light = !on || name === 'ending' ? 0 : out >= 0 ? Math.min(1, out / 0.45) : x * x * (3 - 2 * x);
+      if (voiced && t >= T0 + 9.4 && t - dt < T0 + 9.4) void e.voice.say(voiced);
+      e.flight(f); if (f.t >= r.length || out > 0.5) { down = true; marks.push([t, 'landed']); e.stopLevel(); e.ui('intro'); e.startLevel(w); }
+    }, marks);
   },
   /** the scripted solution of a real level, with a spoken line on top */
   async level(index: number, max = 60, line = 'l01_intro') {
@@ -130,9 +149,17 @@ const api = {
     }
     AudioNode.prototype.connect = old; return log;
   },
+  /** the station against the older looks, turn by turn: work of the audio thread, and time until the sounds are made */
+  async versus() {
+    await lib.ready; const log: string[] = [], mid = (a: number[]) => a.sort((x, y) => x - y)[a.length >> 1], load: Record<string, number[]> = { old: [], station: [] }, make: Record<string, number[]> = { without: [], with: [] };
+    for (let k = 0; k < 7; k++) for (const look of [undefined, 'dyson'] as const) { const o = await this.idle(2, 20, look); if (k) load[look ? 'station' : 'old'].push(o.cpu * 100); }
+    const extra = [...RECIPES].filter(([n]) => n.startsWith('st.') || /^step\.(stone|slate|steel)/.test(n));
+    for (let k = 0; k < 5; k++) for (const w of ['without', 'with'] as const) { for (const [n, f] of extra) if (w === 'with') RECIPES.set(n, f); else RECIPES.delete(n); const t = performance.now(); await new Library().ready; make[w].push(performance.now() - t); }
+    for (const [n, a] of Object.entries({ ...load, ...make })) log.push(`${n}: median ${mid(a).toFixed(1)}, ${a.map((x) => x.toFixed(1)).join(' ')}`); return log;
+  },
   /** levels started, stopped and swapped while everything sounds; reports leftovers and clicks (energy above 11 kHz, where nothing here plays) */
   async switching() {
-    const mk = (act: 1 | 2 | 3 | 4) => { const w = fakeWorld(act, [{ type: 'laser', id: 'las', pos: [4, 3.5, 6], dir: '+x' }, { type: 'funnel', id: 'fun', pos: [4, 4, 9], dir: '+x' }, { type: 'hazard', id: 'aci', kind: 'acid', box: { min: [6, 1, 3], max: [12, 2, 8] } }], (b) => b.carve([4, 2, 2], [24, 9, 18])); for (const [id, z] of [['las', 6], ['fun', 9]] as const) { const e = w.entities.get(id)!; e.on = true; e.beams = [beam(V(4, 3.5, z), V(24, 3.5, z))]; e.value = 1; } w.player.onGround = false; w.player.vel.y = -14; return w; };
+    const mk = (act: 1 | 2 | 3 | 4) => { const w = fakeWorld(act, [{ type: 'laser', id: 'las', pos: [4, 3.5, 6], dir: '+x' }, { type: 'funnel', id: 'fun', pos: [4, 4, 9], dir: '+x' }, { type: 'hazard', id: 'aci', kind: 'acid', box: { min: [6, 1, 3], max: [12, 2, 8] } }], (b) => b.carve([4, 2, 2], [24, 9, 18]), act % 2 ? 'storm' : undefined); for (const [id, z] of [['las', 6], ['fun', 9]] as const) { const e = w.entities.get(id)!; e.on = true; e.beams = [beam(V(4, 3.5, z), V(24, 3.5, z))]; e.value = 1; } w.player.onGround = false; w.player.vel.y = -14; return w; };
     let w: ReturnType<typeof mk> | null = null, k = 0; const left: number[] = [], at: number[] = [];
     const o = await run(24, (e) => e.volumes(vols), (e, t, dt) => {
       if (t >= k * 3 + 0.5 && k < 8) { at.push(t); if (k % 4 === 3) { e.stopLevel(); w = null; } else { if (k % 4 === 2) e.stopLevel(); w = mk(((k % 4) + 1) as 1 | 2 | 3 | 4); e.startLevel(w); } k++; }

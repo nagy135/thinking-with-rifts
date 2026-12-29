@@ -6,6 +6,7 @@ import { styled, type Style } from './level/style';
 import type { LevelDef } from './level/types';
 import type { LevelBest, Progress, Settings } from './render/contracts';
 import { GameView } from './render/view';
+import { turnOutside } from './render/view/space';
 import type { Arrival } from './render/view/arrival';
 import type { RouteName } from './render/view/arrival.routes';
 import { ENDING, LINES, pick } from './story';
@@ -20,7 +21,7 @@ const SAVE = 'twr.progress', flown = (way: string) => way === 'arrival' ? 'twr.a
 const loadProgress = (): Progress => { try { const p = JSON.parse(localStorage.getItem(SAVE) ?? ''); if (p && typeof p.unlocked === 'number') return { unlocked: p.unlocked, best: p.best ?? {}, done: !!p.done }; } catch { /* first run */ } return { unlocked: 1, best: {} }; };
 
 /** where the title screen of the station looks from; the menu covers the left half of the picture */
-const VISTA = { level: 'l15', eye: [14, 14.5, 32] as [number, number, number], yaw: 9, pitch: 10 };
+const VISTA = { level: 'l15', eye: [14, 14.5, 32] as [number, number, number], yaw: 9, pitch: 10, outside: [338, 9.6, 0] as [number, number, number] };
 export class Game {
   readonly view: GameView; readonly audio = createAudio(); readonly ui: ReturnType<typeof createUi>;
   world: World | null = null; private progress = loadProgress(); private index = 0;
@@ -67,7 +68,7 @@ export class Game {
   private async vista() {
     const hall = this.dress(LEVELS[0]).theme.look === 'meridian' ? LEVELS.find((l) => l.id === VISTA.level) : undefined;
     const def = hall ?? LEVELS.find((l) => l.index === Math.min(this.progress.unlocked, LEVELS.length)) ?? LEVELS[0]; if (!def) return; const token = this.token;
-    await new Promise((r) => setTimeout(r, 250)); if (token !== this.token) return; const w = new World(this.dress(def));
+    await new Promise((r) => setTimeout(r, 250)); if (token !== this.token) return; const w = new World(hall ? turnOutside(this.dress(def), VISTA.outside) : this.dress(def));
     try { await this.view.load(w); } catch { w.dispose(); return; } if (token !== this.token) { w.dispose(); return; }
     this.world = w; const t0 = performance.now(), base = hall ? VISTA.yaw * Math.PI / 180 : def.spawn.yaw * Math.PI / 180 + 0.3, pitch = hall ? VISTA.pitch * Math.PI / 180 : 0.03, eye = hall ? new Vector3(...VISTA.eye) : w.player.eye.clone(), Y = new Vector3(0, 1, 0), X = new Vector3(1, 0, 0), a = new Quaternion(), b = new Quaternion();
     w.camera = (p, q) => { const t = (performance.now() - t0) / 1000; p.copy(eye); p.y += 0.12 * Math.sin(t * 0.23); q.copy(a.setFromAxisAngle(Y, base + 0.1 * Math.sin(t * 0.11))).multiply(b.setFromAxisAngle(X, pitch + 0.025 * Math.sin(t * 0.17))); };
@@ -84,7 +85,7 @@ export class Game {
   /** flies to the station while chamber `index` loads behind the picture; without one it returns to the menu */
   private async arrive(index?: number, way: RouteName = 'arrival') {
     const act = way === 'arrival' ? undefined : LEVELS.find((l) => l.index === index)?.theme.act; if (act) { this.audio.stopLevel(); this.audio.menuMusic(true); }
-    const token = ++this.token; this.mode = 'arrival'; this.hush(); void this.audio.unlock(); if (index) this.lock(); this.ui.arrival('dark'); try { localStorage.setItem(flown(way), '1'); } catch { /* private mode */ }
+    const token = ++this.token; this.mode = 'arrival'; this.hush(); void this.audio.unlock(); this.audio.flight({ name: way, t: -1, length: 0, light: 0 }); if (index) this.lock(); this.ui.arrival('dark'); try { localStorage.setItem(flown(way), '1'); } catch { /* private mode */ }
     let landed: Promise<void>;
     try {
       const { Arrival, LIGHT } = await import('./render/view/arrival'), f = this.flight = new Arrival(this.view, reduced() || this.ui.settings.motion === 0, way);
@@ -216,8 +217,8 @@ export class Game {
   /** one rendered frame of `dt` seconds (also called by the test hook) */
   advance(dt: number) {
     const w = this.world; this.frames++;
-    if (this.flight) { this.flight.render(dt); if (this.flight.name === 'arrival' && this.flight.t > 9.4 && !this.welcomed) { this.welcomed = true; this.say('menu_first', 3); } if (this.flight.done) this.land?.(); this.ui.update(dt); return; }
-    if (this.outside) { this.outside.render(dt); this.audio.update(dt); this.ui.update(dt); return; }
+    if (this.flight) { this.flight.render(dt); this.audio.flight(this.flight); if (this.flight.name === 'arrival' && this.flight.t > 9.4 && !this.welcomed) { this.welcomed = true; this.say('menu_first', 3); } if (this.flight.done) this.land?.(); this.ui.update(dt); return; }
+    if (this.outside) { this.outside.render(dt); this.audio.flight(this.outside); this.audio.update(dt); this.ui.update(dt); return; }
     if (w && this.mode === 'play') {
       this.acc = Math.min(this.acc + dt, 0.1); let first = true;
       while (this.acc >= TICK) { this.acc -= TICK; w.step(this.driver ? this.driver(w) : this.input(first)); first = false; }

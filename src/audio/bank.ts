@@ -6,12 +6,12 @@ export const RECIPES = new Map<string, Recipe>();
 /** number of variants per name */
 export const VARIANTS = new Map<string, number>();
 
-const def = (name: string, f: Recipe, loud = 0.16) => { RECIPES.set(name, () => level(f(), loud)); VARIANTS.set(name, 1); };
-const many = (name: string, n: number, f: (seed: number) => Recipe, loud = 0.16) => {
+export const def = (name: string, f: Recipe, loud = 0.16) => { RECIPES.set(name, () => level(f(), loud)); VARIANTS.set(name, 1); };
+export const many = (name: string, n: number, f: (seed: number) => Recipe, loud = 0.16) => {
   for (let i = 0; i < n; i++) RECIPES.set(`${name}.${i}`, () => level(f(i + 1)(), loud));
   VARIANTS.set(name, n);
 };
-const loopDef = (name: string, f: () => Clip, loud = 0.12) => def(name, () => ({ ...f(), loop: true }), loud);
+export const loopDef = (name: string, f: () => Clip, loud = 0.12) => def(name, () => ({ ...f(), loop: true }), loud);
 
 // ---------------------------------------------------------------- the Bodkin and rifts
 // A is one clean pierce. B is lower and doubled, like the two notches in its rim.
@@ -52,7 +52,7 @@ def('pass.fast', whoosh(20, 1.0, 380, 2700, 0.16));
 
 // ---------------------------------------------------------------- body
 type Mode = [number, number, number];
-const STEP: Record<string, { base: number; modes: Mode[]; ring: number; grit: number; gritF: number; body: number; bodyF: number }> = {
+const STEP: Record<string, { base: number; modes: Mode[]; ring: number; grit: number; gritF: number; body: number; bodyF: number; loud?: number }> = {
   ceramic: { base: 610, modes: [[1, 0.022, 0.5], [1.83, 0.016, 0.4], [3.1, 0.01, 0.25]], ring: 0.5, grit: 0.3, gritF: 2600, body: 0.9, bodyF: 150 },
   tile: { base: 930, modes: [[1, 0.018, 0.5], [2.1, 0.013, 0.4], [3.7, 0.008, 0.3]], ring: 0.55, grit: 0.32, gritF: 3600, body: 0.7, bodyF: 170 },
   plaster: { base: 380, modes: [[1, 0.014, 0.4], [1.6, 0.01, 0.3]], ring: 0.3, grit: 0.7, gritF: 1700, body: 0.9, bodyF: 125 },
@@ -64,6 +64,10 @@ const STEP: Record<string, { base: number; modes: Mode[]; ring: number; grit: nu
   glow: { base: 1250, modes: [[1, 0.035, 0.4], [2.6, 0.02, 0.25], [4.1, 0.012, 0.12]], ring: 0.5, grit: 0.15, gritF: 3800, body: 0.7, bodyF: 160 },
   bridge: { base: 1480, modes: [[1, 0.12, 0.3], [1.5, 0.1, 0.24], [2.67, 0.06, 0.12]], ring: 0.5, grit: 0.12, gritF: 4600, body: 0.6, bodyF: 165 },
   grate: { base: 780, modes: [[1, 0.06, 0.3], [1.37, 0.05, 0.3], [2.11, 0.04, 0.25], [3.3, 0.03, 0.18]], ring: 0.6, grit: 0.3, gritF: 3000, body: 0.7, bodyF: 140 },
+  // floors of the station: polished marble, black honed stone, deck plates
+  stone: { base: 1180, modes: [[1, 0.013, 0.5], [2.37, 0.009, 0.32], [4.31, 0.005, 0.2]], ring: 0.5, grit: 0.16, gritF: 3300, body: 0.95, bodyF: 128, loud: 0.148 },
+  slate: { base: 790, modes: [[1, 0.014, 0.45], [2.21, 0.01, 0.3], [3.9, 0.006, 0.18]], ring: 0.45, grit: 0.18, gritF: 2500, body: 1.05, bodyF: 106, loud: 0.15 },
+  steel: { base: 236, modes: [[1, 0.1, 0.45], [1.47, 0.085, 0.36], [2.09, 0.06, 0.28], [3.56, 0.035, 0.16], [5.18, 0.02, 0.09]], ring: 0.65, grit: 0.18, gritF: 2100, body: 0.95, bodyF: 88, loud: 0.185 },
 };
 export const STEP_MATS = Object.keys(STEP);
 for (const [name, m] of Object.entries(STEP)) many(`step.${name}`, 4, (v) => () => {
@@ -75,7 +79,7 @@ for (const [name, m] of Object.entries(STEP)) many(`step.${name}`, 4, (v) => () 
   }
   if (m.grit > 0.5) s.grains(0.01, 0.11, 160, (_t, q) => m.gritF * (0.6 + 1.8 * q()), 0.0022, slide(0.24, 0.02, 0.05));
   return s.lowpass(7000).clip();
-});
+}, m.loud);
 def('jump', () => new Sound(0.4, 41).noise(0, 0.22, 'bp', pts([0, 500], [0.1, 1100], [0.22, 600]), 0.7, hump(0.22, 0.3, 0.55), true)
   .sine(0, 0.1, slide(170, 95, 0.02), perc(0.003, 0.02, 0.5)).clip());
 many('land', 3, (v) => () => new Sound(0.6, 50 + v).sine(0, 0.35, slide(135, 58, 0.03), perc(0.002, 0.055, 1))
@@ -97,7 +101,7 @@ many('impact', 4, (v) => () => {
 // ---------------------------------------------------------------- machines
 const thunk = (s: Sound, t: number, f: number, g = 1) => s.sine(t, 0.2, slide(f * 1.6, f, 0.015), perc(0.0015, 0.032, 0.9 * g))
   .noise(t, 0.08, 'bp', 1500, 0.8, perc(0.001, 0.012, 0.5 * g)).modes(t, f * 4.3, [[1, 0.035, 0.22], [1.61, 0.025, 0.16], [2.7, 0.016, 0.1]], g);
-const chime = (s: Sound, t: number, m: number, g = 1, tau = 0.22) => s.modes(t, hz(m), [[1, tau, 0.4], [2, tau * 0.55, 0.12], [3.01, tau * 0.3, 0.07], [5.4, tau * 0.12, 0.04]], g, 0.004);
+export const chime = (s: Sound, t: number, m: number, g = 1, tau = 0.22) => s.modes(t, hz(m), [[1, tau, 0.4], [2, tau * 0.55, 0.12], [3.01, tau * 0.3, 0.07], [5.4, tau * 0.12, 0.04]], g, 0.004);
 def('button.on', () => chime(chime(thunk(new Sound(1.2, 80), 0, 92), 0.05, 74, 0.7), 0.13, 81, 0.75).clip());
 def('button.off', () => chime(chime(thunk(new Sound(1, 81), 0, 105, 0.8), 0.04, 81, 0.5, 0.14), 0.12, 74, 0.5, 0.14).clip());
 def('pedestal.on', () => chime(new Sound(1, 82).noise(0, 0.03, 'bp', 3200, 1, perc(0.0008, 0.005, 0.7)).modes(0.001, 1150, [[1, 0.014, 0.5], [2.3, 0.01, 0.3]]).sine(0, 0.1, slide(260, 150, 0.01), perc(0.001, 0.02, 0.6)), 0.03, 78, 0.6).clip());
@@ -131,7 +135,7 @@ def('launch', () => new Sound(1.1, 100).sine(0, 0.5, pts([0, 75], [0.14, 260], [
   .noise(0, 0.8, 'bp', pts([0, 500], [0.12, 2800], [0.8, 900]), 0.8, pts([0, 0], [0.02, 0.8], [0.2, 0.35], [0.8, 0])).modes(0, 260, [[1, 0.06, 0.4], [2.3, 0.04, 0.25]]).clip());
 def('bounce', () => new Sound(1, 101).sine(0, 0.8, (t) => 105 + 90 * (1 - Math.exp(-t / 0.05)) + 24 * Math.sin(TAU2 * 9 * t) * Math.exp(-t / 0.18), pts([0, 0], [0.01, 1], [0.15, 0.5], [0.8, 0]), [1, slide(1.4, 0.15, 0.12)])
   .sine(0, 0.6, (t) => 420 + 210 * (1 - Math.exp(-t / 0.06)), perc(0.006, 0.11, 0.2)).noise(0, 0.1, 'lp', 900, 0.8, perc(0.002, 0.02, 0.6)).clip());
-const TAU2 = Math.PI * 2;
+export const TAU2 = Math.PI * 2;
 
 // Sentries are courteous. They clear their throat, ask twice, then shoot.
 const peep = (s: Sound, t: number, f0: number, f1: number, d = 0.11, g = 0.5) => s.sine(t, d + 0.05, pts([0, f0], [d, f1]), pts([0, 0], [0.012, g], [d * 0.7, g * 0.8], [d + 0.04, 0]), [2, 0.35]).sine(t, d + 0.05, pts([0, f0 * 2], [d, f1 * 2]), hump(d, 0.3, g * 0.12));
@@ -245,9 +249,9 @@ loopDef('loop.tension', () => {
   }, 22050);
   return { sr: 22050, ch: [ch(0), ch(1)] };
 });
-/** room tone per act */
-const tone = (seed: number, paint: (s: Sound, side: number) => void, hum: (s: Sound, side: number) => void) => (): Clip => ({ sr: 22050, ch: [0, 1].map((k) => loop(12, seed + k * 3, (s) => paint(s, k), (s) => hum(s, k), 22050, 1.5)) });
-const slow = (t: number, n: number, p = 0) => Math.sin((TAU2 * n * t) / 12 + p);
+/** room tone per act. The station has its own, see station.ts */
+export const tone = (seed: number, paint: (s: Sound, side: number) => void, hum: (s: Sound, side: number) => void, sr = 22050) => (): Clip => ({ sr, ch: [0, 1].map((k) => loop(12, seed + k * 3, (s) => paint(s, k), (s) => hum(s, k), sr, 1.5)) });
+export const slow = (t: number, n: number, p = 0) => Math.sin((TAU2 * n * t) / 12 + p);
 loopDef('tone.1', tone(260, (s) => s.noise(0, s.sec, 'lp', 520, 0.6, 0.5, true).noise(0, s.sec, 'bp', 2600, 0.7, 0.035), (s, k) => { s.sine(0, s.sec, loopHz(100, 12), 0.03).sine(0, s.sec, loopHz(200.2 + k * 0.17, 12), 0.012); }), 0.05);
 loopDef('tone.2', tone(270, (s) => { s.noise(0, s.sec, 'lp', 340, 0.7, 0.6, true); for (let t = 0.3; t < s.sec - 0.3; t += 0.75) s.modes(t + 0.02 * s.r(), 540 + 60 * s.r(), [[1, 0.012, 0.05], [2.3, 0.008, 0.03]]); }, (s, k) => { for (const [f, a] of [[55, 0.14], [110.1, 0.08], [165, 0.04]]) s.sine(0, s.sec, loopHz(f + k * 0.09, 12), (t) => a * (0.8 + 0.2 * slow(t, 5, k))); }), 0.05);
 loopDef('tone.3', tone(280, (s, k) => {

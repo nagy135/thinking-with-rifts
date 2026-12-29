@@ -1,4 +1,5 @@
 import { RECIPES } from './bank';
+import './station';
 
 // First message: list of names to render. Each finished sound is posted back on its own so the first ones are usable early.
 self.onmessage = (e: MessageEvent<string[]>) => {

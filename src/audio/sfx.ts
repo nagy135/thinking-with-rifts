@@ -3,12 +3,14 @@ import type { Vector3 } from 'three';
 import type { EntityType } from '../level/types';
 import type { SimEvent, WorldView } from '../sim/state';
 import { STEP_MATS } from './bank';
-import type { Core, PlayOpts } from './core';
+import type { Core, Emitter, PlayOpts } from './core';
 import { clamp, smooth } from './dsp';
 import type { Loops } from './loops';
 import type { Music } from './music';
 
 const STEP_ALIAS: Record<string, string> = { glass: 'glow', cube: 'graphite', mover: 'graphite', panel: 'ceramic', metal: 'graphite', light: 'bridge' };
+/** what the materials of the station are underfoot */
+const STATION_STEP: Record<string, string> = { ceramic: 'stone', tile: 'stone', plaster: 'stone', panel: 'stone', concrete: 'slate', graphite: 'slate', hull: 'steel', mover: 'steel', cube: 'steel', metal: 'steel' };
 /** [on, off, volume]. Machines whose signal is only logic make no sound. */
 const SIGNAL: Partial<Record<EntityType, [string, string, number]>> = {
   button: ['button.on', 'button.off', 0.62], pedestal: ['pedestal.on', 'pedestal.off', 0.55], receiver: ['receiver.on', 'receiver.off', 0.6], relay: ['relay.on', 'relay.off', 0.45],
@@ -22,6 +24,7 @@ const turnOf = (d: Vector3): [number, number] => (d.y < -0.5 ? [0, 0] : d.y > 0.
 export class Sfx {
   constructor(private c: Core, private music: Music, private loops: Loops) {}
   private duckUntil = 0;
+  private core: Emitter | null = null; // the tool filling up again after a shot
   /** music level the big moments ask for, 1 = none */
   duck(now: number) { return now < this.duckUntil ? 0.4 : 1; }
   private tuned() { return 2 ** (this.music.key / 12); }
@@ -33,6 +36,7 @@ export class Sfx {
     for (const e of ev) switch (e.t) {
       case 'shoot':
         c.play(`shoot.${e.rift}`, { vol: 0.44, rate: wob(0.012), send: 0.4, prio: 3, pan: 0.12 });
+        if (c.station) { this.core?.stop(0.04); this.core = c.play(`st.charge.${e.rift}`, { vol: 0.3, send: 0.1, prio: 1, pan: 0.12 }); }
         if (!e.ok) at('fizzle', e.to, 0.55, { ref: 4, delay: Math.min(0.12, e.from.distanceTo(e.to) / 260), rate: wob() });
         break;
       case 'riftOpen': if (!early) at(`riftOpen.${e.rift}`, e.pos, 0.6, { ref: 5, max: 80, send: 0.6, prio: 2, delay: 0.02 }); break;
@@ -47,7 +51,7 @@ export class Sfx {
         break;
       }
       case 'step': {
-        const m = STEP_MATS.includes(e.mat) ? e.mat : STEP_ALIAS[e.mat] ?? 'ceramic';
+        const m = c.station && STATION_STEP[e.mat] ? STATION_STEP[e.mat] : STEP_MATS.includes(e.mat) ? e.mat : STEP_ALIAS[e.mat] ?? 'ceramic';
         c.play(`step.${m}`, { vol: 0.15 * wob(0.2), rate: wob(0.05), send: act === 1 ? 0.35 : 0.5, prio: 0, pan: (this.foot = -this.foot) * 0.1 });
         break;
       }
@@ -64,8 +68,8 @@ export class Sfx {
       case 'useFail': c.play('useFail', { vol: 0.24, send: 0.1, gap: 0.15 }); break;
       case 'signal': {
         const s = SIGNAL[e.type]; if (!s || early) break;
-        at(s[e.on ? 0 : 1], e.pos, s[2], { ref: 6, max: 95, send: 0.55, prio: 2, rate: TONAL.test(e.type) ? this.tuned() : e.type === 'bridge' ? 1.3 : e.type === 'laser' ? 1.12 : 1 });
-        if (e.type === 'exit') at(e.on ? 'door.open' : 'door.close', e.pos, 0.45, { ref: 5, max: 80, delay: 0.05 });
+        at(c.station && e.type === 'bridge' ? `st.bridge.${e.on ? 'on' : 'off'}` : s[e.on ? 0 : 1], e.pos, s[2], { ref: 6, max: 95, send: 0.55, prio: 2, rate: TONAL.test(e.type) ? this.tuned() : e.type === 'bridge' ? (c.station ? 1 : 1.3) : e.type === 'laser' ? 1.12 : 1 });
+        if (e.type === 'exit') at(`${c.station ? 'st.lift' : 'door'}.${e.on ? 'open' : 'close'}`, e.pos, 0.45, { ref: 5, max: 80, delay: 0.05 });
         if (e.on && /button|receiver|relay|pedestal|exit/.test(e.type)) this.music.news();
         break;
       }
@@ -84,7 +88,7 @@ export class Sfx {
       case 'death': c.play('death', { vol: 0.62, prio: 3, send: 0.2, gap: 0.5 }); this.duckUntil = c.now + 1.6; break;
       case 'respawn': c.play('respawn', { vol: 0.42, prio: 3, send: 0.2, rate: this.tuned(), gap: 0.5 }); break;
       case 'checkpoint': c.play('checkpoint', { vol: 0.3, prio: 2, send: 0.3, rate: this.tuned(), gap: 1 }); break;
-      case 'complete': c.play('complete', { vol: 0.52, prio: 3, send: 0.2, rate: this.tuned(), gap: 3 }); this.duckUntil = c.now + 1.2; this.music.finish(); break;
+      case 'complete': c.play('complete', { vol: 0.52, prio: 3, send: 0.2, rate: this.tuned(), gap: 3 }); if (c.station) c.play('st.lift.go', { vol: 0.2, prio: 2, send: 0.3, delay: 0.25, gap: 3 }); this.duckUntil = c.now + 1.2; this.music.finish(); break;
       case 'say': case 'toast': break; // spoken lines come in through AudioApi.say
     }
   }

@@ -1,5 +1,6 @@
 import type { Clip } from './dsp';
 import { RECIPES } from './bank';
+import './station';
 
 /** Holds rendered sounds and hands them out as AudioBuffers. Works before everything is rendered: missing sounds are just silent. */
 export class Library {
@@ -12,7 +13,7 @@ export class Library {
 
   constructor(inline = false) {
     // rooms and short effects first, long instrument samples last
-    const weight = (n: string) => (/^(ir|step|shoot|rift|ui|jump|land|pass)/.test(n) ? 0 : /^(ep|glass|pad|bow|breath|pluck|sub|drip)\./.test(n) ? 2 : 1);
+    const weight = (n: string) => (/^(ir|(st\.)?(step|shoot|charge|rift|ui|jump|land|pass))/.test(n) ? 0 : /^(st\.)?(ep|glass|pad|bow|breath|pluck|sub|drip)\./.test(n) ? 2 : 1);
     const names = [...RECIPES.keys()].sort((a, b) => weight(a) - weight(b));
     this.ready = inline || typeof Worker === 'undefined' ? this.renderHere(names) : this.renderAway(names).catch(() => this.renderHere(names.filter((n) => !this.has(n))));
   }

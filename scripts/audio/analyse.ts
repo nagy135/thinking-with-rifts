@@ -35,3 +35,9 @@ export function wav(ch: Float32Array[], sr: number): Buffer {
   for (let i = 0; i < n; i++) for (let c = 0; c < k; c++) b.writeInt16LE(Math.round(Math.max(-1, Math.min(1, ch[c][i])) * 32767), 44 + (i * k + c) * 2);
   return b;
 }
+/** loudest 400 ms and whole clip in LUFS (BS.1770 weighting) */
+export function lufs(ch: Float32Array[], sr: number): { max: number; all: number } {
+  const w = Math.round(sr * 0.4), n = ch[0].length, sum = new Float64Array(n), shelf = (() => { const K = Math.tan((Math.PI * 1681.974) / sr), Q = 0.7071752, V = 10 ** (3.99984 / 20), B = V ** 0.4996667, a = 1 + K / Q + K * K; return [(V + (B * K) / Q + K * K) / a, (2 * (K * K - V)) / a, (V - (B * K) / Q + K * K) / a, (2 * (K * K - 1)) / a, (1 - K / Q + K * K) / a]; })(), high = (() => { const K = Math.tan((Math.PI * 38.13547) / sr), Q = 0.5003270, a = 1 + K / Q + K * K; return [1, -2, 1, (2 * (K * K - 1)) / a, (1 - K / Q + K * K) / a]; })();
+  for (const d of ch) { let x: ArrayLike<number> = d; for (const [b0, b1, b2, a1, a2] of [shelf, high]) { const y = new Float64Array(n); let p = 0, q = 0; for (let i = 0; i < n; i++) { const v = x[i], o = b0 * v + p; p = b1 * v - a1 * o + q; q = b2 * v - a2 * o; y[i] = o; } x = y; } for (let i = 0; i < n; i++) sum[i] += (x[i] ** 2) * (ch.length === 1 ? 2 : 1); } // mono plays on both sides
+  let e = 0, best = 0, tot = 0; for (let i = 0; i < n; i++) { e += sum[i]; tot += sum[i]; if (i >= w) e -= sum[i - w]; best = Math.max(best, e); } const L = (p: number) => -0.691 + 10 * Math.log10(p + 1e-12); return { max: L(best / w), all: L(tot / n) };
+}

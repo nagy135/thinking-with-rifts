@@ -2,11 +2,16 @@ import type { AudioApi } from '../render/contracts';
 import type { SimEvent, WorldView } from '../sim/state';
 import type { Volumes } from './core';
 import { Engine } from './engine';
+import type { Flying } from './flight';
 import { Library } from './library';
 import { reading } from './voice';
 
-/** AudioApi plus the ending piece (it replaces menu music until menuMusic or startLevel is called). */
-export interface GameAudio extends AudioApi { endingMusic(on: boolean): void }
+/** AudioApi plus the ending piece (it replaces menu music until menuMusic or startLevel is called) and the score of the flights. */
+export interface GameAudio extends AudioApi {
+  endingMusic(on: boolean): void;
+  /** every frame while the station is seen from outside; `t` below 0 = still dark */
+  flight(f: Flying): void;
+}
 
 /** Create it early (menu start): sounds are synthesised in the background so they are ready at the first click. */
 export function createAudio(): GameAudio {
@@ -49,5 +54,6 @@ export function createAudio(): GameAudio {
     ui(s) { eng?.ui(s); },
     menuMusic(on) { music('menu', on); },
     endingMusic(on) { music('ending', on); },
+    flight(f) { if (ctx?.state === 'running') eng!.flight(f); },
   };
 }
