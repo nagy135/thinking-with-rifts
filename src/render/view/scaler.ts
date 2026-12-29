@@ -26,7 +26,7 @@ export class ResolutionScaler {
     const over = this.gpuMs ? this.gpuMs > 14 : dt > 0.0195, under = this.gpuMs ? this.gpuMs < 10.5 : dt < 0.0175;
     this.slow = over ? this.slow + dt : Math.max(0, this.slow - dt * 0.5); this.fast = under ? this.fast + dt : 0;
     if (this.hold > 0) return;
-    if (this.slow > 0.25 && this.scale > this.min) {
+    if (over && this.slow > 0.25 && this.scale > this.min) { // `over`: a full counter from before must not act on a time that is good again, the factor would be above 1
       this.scale = Math.max(this.min, this.gpuMs ? this.scale * Math.max(0.8, Math.sqrt(12 / this.gpuMs)) : this.scale - 0.08);
       this.slow = 0; this.fast = 0; this.hold = 0.5; 
       if (this.sinceUp < 4) this.probe = Math.min(30, this.probe * 2.5); // the last step up was too much: wait longer before trying again

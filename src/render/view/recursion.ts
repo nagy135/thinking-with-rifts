@@ -16,6 +16,7 @@ import type { LevelBuilder } from '../../level/builder';
 import type { RiftId } from '../../level/types';
 import { RIFT_H, RIFT_W, type RiftState } from '../../sim/state';
 import { LAYER_AVATAR } from '../contracts';
+import { writeCode } from './ink';
 
 export const NEAR = 0.04, FAR = 600;
 const RX = RIFT_W / 2, RY = RIFT_H / 2, MAX_LEVELS = 9, SEG = 72;
@@ -114,9 +115,9 @@ export class RiftRecursion {
     this.discObj.matrixAutoUpdate = this.discObj.matrixWorldAutoUpdate = false;
     // The hook: sorts before every transparent object and draws nothing itself.
     const empty = new BufferGeometry(); empty.setAttribute('position', new BufferAttribute(new Float32Array(9), 3)); empty.setDrawRange(0, 0);
-    this.hook = new Mesh(empty, new ShaderMaterial({ ...common, transparent: true, depthWrite: false }));
+    this.hook = new Mesh(empty, new ShaderMaterial({ ...common, colorWrite: true, transparent: true, depthWrite: false }));
     this.hook.name = 'rift-hook'; this.hook.frustumCulled = false; this.hook.renderOrder = -1e9;
-    this.hook.onBeforeRender = () => this.openRifts(this.cur);
+    this.hook.onBeforeRender = () => { this.openRifts(this.cur); writeCode(this.gl, false); }; // from here on only transparent things: they leave the edge code alone
     scene.add(this.hook);
     for (const s of [1.0, 0.94, 0.55]) for (let i = 0, n = s === 0.55 ? 6 : 14; i < n; i++) { const a = (i + (s === 0.94 ? 0.5 : 0)) / n * Math.PI * 2; this.samples.push(new Vector3(Math.cos(a) * RX * s, Math.sin(a) * RY * s, 0.02)); }
     this.samples.unshift(new Vector3(0, 0, 0.02));

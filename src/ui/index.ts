@@ -65,7 +65,9 @@ export const createUi = ((root: HTMLElement, cb: UiCallbacks): UiApi & UiExtras 
     hud.el.hidden = v !== 'game';
     if (v === 'menu' || v === 'results' || v === 'ending') hud.demo(false);
   };
-  const changed = () => { save(conf); hud.paintSub(); cb.onSettings(conf); };
+  /** the menu has no level: it follows the chosen architecture */
+  const menuLook = () => { if (conf.style === 'station') root.dataset.look = 'meridian'; else delete root.dataset.look; };
+  const changed = () => { save(conf); if (!world) menuLook(); hud.paintSub(); cb.onSettings(conf); };
 
   const sub = (what: Sub, home: () => void) => show(
     what === 'chambers' ? S.chambers(levels, progress, i => cb.onPlay(i), home)
@@ -85,9 +87,9 @@ export const createUi = ((root: HTMLElement, cb: UiCallbacks): UiApi & UiExtras 
     get hintsUsed() { return hints.used + (hints.demo ? 1 : 0); },
     get demoUsed() { return hints.demo; },
 
-    showMenu(l, p) { delete root.dataset.look; levels = l; progress = p; world = null; hud.stop(); hints.close(true); go('menu'); home(true); },
+    showMenu(l, p) { menuLook(); levels = l; progress = p; world = null; hud.stop(); hints.close(true); go('menu'); home(true); },
     showLoading(def, f, what) {
-      root.dataset.look = def.theme.look; // accent colours, see styles.css
+      root.dataset.look = conf.style === 'station' ? 'meridian' : def.theme.look; // colours, see styles.css; def comes here as written, not yet in its style
       if (visible !== 'loading' || !load1) { hud.stop(); hints.close(true); go('loading'); load1 = S.loading(); show(load1); }
       load1.set(def, f, what);
     },

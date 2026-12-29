@@ -16,6 +16,8 @@ import { createUi } from './ui';
 const SAVE = 'twr.progress', params = new URLSearchParams(location.search);
 const loadProgress = (): Progress => { try { const p = JSON.parse(localStorage.getItem(SAVE) ?? ''); if (p && typeof p.unlocked === 'number') return { unlocked: p.unlocked, best: p.best ?? {}, done: !!p.done }; } catch { /* first run */ } return { unlocked: 1, best: {} }; };
 
+/** where the title screen of the station looks from; the menu covers the left half of the picture */
+const VISTA = { level: 'l15', eye: [14, 14.5, 32] as [number, number, number], yaw: 9, pitch: 10 };
 export class Game {
   readonly view: GameView; readonly audio = createAudio(); readonly ui: ReturnType<typeof createUi>;
   world: World | null = null; private progress = loadProgress(); private index = 0;
@@ -58,13 +60,14 @@ export class Game {
   }
   /** one line on the title screen; at first launch it waits for the click that lets the browser play sound */
   private greet() { const token = this.token, first = !this.progress.done && !Object.keys(this.progress.best).length && this.greeted === 1; setTimeout(() => { if (token === this.token && this.mode === 'menu') this.say(first ? 'menu_first' : pick(this.progress.done ? 'menu_after' : 'menu')); }, first ? 700 : 1500); }
-  /** a real chamber behind the title: the next one to play, seen from its first standpoint with a slow sway */
+  /** a real chamber behind the title, seen with a slow sway: the next one to play from its first standpoint; in the station always the hall with the great windows */
   private async vista() {
-    const def = LEVELS.find((l) => l.index === Math.min(this.progress.unlocked, LEVELS.length)) ?? LEVELS[0]; if (!def) return; const token = this.token;
+    const hall = this.dress(LEVELS[0]).theme.look === 'meridian' ? LEVELS.find((l) => l.id === VISTA.level) : undefined;
+    const def = hall ?? LEVELS.find((l) => l.index === Math.min(this.progress.unlocked, LEVELS.length)) ?? LEVELS[0]; if (!def) return; const token = this.token;
     await new Promise((r) => setTimeout(r, 250)); if (token !== this.token) return; const w = new World(this.dress(def));
     try { await this.view.load(w); } catch { w.dispose(); return; } if (token !== this.token) { w.dispose(); return; }
-    this.world = w; const t0 = performance.now(), base = def.spawn.yaw * Math.PI / 180, eye = w.player.eye.clone(), Y = new Vector3(0, 1, 0), X = new Vector3(1, 0, 0), a = new Quaternion(), b = new Quaternion();
-    w.camera = (p, q) => { const t = (performance.now() - t0) / 1000; p.copy(eye); p.y += 0.12 * Math.sin(t * 0.23); q.copy(a.setFromAxisAngle(Y, base + 0.3 + 0.1 * Math.sin(t * 0.11))).multiply(b.setFromAxisAngle(X, 0.03 + 0.025 * Math.sin(t * 0.17))); };
+    this.world = w; const t0 = performance.now(), base = hall ? VISTA.yaw * Math.PI / 180 : def.spawn.yaw * Math.PI / 180 + 0.3, pitch = hall ? VISTA.pitch * Math.PI / 180 : 0.03, eye = hall ? new Vector3(...VISTA.eye) : w.player.eye.clone(), Y = new Vector3(0, 1, 0), X = new Vector3(1, 0, 0), a = new Quaternion(), b = new Quaternion();
+    w.camera = (p, q) => { const t = (performance.now() - t0) / 1000; p.copy(eye); p.y += 0.12 * Math.sin(t * 0.23); q.copy(a.setFromAxisAngle(Y, base + 0.1 * Math.sin(t * 0.11))).multiply(b.setFromAxisAngle(X, pitch + 0.025 * Math.sin(t * 0.17))); };
     this.view.hideTool = true; this.ui.setBackdrop(true);
   }
   async play(index: number) {

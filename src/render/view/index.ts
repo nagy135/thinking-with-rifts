@@ -1,18 +1,21 @@
 // The main renderer. See recursion.ts for how rifts nest, post.ts for the picture, effects.ts for what events look like.
 import {
-  Color, FogExp2, PerspectiveCamera, Quaternion, Scene, Vector3, WebGLRenderer, NoToneMapping, type WebGLRenderTarget,
+  FogExp2, PerspectiveCamera, Quaternion, Scene, Vector3, WebGLRenderer, NoToneMapping, type WebGLRenderTarget,
 } from 'three';
 import { TICK, type RiftState, type SimEvent, type WorldView } from '../../sim/state';
 import type { CreateStatic, PropsWorld, Quality, StaticWorld, View } from '../contracts';
 import { playEvents } from './effects';
 import { captureEnvironment, openSpot } from './env';
 import { shared } from './glsl';
-import { Particles } from './particles';
+import { codeGate, installEdgeCode, writeCode } from './ink';
+import { Particles, sheetSpots } from './particles';
 import { Post } from './post';
 import { FAR, NEAR, RiftRecursion } from './recursion';
 import { RiftVisuals } from './rifts';
 import { ResolutionScaler } from './scaler';
 import { Sky } from './sky';
+
+installEdgeCode();
 
 export interface ViewDeps {
   createStatic: CreateStatic;
@@ -70,14 +73,14 @@ export class GameView implements View {
     scene.fog = new FogExp2(t.fog.color, t.fog.density); shared.uFogColor.value.set(t.fog.color); shared.uFogDensity.value = t.fog.density; shared.uTime.value = world.time;
     const c = new Vector3(level.nx / 2, level.ny / 2, level.nz / 2);
     const props = deps.createProps(world, stat, this.quality);
-    scene.add(stat.group, props.group); vmScene.add(props.viewmodel);
+    scene.add(stat.group, props.group); vmScene.add(props.viewmodel, codeGate(this.renderer));
     const s: Stage = {
-      world, scene, vmScene, stat, props, sky: new Sky(scene, def, c, c.length()), parts: new Particles(scene, this.quality === 'low' ? 1024 : 3072, PRESET[this.quality].motes),
-      rifts: new RiftVisuals(this.renderer, scene), rec: new RiftRecursion(this.renderer, scene), env: null,
+      world, scene, vmScene, stat, props, sky: new Sky(scene, def, c, c.length()), parts: new Particles(scene, this.quality === 'low' ? 1024 : 3072, PRESET[this.quality].motes, t),
+      rifts: new RiftVisuals(this.renderer, scene, t.look, level), rec: new RiftRecursion(this.renderer, scene), env: null,
     };
     s.rec.setWorld(world.rifts, level); s.rec.drawLimit = s.rifts.drawLimit; s.rec.prime(s.rifts.limitObj);
-    s.parts.setMoteTint(new Color(t.glow.color), Math.min(1.2, 0.25 + t.glow.intensity * 0.05));
-    this.post.setAct(t.act); this.post.exposure = t.exposure ?? 1;
+    if (t.look === 'ink') s.parts.addSheets(sheetSpots(level, 60));
+    this.post.setLook(t.look); this.post.exposure = t.exposure ?? 1;
     this.stage = s; this.applyQuality(); this.resize();
     say(0.8, 'polishing reflections'); this.capture(s);
     say(0.9, 'threading the shaders');
@@ -111,7 +114,7 @@ export class GameView implements View {
     const keep = [s.props.group.visible, s.rifts.group.visible, s.parts.motes.visible, s.parts.mesh.visible];
     s.props.group.visible = s.rifts.group.visible = s.parts.motes.visible = s.parts.mesh.visible = false; s.rec.enabled = false;
     s.stat.setEnvironment(null); s.stat.update(s.world.time, s.world.rifts); s.scene.updateMatrixWorld(true);
-    s.env?.dispose(); s.env = captureEnvironment(this.renderer, s.scene, at);
+    s.env?.dispose(); s.env = captureEnvironment(this.renderer, s.scene, at); writeCode(this.renderer, true);
     [s.props.group.visible, s.rifts.group.visible, s.parts.motes.visible, s.parts.mesh.visible] = keep; s.rec.enabled = true;
     s.stat.setEnvironment(s.env.texture); s.props.setEnvironment(s.env.texture);
   }
@@ -140,11 +143,16 @@ export class GameView implements View {
     s.scene.updateMatrixWorld();
     this.screenFx(dt, p.health, p.dead);
 
+    const sun = world.def.theme.sun, S = this.post.sun; S.z = 0;
+    if (sun) { // on the screen, or a little beside it
+      const w = this.sunAt.set(sun.dir[0], sun.dir[1], sun.dir[2]).normalize().multiplyScalar(-500).add(this.eye).applyMatrix4(this.camera.matrixWorldInverse);
+      if (w.z < -1) { w.applyMatrix4(this.camera.projectionMatrix); const off = Math.max(Math.abs(w.x), Math.abs(w.y)); S.set(w.x * 0.5 + 0.5, w.y * 0.5 + 0.5, Math.min(1, Math.max(0, (1.35 - off) / 0.35))); }
+    }
     this.renderer.info.reset(); this.scaler.begin();
     this.post.begin(this.scaler.scale);
     s.rec.render(this.camera, this.post.w, this.post.h);
     if (!this.hideTool && s.props.viewmodel.visible && !p.dead) {
-      this.renderer.clearDepth(); this.vmCamera.aspect = this.camera.aspect; this.vmCamera.updateProjectionMatrix();
+      writeCode(this.renderer, true); this.renderer.clearDepth(); this.vmCamera.aspect = this.camera.aspect; this.vmCamera.updateProjectionMatrix();
       this.renderer.render(s.vmScene, this.vmCamera);
     }
     this.post.end(); this.post.finish(time); this.scaler.end();
@@ -159,9 +167,17 @@ export class GameView implements View {
     f.fade = Math.max(this.fadeIn * this.fadeIn * (3 - 2 * this.fadeIn), dead ? Math.min(1, Math.max(0, this.deadT - 0.15) / 0.55) : 0);
   }
 
+  private tip = new Vector3(); private sunAt = new Vector3();
+  /** The tool is drawn with its own field of view: find the point of the world that covers its muzzle on screen. */
+  private muzzle(s: Stage): Vector3 | null {
+    const m = s.props.viewmodel.userData.muzzle as Vector3 | undefined; if (!m || m.z > -0.05 || this.hideTool || !s.props.viewmodel.visible) return null;
+    const k = Math.tan(this.camera.fov * Math.PI / 360) / Math.tan(this.vmCamera.fov * Math.PI / 360);
+    return this.tip.set(m.x * k, m.y * k, m.z).applyMatrix4(this.camera.matrixWorld);
+  }
+
   onEvents(ev: SimEvent[]): void {
     const s = this.stage; if (!s || !ev.length) return;
-    s.props.onEvents(ev); playEvents(ev, s.parts, s.world);
+    s.props.onEvents(ev); playEvents(ev, s.parts, s.world, this.muzzle(s));
     for (const e of ev) {
       if (e.t === 'riftPass' && e.who === 'player') this.passT = 0;
       else if (e.t === 'gravity') this.turnT = 0;

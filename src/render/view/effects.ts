@@ -4,22 +4,24 @@ import type { SimEvent, WorldView } from '../../sim/state';
 import { KIND, type Particles, type Spawn } from './particles';
 import { RIFT_COLOR } from './rifts';
 
-const DUST = new Color(0.75, 0.75, 0.78), AMBER = new Color('#ffb347'), WHITE = new Color(1, 1, 1), DARK = new Color(0.30, 0.34, 0.42);
+const DUST = new Color(0.75, 0.75, 0.78), AMBER = new Color('#ffb347'), WHITE = new Color(1, 1, 1), DARK = new Color(0.30, 0.34, 0.42), GOLD = new Color('#ffb85a');
 const rnd = (a = 1) => (Math.random() * 2 - 1) * a;
 const p = new Vector3(), v = new Vector3(), n = new Vector3(), u = new Vector3(), w = new Vector3(), acc = new Vector3(), up = new Vector3();
 const s: Spawn = { kind: 0, pos: p, vel: v, life: 1, color: WHITE, size: 0.01 };
 function basis(normal: Vector3) { n.copy(normal).normalize(); u.set(0, 1, 0); if (Math.abs(n.y) > 0.9) u.set(1, 0, 0); w.crossVectors(n, u).normalize(); u.crossVectors(w, n); }
 
-export function playEvents(ev: SimEvent[], P: Particles, world: WorldView) {
+/** tip: where the tool's muzzle is in the world as the player sees it; null when no tool is in sight */
+export function playEvents(ev: SimEvent[], P: Particles, world: WorldView, tip: Vector3 | null) {
   const put = (o: Partial<Spawn>) => { s.power = 1; s.drag = 0; s.acc = undefined; s.grow = 0; s.delay = 0; s.vel = v; s.pos = p; Object.assign(s, o); P.emit(s); };
-  const down = world.player.down;
+  const down = world.player.down, gold = world.def.theme.look === 'meridian';
   for (const e of ev) switch (e.t) {
     case 'shoot': {
       const c = RIFT_COLOR[e.rift]; v.copy(e.to).sub(e.from); const len = v.length(); if (len < 0.01) break;
-      // leave from the Bodkin, not from between the eyes
+      // leave from the tip of the tool, not from between the eyes
       n.copy(v).divideScalar(len); up.copy(down).negate(); w.crossVectors(n, up); if (w.lengthSq() < 1e-4) w.set(1, 0, 0).applyQuaternion(world.player.view); w.normalize(); u.crossVectors(w, n);
-      p.copy(e.from).addScaledVector(w, 0.2).addScaledVector(u, -0.16).addScaledVector(n, 0.55); v.copy(e.to).sub(p);
-      put({ kind: KIND.beam, life: 0.34, color: c, size: 0.022, power: 5, grow: Math.max(9, 190 / len) });
+      p.copy(e.from).addScaledVector(w, 0.2).addScaledVector(u, -0.16).addScaledVector(n, 0.55); if (tip) p.copy(tip); v.copy(e.to).sub(p);
+      put({ kind: KIND.beam, life: 0.34, color: c, size: gold ? 0.015 : 0.022, power: gold ? 6.5 : 5, grow: Math.max(9, 190 / len) });
+      if (gold) for (let i = 0; i < 9; i++) { const q = acc.set(rnd(0.9), rnd(0.9), rnd(0.9)).addScaledVector(n, 2 + Math.random() * 3); v.copy(q); put({ kind: KIND.streak, life: 0.16 + Math.random() * 0.2, color: GOLD, size: 0.005, power: 4, drag: 4 }); } // brass sparks at the muzzle
       if (!e.ok) { // fizzle: the needle blunts on a proof surface
         basis(n.negate()); const hit = Math.min(0.11, len / 190);
         for (let i = 0; i < 26; i++) { const a = Math.random() * 6.283, r = 1 + Math.random() * 3.4; p.copy(e.to).addScaledVector(n, 0.03); v.copy(u).multiplyScalar(Math.cos(a) * r).addScaledVector(w, Math.sin(a) * r).addScaledVector(n, 0.6 + Math.random() * 2.6); put({ kind: KIND.streak, life: 0.22 + Math.random() * 0.4, color: c, size: 0.011, power: 5, drag: 3, acc: acc.copy(down).multiplyScalar(9), delay: hit }); }
@@ -36,7 +38,7 @@ export function playEvents(ev: SimEvent[], P: Particles, world: WorldView) {
         p.copy(e.pos).addScaledVector(u, x * (open ? 1 : 0.5)).addScaledVector(w, y * (open ? 1 : 0.5)).addScaledVector(n, 0.03);
         const out = open ? 0.8 + Math.random() * 2.2 : -1.2 - Math.random();
         v.copy(u).multiplyScalar(Math.cos(a) * out).addScaledVector(w, Math.sin(a) * out).addScaledVector(n, Math.random() * 1.8);
-        put({ kind: i % 4 ? KIND.streak : KIND.glow, life: 0.3 + Math.random() * 0.55, color: c, size: i % 4 ? 0.009 : 0.02, power: 5, drag: 3.2, acc: acc.set(rnd(1.5), rnd(1.5), rnd(1.5)) });
+        put({ kind: i % 4 ? KIND.streak : KIND.glow, life: 0.3 + Math.random() * 0.55, color: gold && i % 3 === 0 ? GOLD : c, size: i % 4 ? 0.009 : 0.02, power: 5, drag: 3.2, acc: acc.set(rnd(1.5), rnd(1.5), rnd(1.5)) });
       }
       break;
     }
