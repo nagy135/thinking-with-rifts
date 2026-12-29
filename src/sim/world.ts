@@ -307,7 +307,17 @@ export class World implements WorldView {
 
   // ------------------------------------------------------------------ rifts
   private recarve() { this.solids.carve(this.linked ? [holePlanes(this.rifts.a), holePlanes(this.rifts.b)] : []); }
-  closeRift(id: RiftId) { const r = this.rifts[id]; if (!r.open || this.def.fixedRifts?.[id]) return; r.open = false; this.host[id] = null; this.emit({ t: 'riftClose', rift: id, pos: r.pos.clone() }); this.recarve(); }
+  /** before an opening closes or moves: push whatever stands in it back out in front of the surface */
+  private evict() {
+    if (!this.linked) return; const p = this.player;
+    for (const id of ['a', 'b'] as RiftId[]) {
+      const r = this.rifts[id]; const inHole = (q: Vector3, ext: number) => { const l = local(r, q, D); return l.z < ext && l.z > -1.4 && Math.abs(l.x) < RIFT_W / 2 && Math.abs(l.y) < RIFT_H / 2 ? ext - l.z + 0.01 : 0; };
+      const e = Math.abs(r.normal.x) * this.half.x + Math.abs(r.normal.y) * this.half.y + Math.abs(r.normal.z) * this.half.z, k = inHole(p.pos, e);
+      if (k > 0) { p.pos.addScaledVector(r.normal, k); this.eyeOff.addScaledVector(r.normal, -k); }
+      for (const c of this.ents) if (c.type === 'cube' && c.alive) { const kc = inHole(c.pos, HC + 0.12); if (kc > 0) { c.pos.addScaledVector(r.normal, kc); c.body!.setTranslation(c.pos, true); this.setCubeBrush(c); } }
+    }
+  }
+  closeRift(id: RiftId) { const r = this.rifts[id]; if (!r.open || this.def.fixedRifts?.[id]) return; this.evict(); r.open = false; this.host[id] = null; this.emit({ t: 'riftClose', rift: id, pos: r.pos.clone() }); this.recarve(); }
   closeRifts() { this.closeRift('a'); this.closeRift('b'); }
 
   private matAt(s: Solid, p: Vector3, n: Vector3): Mat {
@@ -373,7 +383,11 @@ export class World implements WorldView {
         if (s.kind !== 'panel') { a = snapE(a, hu, (x) => valid(x, b, hu, hv) && clearFront(x, b, hu, hv)); b = snapE(b, hv, (x) => valid(a, x, hu, hv) && clearFront(a, x, hu, hv)); }
         if (!flat && Math.abs(n.dot(pd)) < 0.3) {
           const sg = -(av ? Math.sign(wv) : Math.sign(wu)); const at = (k: number) => av ? valid(a, b + sg * k, hu, hv) && clearFront(a, b + sg * k, hu, hv) : valid(a + sg * k, b, hu, hv) && clearFront(a + sg * k, b, hu, hv);
-          if (!at(0.85)) { let k = 0; while (k < 0.85 && at(k + 0.025)) k += 0.025; if (av) b += sg * k; else a += sg * k; if (s.kind !== 'panel') { if (av) b = snapE(b, hv, (x) => valid(a, x, hu, hv)); else a = snapE(a, hu, (x) => valid(x, b, hu, hv)); } }
+          if (!at(0.85)) { let k = 0; while (k < 0.85 && at(k + 0.025)) k += 0.025; 
+            // only a real floor below counts, not the edge of a painted patch
+            const hh = RIFT_H / 2, foot = C.copy(org).addScaledVector(u, av ? a : a + sg * k).addScaledVector(v, av ? b + sg * k : b).addScaledVector(n, 0.25).clone(), dn = (av ? v : u).clone().multiplyScalar(sg);
+            if (this.solids.ray(foot, dn, hh + 0.12, (q) => q.kind === 'cube' || q.kind === 'grate' || q.kind === 'field', true, { t: 0, solid: null, n: new Vector3() }).solid) {
+            if (av) b += sg * k; else a += sg * k; if (s.kind !== 'panel') { if (av) b = snapE(b, hv, (x) => valid(a, x, hu, hv)); else a = snapE(a, hu, (x) => valid(x, b, hu, hv)); } } }
         }
         return { pos: org.clone().addScaledVector(u, a).addScaledVector(v, b), normal: n, up, host: s.owner };
       }
@@ -388,7 +402,7 @@ export class World implements WorldView {
     const p = this.player, d = new Vector3(0, 0, -1).applyQuaternion(p.view), h = this.aimRay(this.hitTmp), to = p.eye.clone().addScaledVector(d, Math.min(h.t, 200));
     const f = this.fit(id, h, p.eye, d);
     this.emit({ t: 'shoot', rift: id, from: p.eye.clone(), to, ok: !!f }); if (!f) return;
-    const r = this.rifts[id]; if (r.open) this.emit({ t: 'riftClose', rift: id, pos: r.pos.clone() });
+    const r = this.rifts[id]; this.evict(); if (r.open) this.emit({ t: 'riftClose', rift: id, pos: r.pos.clone() });
     r.open = true; r.pos.copy(f.pos); r.normal.copy(f.normal); r.up.copy(f.up); r.right.crossVectors(r.up, r.normal); r.bornAt = this.time; this.host[id] = f.host; this.stats.rifts++;
     this.emit({ t: 'riftOpen', rift: id, pos: r.pos.clone(), normal: r.normal.clone() }); this.recarve();
   }
