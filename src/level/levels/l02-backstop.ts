@@ -1,0 +1,99 @@
+import type { Bot } from '../../sim/bot';
+import type { LevelDef, Vec3 } from '../types';
+import { ACT1 } from '../themes';
+
+/** step off a ledge at just the speed that drops you into rift a */
+function* leap(b: Bot, edge: Vec3, yaw: number) {
+  yield* b.walk(edge, { tol: 0.06 }); yield* b.face(yaw, 0);
+  const a = b.world.rifts.a.pos, d = Math.hypot(a.x - b.p.pos.x, a.z - b.p.pos.z), t = Math.sqrt((b.feet.y - a.y) / 8);
+  b.input.forward = Math.min(1, d / t / 5.5); for (let i = 0; i < 200 && (b.p.onGround || i < 3); i++) yield; b.stop(); yield* b.pass();
+}
+
+const def: LevelDef = {
+  id: 'l02', index: 2, title: 'Backstop', tagline: 'The barrier is for your protection. You will want it removed.',
+  theme: ACT1, size: [68, 34, 40], spawn: { pos: [4, 18, 15.9], yaw: 257 }, par: { time: 110, rifts: 4 },
+  hints: ['You were going the right way. You just did not stop.', 'What in this room could stop you? It has been in your way since you arrived.', 'Press the pedestal on the far shelf, then take the cube off its plate before you jump.'],
+  build(b) {
+    // hall and lane; the lane beyond the slab is the brightest place in the chamber, and nobody sees it before the slab moves
+    b.carve([3, 3, 9], [17, 30, 29]).carve([17, 3, 17], [63, 30, 29]);
+    b.fill([9, 3, 9], [17, 18, 17]).fill([3, 3, 9], [9, 18, 17]);                               // deck
+    b.fill([3, 3, 17], [24, 4, 29]).fill([9, 4, 17], [12, 18, 20], { top: 'graphite', bottom: 'graphite', sides: 'brass' }); // dry pit, pulpit
+    b.fill([3, 4, 20], [5, 16, 26]).panel([6, 17, 23], 90, 45, 3, 3, 'ceramic', 2.2);           // the thrower
+    b.paint('+y', [12, 4, 17], [16, 5, 21], 'ceramic');                                         // landing patch, 14 m under the lip
+    b.paint('+z', [3, 18, 9], [17, 23, 10], 'ceramic').paint('+x', [3, 18, 9], [4, 22, 12], 'ceramic'); // the white corner of the deck
+    b.fill([24, 3, 17], [29, 15, 29]).fill([30, 3, 17], [31, 12, 29]);                          // exit island and the far half of its dam
+    b.fill([56, 3, 17], [63, 15, 29]);                                                          // shelf
+    b.paint('-x', [62, 20, 17], [63, 30, 29], 'void').paint('-x', [62, 15, 21], [63, 19, 25], 'ceramic');
+    for (const z of [17, 20.9, 24.9, 28.8]) b.box([62.7, 20, z], [63, 30, z + 0.2], 'brass');
+    b.box([62.7, 25, 17], [63, 25.2, 29], 'brass').box([62.7, 19.9, 17], [63, 20.1, 29], 'brass');
+    for (const z of [20.75, 25]) b.box([62.85, 15, z], [63, 19.25, z + 0.25], 'brass'); b.box([62.85, 19, 20.75], [63, 19.25, 25.25], 'brass');
+
+    // the gate that carries the slab
+    b.box([28.4, 15, 17], [29, 28.6, 17.5]).box([28.4, 15, 28.5], [29, 28.6, 29]).box([28.4, 27.1, 17], [30.6, 28.6, 29]);
+    b.box([28.34, 15.1, 17.18], [28.4, 27.9, 17.34], 'glow').box([28.34, 15.1, 28.66], [28.4, 27.9, 28.82], 'glow').box([28.34, 27.74, 17.34], [28.4, 27.9, 28.66], 'glow');
+    for (const x of [24, 56]) b.paint('+y', [x, 15, 17], [x + 1, 16, 29], 'brass');
+    b.paint('+y', [16, 18, 9], [17, 19, 17], 'brass').paint('+y', [12, 18, 16], [17, 19, 17], 'brass').paint('+y', [3, 18, 16], [9, 19, 17], 'brass');
+
+    // daylight high up on every side of the hall
+    b.paint('-x', [16, 24, 9], [17, 29, 17], 'void').paint('+x', [3, 24, 9], [4, 29, 29], 'void').paint('+z', [17, 19, 17], [28, 27, 18], 'void');
+    for (const z of [9, 12.9, 16.8]) b.box([16.7, 24, z], [17, 29, z + 0.2], 'brass');
+    for (const z of [9, 13.9, 18.9, 23.9, 28.8]) b.box([3, 24, z], [3.3, 29, z + 0.2], 'brass');
+    for (const x of [17, 20.6, 24.2, 27.8]) b.box([x, 19, 17], [x + 0.2, 27, 17.3], 'brass');
+    b.paint('+z', [3, 26, 9], [17, 29, 10], 'glow').paint('-z', [3, 28, 28], [29, 30, 29], 'glow').paint('+z', [17, 28, 17], [29, 30, 18], 'glow');
+    b.paint('+x', [3, 5, 17], [4, 15, 19], 'glow').paint('+x', [3, 5, 27], [4, 15, 29], 'glow').paint('+z', [16, 5, 17], [17, 17, 18], 'glow');
+    // skylights
+    for (const z of [18, 22, 26]) { b.carve([19, 30, z], [29, 31, z + 2], { ceil: 'glow', walls: 'brass' }).carve([33, 30, z], [61, 31, z + 2], { ceil: 'glow', walls: 'brass' }); }
+    for (const z of [10, 14, 18, 22, 26]) b.carve([4, 30, z], [16, 31, z + 2], { ceil: 'glow', walls: 'brass' });
+    // glazed galleries along the lane and beside the pit
+    const room = { walls: 'ceramic', ceil: 'glow', floor: 'ceramic' } as const, reveal = { walls: 'brass', floor: 'brass', ceil: 'brass' } as const;
+    b.carve([34, 17, 9], [56, 27, 15], room).carve([34, 17, 15], [56, 27, 17], reveal).glass([34, 17, 16.2], [56, 27, 16.4]);
+    b.carve([34, 17, 31], [56, 27, 37], room).carve([34, 17, 29], [56, 27, 31], reveal).glass([34, 17, 29.6], [56, 27, 29.8]);
+    b.carve([5, 12, 31], [23, 27, 37], room).carve([5, 12, 29], [23, 27, 31], reveal).glass([5, 12, 29.6], [23, 27, 29.8]);
+    b.fill([5, 18, 32], [23, 20, 37], { top: 'ceramic', bottom: 'glow', sides: 'brass' });
+    for (const x of [34, 39.4, 44.9, 50.4, 55.8]) b.box([x, 17, 16.1], [x + 0.2, 27, 16.5], 'brass').box([x, 17, 29.5], [x + 0.2, 27, 29.9], 'brass');
+    for (const x of [5, 10.9, 16.9, 22.8]) b.box([x, 12, 29.5], [x + 0.2, 27, 29.9], 'brass');
+    // light at the foot of things
+    b.paint('-x', [23, 4, 17], [24, 5, 29], 'glow').paint('-z', [3, 4, 28], [23, 5, 29], 'glow').paint('+x', [31, 10, 17], [32, 11, 29], 'glow').paint('-x', [55, 13, 17], [56, 14, 29], 'glow');
+
+    b.light({ kind: 'spot', pos: [26.5, 28, 26], dir: [0, -1, 0.05], angle: 22, color: '#f4f8ff', intensity: 420 });
+    b.light({ kind: 'spot', pos: [15, 26, 23], dir: [-0.05, -1, -0.17], angle: 16, color: '#f4f8ff', intensity: 420 });
+    b.light({ kind: 'spot', pos: [14, 28, 23], dir: [-0.6, -0.8, 0], angle: 18, color: '#fff2dc', intensity: 300 });
+    b.light({ kind: 'spot', pos: [11, 28, 14], dir: [0, -1, 0], angle: 16, color: '#fff2dc', intensity: 240 });
+    b.light({ kind: 'spot', pos: [54, 27, 23], dir: [0.63, -0.77, 0], angle: 20, color: '#f4f8ff', intensity: 420 });
+
+    b.add(
+      { type: 'mover', id: 'slab', size: [0.9, 12, 12], from: [29.05, 15, 17], to: [29.05, 1, 17], speed: 6, mat: 'brass', when: 'b1' },
+      { type: 'cube', id: 'c1', kind: 'weighted', pos: [15, 18.4, 12] },
+      { type: 'button', id: 'b1', pos: [11, 18, 14], dir: '+y', accepts: 'cube' },
+      { type: 'pedestal', id: 'pw', pos: [59, 15, 19], dir: '+y' },
+      { type: 'field', id: 'noCubes', box: { min: [61.8, 15, 17], max: [62.2, 20, 29] }, cubes: true },
+      { type: 'pad', id: 'pdUp', pos: [15, 4, 26], dir: '+y', target: [14.5, 18, 13.5], apex: 3 },
+      { type: 'hazard', id: 'acid', box: { min: [31, 2, 17], max: [56, 5, 29] }, kind: 'acid' },
+      { type: 'exit', id: 'exit', pos: [26, 15, 27.4], dir: '-z', when: 'pw' },
+      { type: 'trigger', id: 'say_flight', box: { min: [13, 18, 20], max: [22, 30, 29] }, say: 'l02_mid' },
+      { type: 'trigger', id: 'say_past', box: { min: [32, 6, 17], max: [54, 28, 29] }, say: 'l02_mid2' },
+      { type: 'sign', id: 'num', pos: [24, 10.6, 23], dir: '-x', icon: 'number', size: 5 },
+      { type: 'sign', id: 's_btn', pos: [11, 20.4, 9], dir: '+z', icon: 'button', size: 1.6 },
+      { type: 'sign', id: 's_fling', pos: [17, 20.6, 13], dir: '-x', icon: 'fling', size: 2 },
+      { type: 'sign', id: 's_nocube', pos: [63, 17.4, 19.4], dir: '-x', icon: 'nocube', size: 1.4 },
+      { type: 'sign', id: 's_exit', pos: [63, 17.4, 26.8], dir: '-x', icon: 'exit', size: 1.4 },
+      { type: 'sign', id: 's_pad', pos: [15, 8, 17], dir: '+z', icon: 'pad', size: 1.3 },
+    );
+    const props: [string, Vec3, number?, number?][] = [
+      ['desk', [9, 12, 34], 180], ['chair', [9, 12, 35.4], 180], ['plant', [13, 12, 35.5]], ['bookshelf', [17, 12, 36.6], 180], ['terminal', [20, 12, 33.5], 180], ['bookshelf', [9, 20, 36.6], 180], ['bench', [15, 20, 34], 180], ['plant', [19, 20, 34]],
+      ['bush', [38, 17, 12.5], 40, 1.5], ['bush', [45, 17, 12], 160, 1.9], ['bush', [52, 17, 12.7], 250, 1.4], ['fern', [41.6, 17, 13.2], 20, 1.6], ['fern', [48.6, 17, 13], 90, 1.6],
+      ['bush', [37.5, 17, 34], 70, 1.7], ['bush', [44, 17, 34.6], 210, 1.4], ['bush', [51.5, 17, 34], 300, 1.9], ['fern', [41, 17, 33], 20, 1.6], ['fern', [48, 17, 33.2], 90, 1.6],
+      ['bench', [4, 18, 12.6], 90], ['plant', [4, 18, 10]],
+    ];
+    props.forEach(([model, pos, yaw, scale], i) => b.add({ type: 'prop', id: `p${i}`, model, pos, yaw, scale }));
+  },
+  *solution(b) {
+    yield* b.walk([14, 18, 13.5]); yield* b.grab('c1'); yield* b.walk([13, 18, 14]); yield* b.look([11, 18.4, 14]); yield* b.drop(); yield* b.wait(3.2);
+    yield* b.walk([13, 18, 15.8]); yield* b.walk([11, 18, 19]); yield* b.shoot('b', [63, 16.8, 22.5]); yield* b.walk([13, 18, 15.5]); yield* b.shoot('a', [15, 19.3, 9]);
+    yield* b.enter('a'); yield* b.land(); yield* b.walk([59, 15, 20.3]); yield* b.use('pw'); yield* b.enter('b'); yield* b.land();
+    yield* b.walk([13, 18, 14]); yield* b.grab('c1'); yield* b.walk([15, 18, 12]); yield* b.drop(); yield* b.wait(2.8); // the slab comes back up
+    yield* b.walk([14, 18, 16]); yield* b.shoot('b', [6, 17, 23]); yield* b.walk([14, 18, 17.05], { tol: 0.05 }); yield* b.shoot('a', [14, 4, 18.6]);
+    yield* leap(b, [14, 18, 17.1], 180); yield* b.land(); yield* b.exit();
+  },
+};
+export default def;

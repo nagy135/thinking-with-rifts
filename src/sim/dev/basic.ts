@@ -30,4 +30,12 @@ export const TESTS: LevelDef[] = [
       yield* b.shoot('a', [15, 3.2, 2]); yield* b.look([15, 28, 12]); yield* b.shoot('b', [15, 28, 12], 2); yield* b.walk([15, 2, 15.8]); yield* b.grab('c'); yield* b.enter('a'); yield* b.land(); b.log.push('down ' + d()); if (d() === '0,-1,0') b.fail('gravity did not turn');
       yield* b.walk([15, 13, 26]); yield* b.look([15, 15, 27.8]); yield* b.drop(); yield* b.wait(1); const c = b.ent('c'); if (!b.on('bw')) b.fail('wall button; cube ' + c.pos.toArray().map((x) => x.toFixed(2)) + ' down ' + c.down.toArray());
       yield* b.walk([13, 10, 28]); yield* b.shoot('a', [13, 16, 2], 2); yield* b.walk([13, 25, 28]); yield* b.shoot('b', [13, 28, 26.6]); yield* b.enter('b', { timeout: 15 }); yield* b.land(); if (d() !== '0,-1,0') b.fail('not upright ' + d()); yield* b.exit(); } },
+  { ...base, id: 't_carry', title: 'carry a cube diagonally through a rift, turn at once, step back', size: [30, 14, 30], spawn: { pos: [15, 2, 15], yaw: 0 },
+    build(b) { b.carve([2, 2, 2], [28, 10, 28], { walls: 'ceramic' }); b.add({ type: 'cube', id: 'c', kind: 'weighted', pos: [15, 2.4, 12] }, { type: 'exit', id: 'exit', pos: [5, 2, 25], dir: '-z' }); },
+    *solution(b) {
+      yield* b.shoot('a', [15, 3.2, 2]); yield* b.shoot('b', [2, 3.2, 15]); yield* b.walk([15, 2, 13.5]); yield* b.grab('c');
+      const has = (w: string) => { const c = b.ent('c'), W = b.world; if (b.p.holding !== 'c' || Math.min(c.pos.distanceTo(b.p.pos), W.mapPoint('a', c.pos).distanceTo(b.p.pos), W.mapPoint('b', c.pos).distanceTo(b.p.pos)) > 2.6) b.fail(w + ': cube left behind at ' + c.pos.toArray().map((x) => x.toFixed(1))); };
+      yield* b.walk([19.5, 2, 6]); yield* b.enter('a', { approach: false }); yield* b.push(0, 0.1); yield* b.face(b.p.yaw * 57.2958 + 120); yield* b.wait(0.5); has('sharp turn');
+      yield* b.walk([5, 2, 19]); yield* b.enter('b', { approach: false }); yield* b.wait(0.6); has('back'); yield* b.enter('a'); yield* b.push(0, 0.3); yield* b.push(180, 0.12); yield* b.wait(0.5); has('hesitation');
+      yield* b.walk([5, 2, 20]); has('walked on'); yield* b.drop(); yield* b.exit(); } },
 ];

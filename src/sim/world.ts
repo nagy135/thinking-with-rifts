@@ -63,7 +63,7 @@ export class World implements WorldView {
   private ground: Solid | null = null; private usePrev = false; private jumpPrev = false; private fallSpeed = 0; private dropT = 0;
   private spawn: { pos: Vector3; yaw: number }; private pBody: RAPIER.RigidBody; private pCol: RAPIER.Collider;
   private near: Solid[] = []; private holdQuat = new Quaternion(); private holdPos = new Vector3(); private holdDown = new Vector3();
-  private lastPassTick = -9;
+  private lastPassTick = -9; private levelT = 0;
 
   constructor(readonly def: LevelDef) {
     this.level = buildLevel(def);
@@ -580,6 +580,8 @@ export class World implements WorldView {
       if (sr || su) { const sh = o.right.clone().multiplyScalar(sr).addScaledVector(o.up, su); p.pos.add(sh); p.prevPos.add(sh); this.eyeOff.sub(sh); this.prevEyeOff.sub(sh); }
       const upN = -o.normal.dot(p.down); const vn = p.vel.dot(o.normal);
       if ((upN > 0.7 || nd.dot(oldDown) < 0.9) && vn < 5) p.vel.addScaledVector(o.normal, 5 - vn); else if (upN > 0.3 && vn < 3.5) p.vel.addScaledVector(o.normal, 3.5 - vn); else if (vn < 0.5) p.vel.addScaledVector(o.normal, 0.5 - vn);
+      if (p.holding) { const c = this.entities.get(p.holding) as Ent; if (local(o, c.pos, new Vector3()).z < 0.2 || c.pos.distanceTo(p.pos) > 2.6) this.bringCube(c, o); }
+      if (!this.def.riftGravity && speed > 6 && Math.abs(p.pitch) > 0.8) this.levelT = 0.7;
       this.emit({ t: 'riftPass', who: 'player', from: id, speed, pos: p.pos.clone() });
       if (nd.dot(oldDown) < 0.9) this.emit({ t: 'gravity', down: nd.clone() });
       return true;
@@ -587,6 +589,11 @@ export class World implements WorldView {
     return false;
   }
 
+  /** a carried cube that got caught on the wrong side: put it into the opening next to the player */
+  private bringCube(c: Ent, r: RiftState) {
+    c.pos.copy(r.pos).addScaledVector(r.normal, 0.56); c.prevPos.copy(c.pos); c.quat.copy(this.gq); c.prevQuat.copy(c.quat);
+    c.body!.setTranslation(c.pos, true); c.body!.setRotation(c.quat, true); c.body!.setLinvel(this.player.vel, true); c.body!.setAngvel({ x: 0, y: 0, z: 0 }, true); this.setCubeBrush(c); this.dropT = 0;
+  }
   private funnelAt(pos: Vector3): { flow: Vector3; radial: Vector3 } | null {
     for (const e of this.ents) if (e.type === 'funnel' && e.on) for (const s of e.beams) {
       A.copy(pos).sub(s.from); const L = s.from.distanceTo(s.to), a = A.dot(s.dir); if (a < -0.4 || a > L + 0.4) continue;
@@ -653,8 +660,8 @@ export class World implements WorldView {
     }
     const b = e.body!; const d = this.holdPos.clone().sub(e.pos), dist = d.length();
     if (dist > 2.4) { this.dropT += TICK; if (this.dropT > 0.35) { this.release(); return; } } else this.dropT = 0;
-    if (dist > 3.2 && this.linked) { // the cube is on the other side of the rift: aim for the opening
-      for (const id of ['a', 'b'] as RiftId[]) { const m = this.mapPoint(id, this.holdPos); if (m.distanceTo(e.pos) < 2.2) { d.copy(m).sub(e.pos); this.dropT = 0; } }
+    if (dist > 2.6 && this.linked) { // the cube is still on the other side of a rift we no longer look through
+      for (const id of ['a', 'b'] as RiftId[]) if (this.mapPoint(id, e.pos).distanceTo(this.holdPos) < 3) { this.bringCube(e, this.rifts[other(id)]); d.copy(this.holdPos).sub(e.pos); break; }
     }
     const v = d.multiplyScalar(18); if (v.length() > 16) v.setLength(16); v.addScaledVector(p.vel, 0.6); b.setLinvel(v, true);
     const dq = q.clone().multiply(e.quat.clone().invert()); if (dq.w < 0) dq.set(-dq.x, -dq.y, -dq.z, -dq.w); const ang = 2 * Math.acos(clamp(dq.w, -1, 1)), sn = Math.sqrt(Math.max(1e-9, 1 - dq.w * dq.w));
@@ -743,6 +750,7 @@ export class World implements WorldView {
     const p = this.player; this.tickNo++; this.time += TICK; if (!this.complete) this.stats.time += TICK;
     p.prevPos.copy(p.pos); this.prevEyeOff.copy(this.eyeOff); this.prevView.copy(p.view);
     for (const e of this.ents) { e.prevPos.copy(e.pos); e.prevQuat.copy(e.quat); if ((e.type === 'receiver' || e.type === 'relay')) { e.timer -= TICK; this.setOn(e, e.timer > 0); } }
+    if (this.levelT > 0) { if (inp.dyaw || inp.dpitch || p.onGround) this.levelT = 0; else { this.levelT -= TICK; p.pitch *= Math.exp(-6 * TICK); } }
     if (!p.dead) { p.yaw += inp.dyaw; p.pitch = clamp(p.pitch + inp.dpitch, -MAXPITCH, MAXPITCH); }
     this.logic();
     if (p.dead) { this.deadT -= TICK; if (this.deadT <= 0) this.respawn(); }
@@ -753,7 +761,7 @@ export class World implements WorldView {
     }
     // eye spring
     const up = A.copy(p.down).multiplyScalar(-this.eyeH()); this.eyeOff.lerp(up, 1 - Math.exp(-11 * TICK)); if (this.eyeOff.distanceToSquared(up) < 1e-8) this.eyeOff.copy(up);
-    if (this.residT > 0) { this.resid.slerp(q1.identity(), 1 - Math.exp(-7.5 * TICK)); if (this.resid.w > 0.9999995) { this.resid.identity(); this.residT = 0; } }
+    if (this.residT > 0) { this.resid.slerp(q1.identity(), 1 - Math.exp(-(this.def.riftGravity ? 7.5 : 11) * TICK)); if (this.resid.w > 0.9999995) { this.resid.identity(); this.residT = 0; } }
     this.updateView();
     if (!p.dead) {
       if (inp.fireA && !this.fa) this.shoot('a'); if (inp.fireB && !this.fb) this.shoot('b'); if (inp.closeRifts) this.closeRifts();
