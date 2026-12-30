@@ -22,7 +22,8 @@ const vert = /* glsl */`
     vec4 mv;
     if (vKind > 4.5) { // ring lying in the plane perpendicular to aAcc
       vec3 n = normalize(aAcc.xyz), u = normalize(cross(n, abs(n.y) < 0.9 ? vec3(0, 1, 0) : vec3(1, 0, 0))), w = cross(n, u);
-      mv = viewMatrix * vec4(aPos.xyz + n * 0.03 + (u * position.x + w * position.y) * aCol.w * (1.0 - (1.0 - k) * (1.0 - k) * (1.0 - k)), 1.0);
+      float R = aCol.w * (1.0 - (1.0 - k) * (1.0 - k) * (1.0 - k)); vKind = 5.0 + R; // the fragment shader measures in metres
+      mv = viewMatrix * vec4(aPos.xyz + n * 0.03 + (u * position.x + w * position.y) * R, 1.0);
     } else if (vKind > 3.5) { // tracer: a thread shoots out, hangs taut for a moment and is reeled in
       float head = min(t * aMisc.w, 1.0), tail = k * k * 0.9;
       vec3 a = (viewMatrix * vec4(aPos.xyz + aVel.xyz * min(tail, head), 1.0)).xyz, b = (viewMatrix * vec4(aPos.xyz + aVel.xyz * head, 1.0)).xyz;
@@ -52,7 +53,11 @@ const frag = /* glsl */`
     else if (vKind < 2.5) { float g = smoothstep(1.0, 0.0, r) * vC.a * 0.17; o = vec4(vC.rgb * g, g); }
     else if (vKind < 3.5) { float g = step(max(abs(vQ.x), abs(vQ.y)), 0.92); o = vec4(vC.rgb * g * (0.35 + vC.a), 0.0) * smoothstep(0.0, 0.2, vC.a); }
     else if (vKind < 4.5) { float g = exp(-vQ.y * vQ.y * 6.0) * smoothstep(-1.0, 0.4, vQ.x) * vC.a; o = vec4(vC.rgb * g * 0.45 + vec3(0.8) * exp(-vQ.y * vQ.y * 60.0) * g, g * 0.75); }
-    else { float g = exp(-pow((r - 0.86) * 11.0, 2.0)); o = vec4(vC.rgb * g * vC.a, 0.0); }
+    else { // a drawn circle, 3 cm wide whatever its size, in six arcs with fine ticks on the inside, and a little glow
+      float R = vKind - 5.0, d = (r - 0.86) * R, px = max(fwidth(d), 1e-4), w = max(0.015, px * 0.6), a = atan(vQ.y, vQ.x) / 6.2831853 + 0.5, arc = r * R * 6.2831853;
+      float gap = smoothstep(0.03, 0.05, (0.5 - abs(fract(a * 6.0) - 0.5)) / 6.0 * arc), line = smoothstep(w + px, w - px * 0.5, abs(d)) * gap * min(1.0, 0.015 / w + 0.35);
+      float tk = (0.5 - abs(fract(a * 72.0) - 0.5)) / 72.0 * arc, tick = smoothstep(0.012 + px, 0.012, tk) * step(-0.13, d) * step(d, -0.05) * smoothstep(0.05, 0.015, px) * smoothstep(0.4, 1.0, R);
+      o = vec4(vC.rgb * (line + tick * 0.45 + exp(-abs(d) * 16.0) * 0.10 * smoothstep(1.0, 0.93, r)) * vC.a, 0.0); }
     // light cannot be added to paper: in a print sparks and tracers are spots of colour
     if (uInk > 0.5 && (vKind < 1.5 || vKind > 2.5)) { float k = max(o.r, max(o.g, o.b)), a = smoothstep(0.12, 0.45, k); o = vec4(o.rgb / max(k, 1e-3) * 0.85 * a, a); }
     if (max(o.r, max(o.g, max(o.b, o.a))) < 0.0008) discard;

@@ -33,7 +33,7 @@ export function propMaterial(data: IUniform<DataTexture | null>, o: PropMaterial
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
         uniform highp sampler2D uPart; uniform float uClock; uniform float uPeek;
-        ${o.viewSpace ? 'uniform mat3 uToWorld;' : 'flat varying float vHeld;'}
+        ${o.viewSpace ? 'uniform mat3 uToWorld;' : 'flat varying float vHeld; uniform vec4 uHeld;'}
         varying vec4 vCol; varying vec4 vMat; flat varying int vPid; varying vec3 vWp; varying vec3 vOp;
         ${FOG_PARS}
         vec4 part(int i) { return texelFetch(uPart, ivec2(i, vPid), 0); }
@@ -58,7 +58,9 @@ export function propMaterial(data: IUniform<DataTexture | null>, o: PropMaterial
         float cage = 0.;
         ${o.viewSpace ? '' : `if (uPeek > 0. && vViewPosition.z < 2.6) { float gone = 0.;
           if (vHeld > .5) { vec3 h = abs(vOp); float mid = h.x + h.y + h.z - max(h.x, max(h.y, h.z)) - min(h.x, min(h.y, h.z)), low = min(h.x, min(h.y, h.z)); // a cage: corner blocks, light seams, the outer edge of the frame and what hangs inside
-            cage = mid > .355 && low < .27 && vMat.z < .3 ? 1. : 0.; gone = max(h.x, max(h.y, h.z)) < .3 || low > .268 || mid > .355 ? 0. : smoothstep(.1, .7, uPeek); }
+            float top = max(h.x, max(h.y, h.z)), thin = mix(.1, .014, smoothstep(.0, .2, -uHeld.z - vViewPosition.z)); // bars near the eye are thinner
+            bool bar = mid > .355 && top - mid < thin;
+            cage = bar && low < .27 && vMat.z < .3 ? 1. : 0.; gone = (top < .3 && mid < .262) || low > .268 || bar ? 0. : smoothstep(.1, .7, uPeek); }
           else gone = uPeek * .94 * smoothstep(.2, .11, length(vViewPosition.xy) / vViewPosition.z);
           if (gone > 0. && fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(.06711056, .00583715)))) < gone) discard; }`}
         float burn = 0.;
@@ -84,7 +86,7 @@ export function propMaterial(data: IUniform<DataTexture | null>, o: PropMaterial
       .replace('#include <emissivemap_fragment>', `
         float sig = vMat.z;
         if (pPar.z < 1.) { float a = atan(vOp.x, vOp.y) / 6.2831853; a = fract(a + 1.); sig *= mix(.06, 1., step(a, pPar.z)); }
-        totalEmissiveRadiance = pGlow.rgb * (pGlow.a * .5) * sig + diffuseColor.rgb * emi * 6.;
+        totalEmissiveRadiance = pGlow.rgb * (pGlow.a * .5) * sig + diffuseColor.rgb * (emi * 6. + cage * .22 * smoothstep(.1, .7, uPeek));
         diffuseColor.rgb *= 1. - .8 * sig;`)
       .replace('#include <lights_fragment_maps>', `
         vec3 sh[9]; for (int i = 0; i < 9; i++) sh[i] = part(i).rgb;
