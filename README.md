@@ -13,7 +13,9 @@ It starts with weights, buttons and long falls. Later a rift also carries your p
 
 ## Play
 
-Needs [Node.js](https://nodejs.org) 22.12 or newer and a desktop browser with WebGL 2. Chrome is what it was tested with.
+**In the browser: https://portal.infiniter.tech**
+
+To run it yourself you need [Node.js](https://nodejs.org) 22.12 or newer. Either way it takes a mouse, a keyboard and a desktop browser with WebGL 2. Chrome is what it was tested with.
 
 ```sh
 npm install

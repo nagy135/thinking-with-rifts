@@ -10,7 +10,8 @@
     "build": "vite build",
     "preview": "vite preview --port 4173",
     "typecheck": "tsc --noEmit",
-    "test": "tsx scripts/test-levels.ts"
+    "test": "tsx scripts/test-levels.ts",
+    "deploy": "bash scripts/deploy.sh"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.21.0",
