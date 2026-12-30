@@ -191,7 +191,7 @@ export class Game {
     }
     // the one lesson that cannot wait for the right place on the floor
     if (w.def.index === 1 && !this.taught && !this.driver) { if (w.stats.rifts > 1) this.taught = true; else if (w.time > 5.5 && (w.stats.rifts === 0 || w.time > 12)) { this.taught = true; this.ui.toast('Left mouse: mint rift. Right mouse: coral rift. Bright walls only.'); } }
-    if (this.stuckT > 100 && this.quiet > 30 && this.stuckN < 2) { this.stuckN++; this.stuckT = 0; this.say(`${id}_stuck${this.stuckN}`); }
+    if (this.stuckT > 100 && this.quiet > 30 && this.stuckN < 2) { this.stuckN++; this.stuckT = 0; /* chamber 12 says its first one itself, after an overshoot */ if (id === 'l20' && this.stuckN === 1) this.stuckN = 2; this.say(`${id}_stuck${this.stuckN}`); }
     if (w.time > this.sysAt && this.quiet > 20) { this.sysAt = Infinity; this.say(pick('sys')); }
     // a few calm seconds at a window
     const out = w.def.theme.outside; if (out && !this.views.has(out) && this.quiet > 6 && w.time > 12) { this.gaze = w.player.vel.length() < 3 && w.looksOut() ? this.gaze + dt : 0; if (this.gaze > 2.2) { this.views.add(out); this.gaze = 0; this.say(`view_${out}`); } }
