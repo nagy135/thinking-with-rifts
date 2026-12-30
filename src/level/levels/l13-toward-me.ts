@@ -38,7 +38,7 @@ const def: LevelDef = {
     }
     for (let i = 0; i < 20; i++) {
       const t = (i + 0.5) * Math.PI / 10, hoop = (r: number, thick: number, depth: number, m: Mat) => b.panel([31 + r * Math.cos(t), 20 + r * Math.sin(t), 14 + depth / 2], 90, i * 18 + 189, depth, 2 * (r + thick / 2) * Math.tan(Math.PI / 20), m, thick);
-      hoop(13.75, 1.7, 0.25, 'brass'); hoop(12.82, 0.12, 0.3, 'glow');
+      hoop(12.9, 1.7, 0.25, 'brass'); hoop(12.82, 0.12, 0.3, 'glow');
     }
     for (const [x0, x1] of [[4, 32], [33, 45]]) b.paint('-y', [x0, 35, 17], [x1, 36, 36], 'void').paint('-y', [x0, 35, 39], [x1, 36, 55], 'void');
 
