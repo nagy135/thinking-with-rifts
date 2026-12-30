@@ -49,7 +49,7 @@ export class Hud {
 
   start(w: WorldView): void {
     this.world = w; this.quiet = 0; this.nudgeFor = 0; this.seen.clear(); this.vel = 0; this.ang = 0;
-    this.queue = []; this.paintSub(); this.toasts.replaceChildren();
+    this.queue = []; this.paintSub(); this.toasts.replaceChildren(); this.waiting = [];
     const fixed = w.def.fixedRifts ?? {}, gun = w.def.gun ?? 'both';
     this.halves[0].classList.toggle('off', gun === 'none' && !fixed.a);
     this.halves[1].classList.toggle('off', gun !== 'both' && !fixed.b);
@@ -83,14 +83,14 @@ export class Hud {
 
   update(dt: number, hintOpen: boolean): void {
     const w = this.world; if (!w) return;
-    const p = w.player, set = (e: Element, c: string, on: boolean) => { if (e.classList.contains(c) !== on) e.classList.toggle(c, on); };
+    this.messages(dt); const p = w.player, set = (e: Element, c: string, on: boolean) => { if (e.classList.contains(c) !== on) e.classList.toggle(c, on); };
     set(this.halves[0], 'set', w.rifts.a.open); set(this.halves[1], 'set', w.rifts.b.open);
     set(this.cross, 'bad', !p.aimOk && !p.holding);
     const some = p.aimOk && !p.holding; set(this.halves[0], 'none', some && p.aim.a !== 'ok'); set(this.halves[1], 'none', some && p.aim.b !== 'ok');
     set(this.cross, 'hold', !!p.holding);
     set(this.cross, 'gone', p.dead);
 
-    const id = p.holding ?? p.useTarget, type = id ? w.entities.get(id)?.type : undefined;
+    const at = p.holding ?? p.useTarget, ent = at ? w.entities.get(at) : undefined, type = ent?.type, id = ent?.def.type === 'pedestal' && ent.on && !ent.def.hold ? null : at; // pressed for good: nothing left to offer
     set(this.prompt, 'on', !!id && !p.dead && !this.demoOn);
     if (id) {
       const text = p.holding ? 'Let go' : USE[type ?? ''] ?? 'Use', k = keyName(this.s.keys.use);
@@ -148,7 +148,14 @@ export class Hud {
       : [{ transform: `translateX(${s * 5}px)` }, { transform: `translateX(${-s * 2}px)` }, { transform: `translateX(${s * 3}px)` }, { transform: 'none' }], { duration: ok ? 220 : 260, easing: 'ease-out' });
   }
 
-  toast(text: string): void {
+  /** one thing at a time: a message waits for the card, a moment for a voice, and for the message before it */
+  private waiting: { text: string; t: number }[] = []; private shown = 9;
+  toast(text: string): void { this.waiting.push({ text, t: 0 }); }
+  private messages(dt: number): void {
+    this.shown += dt; const m = this.waiting[0]; if (!m) return; m.t += dt;
+    if ((!this.intro || m.t > 5) && (!this.queue.length || m.t > 2.5) && this.shown > 3) { this.waiting.shift(); this.shown = 0; this.show(m.text); }
+  }
+  private show(text: string): void {
     text = text.replace(/\{(\w+)\}/g, (all, k) => k in this.s.keys ? keyName(this.s.keys[k as keyof Settings['keys']]) : all);
     const el = h('p', null, text);
     this.toasts.append(el);

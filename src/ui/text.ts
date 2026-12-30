@@ -54,7 +54,8 @@ export const CREDITS: [string, string][] = [
   ['Text', 'STIX Two Text by the STIX Fonts project, made for scientific papers. SIL Open Font License 1.1.'],
   ['Rendering', 'three.js, MIT licence.'],
   ['Physics', 'Rapier by Dimforge, Apache License 2.0.'],
-  ['Everything else', 'Sources and licences of models, sounds and voices are listed in docs/CREDITS.md.'],
+  ['Voices', 'Synthetic, rendered with Kokoro, Apache License 2.0. No real person was imitated.'],
+  ['Models, sound, music', 'Made for this game, in code.'],
   ['With respect to', 'Everyone who ever looked at a wall and wondered what was on the other side of it.'],
 ];
 export const TIERS = ['a nudge', 'the method', 'nearly everything'];
