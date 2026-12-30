@@ -231,6 +231,7 @@
 /* ---------- HUD ---------- */
 .hud { color: var(--film); }
 .vig { position: absolute; inset: 0; opacity: 0; background: radial-gradient(ellipse 62% 62% at 50% 50%, #0000 45%, rgba(38, 6, 12, .62) 82%, rgba(20, 4, 8, .94) 118%); }
+.from { position: absolute; left: 50%; top: 50%; width: 19rem; height: 19rem; margin: -9.5rem 0 0 -9.5rem; opacity: 0; fill: #ff6a4d; filter: drop-shadow(0 0 .35rem rgba(20, 4, 8, .8)); }
 .cross { position: absolute; left: 50%; top: 50%; width: 5.8rem; height: 5.8rem; margin: -2.9rem 0 0 -2.9rem; fill: none; stroke-linecap: round; overflow: visible; }
 .cross g { transition: opacity .12s; } .cross path { transition: stroke-width .12s, transform .12s; }
 .cross .u { stroke: rgba(10, 20, 27, .5); stroke-width: 4.4; }

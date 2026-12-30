@@ -22,6 +22,9 @@ export class Hud {
   private pkey = h('kbd'); private ptext = h('span');
   private prompt = h('div', { class: 'prompt' }, this.pkey, this.ptext);
   private vig = h('div', { class: 'vig' });
+  /** where the last shot at the player came from: top = ahead, bottom = behind */
+  private from = svg('<svg class="from" viewBox="-50 -50 100 100" aria-hidden="true"><path d="M-17 -43.500A46.500 46.500 0 0 1 17 -43.500L0 -49z"/></svg>');
+  private shotAt = new Vector3(); private shotT = 0;
   /** lives outside the HUD: the voice goes on over the results and the ending */
   readonly subs = h('div', { class: 'subs', 'aria-live': 'polite' });
   private toasts = h('div', { class: 'toasts', role: 'status' });
@@ -44,11 +47,11 @@ export class Hud {
     let d = '';
     for (let a = 0; a < 360; a += 15) { const r = a * Math.PI / 180, i = a % 90 ? 41 : 37; d += `M${(44 * Math.sin(r)).toFixed(2)} ${(44 * Math.cos(r)).toFixed(2)}L${(i * Math.sin(r)).toFixed(2)} ${(i * Math.cos(r)).toFixed(2)}`; }
     this.plumb.querySelector('.p-ticks')!.setAttribute('d', d);
-    this.el = h('div', { class: 'hud' }, this.vig, this.cross, this.why, this.prompt, this.plumb, this.nudge, this.banner, this.toasts);
+    this.el = h('div', { class: 'hud' }, this.vig, this.from, this.cross, this.why, this.prompt, this.plumb, this.nudge, this.banner, this.toasts);
   }
 
   start(w: WorldView): void {
-    this.world = w; this.quiet = 0; this.nudgeFor = 0; this.seen.clear(); this.vel = 0; this.ang = 0;
+    this.world = w; this.shotT = 0; this.quiet = 0; this.nudgeFor = 0; this.seen.clear(); this.vel = 0; this.ang = 0;
     this.queue = []; this.paintSub(); this.toasts.replaceChildren(); this.waiting = [];
     const fixed = w.def.fixedRifts ?? {}, gun = w.def.gun ?? 'both';
     this.halves[0].classList.toggle('off', gun === 'none' && !fixed.a);
@@ -99,6 +102,13 @@ export class Hud {
     }
     this.vig.style.opacity = String(p.dead ? 1 : clamp((1 - p.health) * 1.15, 0, 1));
 
+    if (this.shotT > 0 || this.from.style.opacity !== '0') {
+      this.shotT = p.dead ? 0 : Math.max(0, this.shotT - dt); w.camera(this.pos, this.q);
+      this.v.copy(this.shotAt).sub(this.pos).applyQuaternion(this.q.invert());
+      this.from.style.transform = `rotate(${(Math.atan2(this.v.x, -this.v.z) * 180 / Math.PI).toFixed(1)}deg)`;
+      this.from.style.opacity = String(clamp(this.shotT / 0.5, 0, 1));
+    }
+
     if (w.def.riftGravity) {
       w.camera(this.pos, this.q);
       this.v.set(0, -1, 0).applyQuaternion(this.q.invert());
@@ -131,6 +141,7 @@ export class Hud {
       if (e.t === 'shoot') { this.kick(e.rift === 'a' ? 0 : 1, e.ok); if (e.why) this.explain(e.why); }
       else if (e.t === 'riftClose' && e.moved) this.tell('The surface moved. That rift is closed');
       else if (e.t === 'gravity' && e.by === 'field' && e.down.y < -0.9) this.tell('Down is down again');
+      else if (e.t === 'shot') { this.shotAt.copy(e.from); this.shotT = 0.8; }
       else if (e.t === 'toast') this.toast(e.text);
       else if (e.t === 'checkpoint' || (e.t === 'signal' && e.on && e.type !== 'trigger')) { if (!this.seen.has(e.id)) { this.seen.add(e.id); this.progress(); } }
     }
