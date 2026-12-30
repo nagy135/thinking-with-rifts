@@ -213,7 +213,7 @@ export function buildMesh(level: LevelBuilder, theme: ThemeDef, density = 0): St
   return { quads, obbs, trims: buildTrims(level, quads, cellQuad), density, atlasW: w, atlasH: h, cellQuad, hash: hashOf(level, theme, density) };
 }
 
-export type GroupKey = Mat | 'trim' | 'plate';
+export type GroupKey = Mat | 'trim' | 'plate' | 'bob';
 /** station: brass on a face as big as this is black steel with brass laid in, full brass is for narrow members */
 export const isPlate = (q: Pick<Quad, 'mat' | 'w' | 'h'>) => q.mat === 'brass' && Math.min(q.w, q.h) > 1.25;
 /** how many plates of about 5 m a length is divided into */
@@ -230,7 +230,7 @@ function pushQuad(g: GroupData, c: Vec3[], n: Vec3, t: Vec3, uv: [number, number
 }
 
 /** merged vertex data per material. uv = pattern metres, lm = normalised lightmap coordinates */
-export function buildGroups(m: StaticMesh, plates = false): Map<GroupKey, GroupData> {
+export function buildGroups(m: StaticMesh, plates = false, bob?: (o: Obb) => boolean): Map<GroupKey, GroupData> {
   const out = new Map<GroupKey, GroupData>();
   const get = (k: GroupKey) => { let g = out.get(k); if (!g) out.set(k, g = group()); return g; };
   // Leaning plates that close a cone overlap at their narrow end. Their edges take the steel of the plate, or every overlap shows as a brass or black triangle
@@ -252,6 +252,7 @@ export function buildGroups(m: StaticMesh, plates = false): Map<GroupKey, GroupD
     if (q.brush !== f.brush || isPlate(q)) continue; const s = dot(q.n, c.level === 'u' ? f.v : f.u); if (Math.abs(s) < 0.99) continue;
     const H = f[c.level], W = c.level === 'u' ? f.w : f.h, e = s > 0 ? 1 : 0, level = Math.abs(dot(q.u, H)) > 0.99 ? 'u' : 'v', [a, b] = dot(q[level], H) > 0 ? [c.at[e], c.at[2 + e]] : [W - c.at[2 + e], W - c.at[e]]; cuts.set(q, { level, at: [a, a, b, b], cut: [false, false] });
   }
+  const ofBob = m.obbs.map((o) => !!bob?.(o));
   const hidden = (q: Quad) => faces.some((f) => { const c = f.brush === q.brush && cuts.get(f); if (!c) return false; const s = dot(q.n, f[c.level]); return s > 0.99 ? c.cut[1] : s < -0.99 && c.cut[0]; }); // the side a cut plate turned to its neighbour
   for (const q of m.quads) {
     if (isOpening(q)) continue;
@@ -266,7 +267,7 @@ export function buildGroups(m: StaticMesh, plates = false): Map<GroupKey, GroupD
       c.push(mad(mad(q.o, q.u, x), q.v, y)); uv.push(edge ? [0.5, 0.5] : plate ? [x * su, y * sv] : lamp ? [q.w < 0.7 ? 0.6 : q.pu + x, q.h < 0.7 ? 0.6 : q.pv + y] : [q.pu + x, q.pv + y]);
       lm.push(q.mat === 'glow' ? [x / q.w, y / q.h] : [(q.lx + x / q.w * q.lw) / m.atlasW, (q.ly + y / q.h * q.lh) / m.atlasH]);
     }
-    pushQuad(get(plate || edge ? 'plate' : q.mat), c, q.n, q.u, uv, lm);
+    pushQuad(get(q.brush >= 0 && ofBob[q.brush] && (q.mat === 'brass' || q.mat === 'graphite') ? 'bob' : plate || edge ? 'plate' : q.mat), c, q.n, q.u, uv, lm);
   }
   const W = 0.055, H = 0.014, S = 0.01;
   for (const t of m.trims) {

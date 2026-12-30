@@ -23,7 +23,11 @@ function chute(b: LevelBuilder, x0: number, y: number) {
   const x1 = x0 + 2, t = y + 1.6, u = Math.round((y - 0.2) * 10) / 10; // the net reaches above the ledge, its frame does not: nothing to stand on, nothing in the way of a shot
   b.box([x0 + 0.25, 4, 6.9], [x1 - 0.25, 4.03, 9.4], 'plaster').box([x0, 4, 6.7], [x0 + 0.25, 4.05, 9.4], 'brass').box([x1 - 0.25, 4, 6.7], [x1, 4.05, 9.4], 'brass').box([x0 + 0.25, 4, 6.7], [x1 - 0.25, 4.05, 6.9], 'brass'); // a rift fills the plate: it is always in the middle
   b.box([x0 - 0.1, 4, 9.4], [x1 + 0.1, 4.4, 10], 'brass');
-  b.grate([x0 - 0.1, 4.4, 9.4], [x1 + 0.1, t, 9.52]).grate([x0 - 0.1, 6.6, 7], [x0, t, 9.4]).grate([x1, 6.6, 7], [x1 + 0.1, t, 9.4]);
+  // strings, not bars: half a metre apart, which is less than a person is wide. They count as grating, so shots pass
+  for (const x of [x0 - 0.04, x0 + 0.48, x0 + 0.98, x0 + 1.48, x1]) b.grate([x, 4.4, 9.4], [x + 0.04, t, 9.44]);
+  for (const z of [7.42, 7.92, 8.42, 8.92]) b.grate([x0 - 0.04, 6.6, z], [x0, t, z + 0.04]).grate([x1, 6.6, z], [x1 + 0.04, t, z + 0.04]);
+  b.grate([x0 - 0.04, t, 9.4], [x1 + 0.04, t + 0.04, 9.44]).grate([x0 - 0.04, t, 7], [x0, t + 0.04, 9.4]).grate([x1, t, 7], [x1 + 0.04, t + 0.04, 9.4]);
+  for (const x of [x0 - 0.12, x1 + 0.08]) b.box([x, 4.5, 9.6], [x + 0.04, u - 0.1, 9.62], 'glow'); // a line of light up each post
   for (const x of [x0 - 0.15, x1 + 0.05]) b.box([x, 4.4, 9.42], [x + 0.1, u, 9.6], 'brass');
   for (const h of [6.6, u]) b.box([x0 - 0.15, h, 9.42], [x1 + 0.15, h + 0.08, 9.6], 'brass').box([x0 - 0.15, h, 7], [x0 - 0.02, h + 0.08, 9.4], 'brass').box([x1 + 0.02, h, 7], [x1 + 0.15, h + 0.08, 9.4], 'brass');
   b.box([x0 - 0.2, y, 6.7], [x0, y + 2.4, 7], 'brass').box([x1, y, 6.7], [x1 + 0.2, y + 2.4, 7], 'brass').box([x0, y + 2.05, 6.7], [x1, y + 2.4, 7], 'graphite').box([x0, y + 2, 6.72], [x1, y + 2.05, 6.76], 'glow').box([x0, y - 0.06, 7], [x1, y, 7.02], 'glow');
@@ -62,8 +66,8 @@ const def: LevelDef = {
     b.fill([3, 6, 3], [13, 7, 7], 'concrete').fill([3, 10, 3], [7, 11, 7], 'concrete').fill([8, 17, 3], [11, 18, 7], 'concrete');
     b.stairs([11, 4, 10.6], 2, 3, '-z', 'concrete');
     chute(b, 4, 11); chute(b, 8, 18); // one white field below the middle ledge, one below the top ledge
-    for (const [x0, x1, y] of [[3, 3.8, 11], [6.2, 7, 11], [10.2, 11, 18]]) b.grate([x0, y, 6.9], [x1, y + 1.1, 7]).box([x0, y + 1.1, 6.86], [x1, y + 1.18, 7], 'brass');
-    for (const [x, y] of [[6.9, 11], [10.9, 18], [8, 18]]) b.grate([x, y, 3], [x + 0.1, y + 1.1, 7]).box([x - 0.04, y + 1.1, 3], [x + 0.1, y + 1.18, 7], 'brass');
+    for (const [x0, x1, y] of [[3, 3.8, 11], [6.2, 7, 11], [10.2, 11, 18]]) b.grate([(x0 + x1) / 2 - 0.02, y, 6.93], [(x0 + x1) / 2 + 0.02, y + 1.1, 6.97]).box([x0, y + 1.1, 6.86], [x1, y + 1.18, 7], 'brass');
+    for (const [x, y] of [[6.9, 11], [10.9, 18], [8, 18]]) { for (let z = 3.48; z < 6.9; z += 0.5) b.grate([x + 0.03, y, Math.round(z * 100) / 100], [x + 0.07, y + 1.1, Math.round(z * 100 + 4) / 100]); b.box([x - 0.04, y + 1.1, 3], [x + 0.1, y + 1.18, 7], 'brass'); }
     // lines of light: from where you arrive to the pad that takes you on
     b.box([11.86, 7, 5.5], [11.94, 7.02, 7], 'glow').box([4.96, 11, 4.16], [5.04, 11.02, 5.9], 'glow').box([4.9, 11, 4.08], [5.04, 11.02, 4.16], 'glow');
     b.box([56, 7, 12.96], [56.8, 7.02, 13.04], 'glow').box([56.72, 7, 13.04], [56.8, 7.02, 14.9], 'glow');
@@ -73,6 +77,10 @@ const def: LevelDef = {
     b.paint('+y', [15, 4, 9], [29, 5, 17], 'spring'); // two pools side by side, x 15 to 21 and 21 to 29. One lid lies over the one or the other
     for (const [x0, x1] of [[15, 21.2], [21.2, 29]]) for (const z of [8.8, 17.05]) b.box([x0 + 0.15, 4, z], [x1 - 0.15, 4.03, z + 0.15], 'brass'); // each pool keeps its edge, open or shut
     b.box([14.5, 4, 9], [14.95, 4.03, 17], 'brass'); // a stride from the lowest ledge ends exactly here: let it end, every time
+    // where the arches come down the aisles are as low as a door: light along the ceiling and the wall, and on the glass side a low window to walk past
+    b.paint('-z', [15, 4, 21], [24, 6, 22], 'void').box([15, 6, 21.9], [24, 6.06, 22], 'brass');
+    for (const z of [6.4, 19.4]) b.box([17.1, 5.94, z], [20.9, 6, z + 0.12], 'glow'); b.box([15, 4.9, 4], [24, 4.96, 4.05], 'glow');
+    b.box([3.3, 5.94, 6.5], [12.7, 6, 6.6], 'glow'); for (const [x0, x1] of [[35.4, 41.6], [49.4, 57.6]]) for (const z of [9.5, 16.4]) b.box([x0, 5.94, z], [x1, 6, z + 0.1], 'glow'); // and under the lowest ledge and the islands
     // the cross wall: glazed below, open at the crown
     b.fill([34, 4, 4], [35, 21, 22], 'concrete').carve([34, 7, 9], [35, 17, 17]);
     b.carve([34, 4, 10], [35, 6, 16]).glass([34, 4.2, 10.2], [34.2, 5.8, 15.8]);
@@ -119,7 +127,7 @@ const def: LevelDef = {
       ...BOARDS.map(([x, y, s, z], i) => ({ type: 'sign' as const, id: `front${i}`, pos: [x, y - s / 2 - 0.12, z] as Vec3, dir: '+z' as const, icon: ['3', '7', '14'][i], size: s })),
       { type: 'sign', id: 's_lid', pos: [40.4, 8.7, 10.4], dir: '-x', icon: 'reverse', size: 1.5 }, { type: 'sign', id: 's_feed', pos: [55.4, 8.7, 10.4], dir: '-x', icon: 'exit', size: 1.5 },
       { type: 'sign', id: 's_spring', pos: [13, 7, 6], dir: '-x', icon: 'spring', size: 1.4 },
-      ...([[16.4, 4, 5.4, 'bush'], [21.6, 4, 7.6, 'fern'], [16.2, 4, 20.6, 'fern'], [22, 4, 19, 'bush'], [32.6, 4, 5.6, 'bush'], [32.4, 4, 20.4, 'bush'], [36.6, 4, 20, 'fern'], [36.8, 4, 6, 'bush'], [46.4, 4, 5.6, 'bush'], [46.6, 4, 20.2, 'fern'], [53, 4, 7.4, 'fern'], [53.2, 4, 19.6, 'bush'], [62.6, 4, 6, 'bush'], [66, 8, 5.6, 'bush'], [66.4, 8, 20.4, 'fern'], [73, 8, 19.4, 'bush'], [73.4, 8, 6, 'fern']] as const).map(([x, y, z, model], i) => ({ type: 'prop' as const, id: `p${i}`, model, pos: [x, y, z] as Vec3, yaw: i * 67, scale: 1.5 })),
+      ...([[16.4, 4, 5.4, 'bush'], [21.6, 4, 7.6, 'fern'], [16.2, 4, 20.6, 'fern'], [25.2, 4, 21, 'bush'], [32.6, 4, 5.6, 'bush'], [32.4, 4, 20.4, 'bush'], [36.6, 4, 20, 'fern'], [36.8, 4, 6, 'bush'], [46.4, 4, 5.6, 'bush'], [46.6, 4, 20.2, 'fern'], [53, 4, 7.4, 'fern'], [53.2, 4, 19.6, 'bush'], [62.6, 4, 6, 'bush'], [66, 8, 5.6, 'bush'], [66.4, 8, 20.4, 'fern'], [73, 8, 19.4, 'bush'], [73.4, 8, 6, 'fern']] as const).map(([x, y, z, model], i) => ({ type: 'prop' as const, id: `p${i}`, model, pos: [x, y, z] as Vec3, yaw: i * 67, scale: 1.5 })),
       ...([[29.5, 14, 6.5], [38.5, 14, 19.5], [60.5, 14, 6.5], [69.5, 14, 19.5]] as const).map(([x, y, z], i) => ({ type: 'prop' as const, id: `h${i}`, model: 'vines', pos: [x, y, z] as Vec3, dir: '-y' as const, scale: 1.4 })),
     );
   },

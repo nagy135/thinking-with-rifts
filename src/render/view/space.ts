@@ -21,7 +21,7 @@ export function turnOutside(def: LevelDef, view: Turn): LevelDef { const d = { .
 /** where the hero stands, in degrees: yaw as in `spawn` (0 = -z, 90 = -x), pitch lifts it (chambers that only have skylights), roll tilts it */
 const VIEWS: Record<string, Turn> = {
   l01: [270, 0, 8], l02: [277, 8, -4], l03: [272, 10, -5], l04: [347, 14, 0], l05: [285, -16, 0], l06: [288, 12, 0], l07: [190, -8, 0], l08: [278, 3, 0], l09: [250, 14.5, 6], l10: [290, 10, 6],
-  l11: [84, 1, 0], l12: [268, 14, 0], l13: [1, -6, 0], l14: [0, 0, 0], l15: [345, -7, 0], l16: [184, -9, 0], l17: [238, -3, 0], l18: [6, 1, 0], l19: [335, 0, 0], l20: [278, -3, 0], l21: [297, -5, 0],
+  l11: [84, 1, 0], l12: [268, 14, 0], l13: [1, -6, 0], l14: [309, 8, 0], l15: [292, 2, 0], l16: [184, -9, 0], l17: [238, -3, 0], l18: [6, 1, 0], l19: [335, 0, 0], l20: [278, -3, 0], l21: [297, -5, 0],
 };
 
 const VERT = /* glsl */`varying vec2 vUv; uniform vec4 uTile; void main() { vUv = mix(uTile.xy, uTile.zw, position.xy); gl_Position = vec4(vUv * 2.0 - 1.0, 0.0, 1.0); }`;
@@ -177,7 +177,7 @@ export class Space {
   }
   private p = new Vector3(); private q = new Vector3(); private r = new Vector3();
   /** where the painter puts the star that is itself the sight (heroStar in space.glsl.ts) */
-  private get star() { const L = this.light; return KINDS[this.kind] !== 'dyson' && (L.y > 0.62 || L.z > 0.2) ? dirOf(KINDS[this.kind] === 'binary' ? [18, 14] : [2, 9], this.q) : L; }
+  private get star() { const L = this.light, kind = KINDS[this.kind]; return kind === 'binary' ? dirOf([-9.5, 3], this.q) : kind !== 'dyson' && (L.y > 0.62 || L.z > 0.2) ? dirOf([2, 9], this.q) : L; }
   dispose() { this.close(); this.step = 0; this.shown = false; this.cube.dispose(); this.sprites.dispose(); if (made.get(this.def) === this) made.delete(this.def); }
 }
 

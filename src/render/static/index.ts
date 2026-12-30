@@ -140,7 +140,9 @@ export const createStatic: CreateStatic = async (level, def, quality) => {
   if (T.sun) { U.uSunDir.value.set(...T.sun.dir).normalize(); U.uSunCol.value.set(...srgb(T.sun.color)).multiplyScalar(T.sun.intensity).multiply(new Vector3(...gain)); const c = U.uSunCol.value; if (current.look === 'meridian') c.multiply(new Vector3(...TONE[T.act].sun)); /* stronger where the sun falls than in what it bounces to */ c.multiplyScalar(Math.min(1, (current.look === 'meridian' ? 4.2 : 5.4) / Math.max(c.x, c.y, c.z))); } else U.uSunCol.value.set(0, 0, 0);
   const lit: MeshStandardMaterial[] = [];
   if (mesh.quads.some(isOpening)) { const o = new Mesh(openingGeometry(mesh), openingMaterial(def)); o.name = 'static-void'; o.matrixAutoUpdate = false; group.add(o); }
-  for (const [mat, g] of buildGroups(mesh, current.look === 'meridian')) {
+  // PLUMB's weight in the last chamber: every leaning or turned plate round its axis (the numbers are those of the level and of the shader `bob`)
+  const bob = def.id === 'l18' ? (o: Obb) => o.kind === 'panel' && o.c[1] > 11.9 && o.c[1] < 51.3 && Math.hypot(o.c[0] - 34, o.c[2] - 34) < 11.6 : undefined;
+  for (const [mat, g] of buildGroups(mesh, current.look === 'meridian', bob)) {
     if (mat === 'void') continue;
     const geo = new BufferGeometry(), a = (n: string, v: number[], s: number) => geo.setAttribute(n, new BufferAttribute(new Float32Array(v), s));
     a('position', g.pos, 3); a('normal', g.nor, 3); a('aTan', g.tan, 3); a('aPat', g.uv, 2); a('aLm', g.lm, 2); geo.setIndex(g.idx);

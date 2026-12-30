@@ -83,6 +83,8 @@ const def: LevelDef = {
     for (const [x, y0, y1] of GAUGES) b.carve([x, y0, 6], [x + 1, y1, 8], { walls: 'graphite', ceil: 'graphite', floor: 'graphite' }).glass([x, y0, 7.85], [x + 1, y1, 8]);
     // straight across from the second ledge: a long low window at eye level
     b.paint('+x', [8, 14, 13], [9, 22, 27], 'void');
+    // and one beside the ledge you arrive on: this wall used to be bare
+    b.paint('+z', [9, 12, 8], [22, 16, 9], 'void'); for (const y of [11.92, 16]) b.box([8.92, y, 8], [22.08, y + 0.08, 8.03], 'brass'); for (const x of [8.92, 13.3, 17.6, 22]) b.box([x, 12, 8], [x + 0.08, 16, 8.03], 'brass'); b.box([9, 11.84, 8], [22, 11.88, 8.03], 'glow');
     // the count, in bars of light on the front of every ledge
     for (let n = 0; n < 4; n++) { if (n < 1) b.box([20.6 + n, 9, 12], [21.1 + n, 10, 12.03], 'glow'); if (n < 2) b.box([27.97, 15, 20.6 + n], [28, 16, 21.1 + n], 'glow'); if (n < 3) b.box([24.6 + n, 27, 27.97], [25.1 + n, 28, 28], 'glow'); b.box([12, 51, 22.6 + n], [12.03, 52, 23.1 + n], 'glow'); }
     // corner lights run the full height

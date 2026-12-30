@@ -74,6 +74,9 @@ const def: LevelDef = {
     b.box([39.6, 14, 23.6], [40.4, 30, 24.4], 'brass');
     // brass nosings on the edges you can fall from
     b.box([35.95, 7.85, 18], [36, 8, 42], 'brass').box([20, 7.85, 30], [20.05, 8, 46], 'brass').box([52, 7.85, 18], [52.05, 8, 42], 'brass');
+    // lines of light under the edges, and framed fields on the long wall you see first
+    b.box([20, 7.2, 30.3], [20.04, 7.28, 45.7], 'glow').box([35.96, 7.2, 18.3], [36, 7.28, 41.7], 'glow');
+    for (const x of [26, 33, 40]) b.box([x, 9, 4], [x + 5.5, 13.2, 4.08], 'graphite').box([x, 13.2, 4], [x + 5.5, 13.3, 4.14], 'brass').box([x - 0.1, 8.9, 4], [x, 13.3, 4.14], 'brass').box([x + 5.5, 8.9, 4], [x + 5.6, 13.3, 4.14], 'brass').box([x, 8.9, 4], [x + 5.5, 8.98, 4.14], 'glow').box([x + 2.71, 9.6, 4], [x + 2.79, 12.6, 4.12], 'glow');
     // the conductor: from the ring, over the deck and the water, back to the generator. And a ruler from cradle to ring.
     b.box([51.3, 7.7, 4], [51.5, 7.9, 18], 'brass').box([51.3, 8, 18], [51.5, 8.03, 27.6], 'brass').box([47.9, 7.7, 4], [51.3, 7.9, 4.2], 'brass').box([47.9, 7.9, 4], [48.1, 8.15, 4.2], 'brass').box([47.9, 3.4, 4], [48.1, 7.7, 4.2], 'brass').box([31.9, 3.4, 4], [47.9, 3.6, 4.2], 'brass').box([31.9, 2, 4], [32.1, 3.4, 4.2], 'brass').box([31.9, 2, 4.2], [32.1, 2.1, 13], 'brass').box([49, 8, 27.96], [51.1, 8.03, 28.04], 'brass');
     // index marks: centre ticks of the pilot's opening and the low mouth

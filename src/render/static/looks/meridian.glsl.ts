@@ -100,6 +100,42 @@ Surf surface(vec2 uv, vec2 fw, float f, vec3 N, float ao, float seed) {
   s.alb = mix(vec3(0.074, 0.072, 0.073), vec3(0.060, 0.060, 0.064), r.x) * (0.88 + 0.16 * n.r + 0.12 * m.a) * mix(1.0, 0.75, 1.0 - smoothstep(0.3, 0.8, ao)); s.metal = 0.45; s.rough = 0.32 + 0.06 * n.a; s.tilt = (r - 0.5) * 0.008; if (lean > 0.5) { s.alb = vec3(0.066) * (0.88 + 0.28 * n.r) * mix(1.0, 0.75, 1.0 - smoothstep(0.3, 0.8, ao)); s.tilt = vec2(0.0); }
   s.alb *= 1.0 - 0.75 * band(d, 0.010, f); inlay(s, max(band(d - mix(0.20, 0.09, small), 0.011, f), band(d - 0.27, 0.004, f) * (1.0 - small)) * 0.95); return s;
 }`,
+  // PLUMB's weight (l18): sixteen facets of old burnished bronze round the axis x = z = 34, turned on a lathe, engraved like an instrument, lines of light in the seams, a tip that glows.
+  // Drawn from the place in the world, which stays at rest while the weight swings
+  bob: /* glsl */`${PARTS}
+/** light on metal brushed round the axis: a tall streak that walks round the weight with whoever looks. T = along the brushing */
+float streak(vec3 V, vec3 L, vec3 T, vec3 N, float n) { vec3 h = normalize(V + L); float t = dot(h, T); return pow(max(1.0 - t * t, 0.0), n) * smoothstep(-0.15, 0.45, dot(N, L)) * smoothstep(0.0, 0.25, dot(N, V)); }
+Surf surface(vec2 uv, vec2 fw, float f, vec3 N, float ao, float seed) {
+  Surf s = mk(vec3(0.0), 0.36); vec2 q = vW.xz - 34.0; float R = max(length(q), 0.01), y = vW.y, fy = max(fwidth(y), 1e-4), fa = length(vec2(length(dFdx(q)), length(dFdy(q)))), a = atan(q.x, q.y) * 2.5464791; // a = facets, 0 in the middle of the southern one
+  vec3 T = vec3(q.y, 0.0, -q.x) / R; bool shell = dot(N, vec3(q.x, 0.0, q.y)) / R > 0.05;
+  float m = abs(fract(a) - 0.5) * R * 0.3927, near = clamp(0.03 / f, 0.0, 1.0); // metres to the ridge between two facets
+  // lathe marks: fine and coarse rings, drawn out round the axis; darker where hands and centuries left it alone
+  float fine = texture2D(uDetail, vec2(a * 0.045, y * 3.1)).r, ring = texture2D(uDetail, vec2(a * 0.020 + 0.3, y * 0.43)).a, old = texture2D(uDetail, vec2(a * 0.13, y * 0.050 + 0.2)).r;
+  s.alb = mix(vec3(0.300, 0.162, 0.066), vec3(0.440, 0.262, 0.112), clamp(0.55 * ring + 0.45 * old, 0.0, 1.0)) * (1.0 + (fine - 0.5) * 0.30 * near); s.metal = 0.62; s.rough = 0.36 + 0.10 * old;
+  // engraved bands: x = middle, y = half height
+  float dark = 0.0, edge = 0.0, tick = 0.0, seam = 1e3; 
+  { vec2 B[5]; B[0] = vec2(13.75, 0.26); B[1] = vec2(17.0, 0.42); B[2] = vec2(22.2, 0.80); B[3] = vec2(42.6, 0.46); B[4] = vec2(45.4, 0.34);
+    for (int i = 0; i < 5; i++) { float d = B[i].y - abs(y - B[i].x), n = i == 2 ? 12.0 : i == 0 ? 4.0 : 6.0; dark = max(dark, above(d, fy)); edge = max(edge, max(band(d, 0.022, fy), band(d + 0.11, 0.009, fy)));
+      float k = floor(a * n + 0.5), x = abs(a * n - k) / n * R * 0.3927, h = mod(k + n * 0.5, n) < 0.5 ? 0.80 : mod(k + n * 0.5, n * 0.5) < 0.5 ? 0.58 : 0.34; tick = max(tick, band(x, h > 0.7 ? 0.022 : 0.012, fa) * above(d - B[i].y * 0.22, fy) * step(0.0, B[i].y * (1.6 * h - 0.6) - (y - B[i].x) + 0.0)); } }
+  // seams between the rings, and the joints of the body
+  { float S[7]; S[0] = 14.8; S[1] = 19.0; S[2] = 25.05; S[3] = 40.95; S[4] = 44.0; S[5] = 46.6; S[6] = 48.3; for (int i = 0; i < 7; i++) seam = min(seam, abs(y - S[i])); }
+  s.alb = mix(s.alb, vec3(0.030, 0.019, 0.012) * (0.8 + 0.4 * ring), dark * 0.94); s.metal = mix(s.metal, 0.35, dark); inlay(s, max(edge, tick * dark) * 0.95);
+  s.alb *= 1.0 - 0.55 * band(m, 0.012, fa); s.alb *= 1.0 - 0.6 * band(seam - 0.10, 0.03, fy);
+  s.alb *= mix(1.0, 0.72, 1.0 - smoothstep(0.3, 0.8, ao));
+  if (shell) {
+    // the facets are softly rounded, so the sheen turns instead of jumping
+    vec3 V = normalize(cameraPosition - vW), Nr = normalize(vec3(q.x / R, 0.0, q.y / R) * length(N.xz) + vec3(0.0, N.y, 0.0)), Ns = normalize(mix(N, Nr, 0.6)); vec3 Tw = normalize(vTw), Bw = cross(N, Tw); vec3 b = Ns / max(dot(Ns, N), 0.3); s.tilt = vec2(dot(b, Tw), dot(b, Bw)) + vec2(0.0, (fine - 0.5) * 0.05 * near);
+    float w = (0.62 + 0.76 * fine * near + 0.38 * (1.0 - near)) * (0.75 + 0.5 * ring) * (1.0 - 0.80 * dark) * mix(0.5, 1.0, smoothstep(0.2, 0.8, ao));
+    vec3 sheen = vec3(1.0, 0.78, 0.50) * streak(V, normalize(vec3(8.0, 54.0, 60.0) - vW), T, Ns, 38.0) * 0.55 + vec3(1.0, 0.66, 0.34) * streak(V, normalize(vec3(38.0, 9.0, 72.0) - vW), T, Ns, 14.0) * 0.30 + vec3(1.0, 0.72, 0.48) * streak(V, normalize(vec3(34.0, 30.0, -8.0) - vW), T, Ns, 22.0) * 0.45;
+    s.emit += sheen * vec3(1.0, 0.66, 0.34) * w * 0.55;
+    // light in the seams, and running down every second ridge towards the tip
+    float lit = band(seam, 0.022, fy), halo = exp(-seam * 5.0), run = mod(floor(a), 2.0) < 0.5 ? smoothstep(25.0, 13.0, y) * step(y, 25.0) : 0.0;
+    vec3 warm = vec3(3.0, 1.95, 0.92); s.emit += warm * (lit * 0.80 + halo * 0.035) + warm * run * (band(m, 0.014, fa) * 0.55 + exp(-m * 7.0) * 0.018); s.alb *= 1.0 - lit;
+  }
+  // the tip is warm from within
+  { float g = exp(-max(y - 12.0, 0.0) * 0.95); s.emit += vec3(1.25, 0.66, 0.26) * g * (0.55 + 0.45 * ring) * (1.0 - 0.6 * dark) * 0.55; }
+  return s;
+}`,
   // the hull: hexagonal plates 2 m wide, one in seven rimmed with brass
   hull: /* glsl */`${PARTS}
 Surf surface(vec2 uv, vec2 fw, float f, vec3 N, float ao, float seed) {

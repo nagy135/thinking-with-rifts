@@ -52,8 +52,19 @@ const def: LevelDef = {
     b.paint('+x', [2, 10, 28], [3, 14, 32], 'brass').paint('+x', [2, 10, 29], [3, 13, 31], 'ceramic');
     b.paint('+z', [51, 22, 10], [56, 27, 11], 'brass').paint('+z', [52, 23, 10], [55, 26, 11], 'ceramic').paint('+z', [52, 25, 10], [53, 26, 11], 'brass');
     // framed like every other patch here, and no taller than a wall in a room
-    for (const [x0, x1] of [[4, 11], [12, 19], [20, 27], [28, 35], [35, 41], [46, 53], [54, 61], [62, 69]]) {
+    for (const [x0, x1] of [[4, 11], [20, 27], [54, 61]]) {
       b.paint('-z', [x0, 10, 39], [x1, 20, 40], 'brass').paint('-z', [x0 + 1, 10, 39], [x1 - 1, 19, 40], 'ceramic');
+    }
+    // between them the archive: stacks of keepsakes behind glass, up to the roof. Flush with the wall, nothing to stand on, and glass takes no rift
+    for (const [x0, x1, top, seed] of [[12, 19, 34, 1], [28, 35, 34, 4], [36, 41, 27, 2], [46, 53, 27, 5], [62, 69, 34, 3]]) {
+      b.carve([x0, 11, 40], [x1, top, 42], { walls: 'graphite', floor: 'graphite', ceil: 'graphite' }).glass([x0, 11, 40.02], [x1, top, 40.1]);
+      for (let y = 11, i = seed; y < top - 1; y += 3.3, i++) {
+        if (y > 11) b.box([x0, y - 0.12, 40.3], [x1, y, 42], 'brass');
+        b.box([x0 + 0.15, y, 40.3], [x1 - 0.15, y + 0.07, 40.37], 'glow');
+        const u = x0 + 0.7 + (i * 1.7) % 2, h = 0.8 + (i * 0.7) % 1.3, v = x1 - 1.9 - (i * 1.1) % 1.2; // two things somebody could not throw away
+        b.box([u, y, 40.9], [u + 1.1, y + h, 41.7], i % 3 ? 'graphite' : 'brass').box([v, y, 40.8], [v + 0.5 + (i % 2) * 0.7, y + 2.3 - h, 41.6], i % 3 ? 'brass' : 'graphite');
+      }
+      for (const x of [x0 - 0.12, x1]) b.box([x, 11, 39.94], [x + 0.12, top, 40], 'brass');
     }
     // the edge of the plumb curtains, all the way round: a line on the floor, on both end walls and overhead, whichever of them is your floor
     for (const [x0, x1] of [[2, 42], [44, 82]]) {

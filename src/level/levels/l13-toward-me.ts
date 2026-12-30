@@ -1,6 +1,5 @@
-import type { LevelDef, Vec3 } from '../types';
+import type { LevelDef, Mat, Vec3 } from '../types';
 import { ACT4 } from '../themes';
-import { greatWindow } from '../window';
 
 // A court with one wall of glass. In its middle stands one white pillar, the compass needle of the room:
 // walk into the patch behind the start and you fall off the pillar toward wherever you stood when you fired at it.
@@ -31,13 +30,22 @@ const def: LevelDef = {
     b.box([22.75, 13, 57.9], [24.25, 15.5, 58], 'ceramic');
 
     // one great window from the pit floor to the ceiling, right ahead from the start, and a glazed roof over the pillar. The other walls are calm
-    greatWindow(b, '+z', 14, [17, 45], [5, 35], { corner: 5 });
+    // The window is an iris: a ring of 20 brass plates round the sight with a hoop of light on its inner edge. No higher than the other frames, so one can step over it
+    b.paint('+z', [17, 5, 14], [45, 35, 15], 'void'); // one pane, so that its bars stay regular; thin plates cut the corners off, their steps lie under the ring
+    for (const x of [17, 44]) b.box([x, 5, 14], [x + 1, 35, 14.1], 'hull'); for (const y of [5, 33]) b.box([26, y, 14], [36, y + 2, 14.1], 'hull');
+    for (const [u0, u1] of [[5, 7], [7, 9], [9, 10.5], [10.5, 12], [12, 13]]) for (const s of [-1, 1]) for (const v of [-1, 1]) {
+      const h = Math.sqrt(169 - u0 * u0), y = [20 + v * h, 20 + v * 15].sort((p, q) => p - q), x = [31 + s * u0, 31 + s * u1].sort((p, q) => p - q); b.box([x[0], y[0], 14], [x[1], y[1], 14.1], 'hull');
+    }
+    for (let i = 0; i < 20; i++) {
+      const t = (i + 0.5) * Math.PI / 10, hoop = (r: number, thick: number, depth: number, m: Mat) => b.panel([31 + r * Math.cos(t), 20 + r * Math.sin(t), 14 + depth / 2], 90, i * 18 + 189, depth, 2 * (r + thick / 2) * Math.tan(Math.PI / 20), m, thick);
+      hoop(13.75, 1.7, 0.25, 'brass'); hoop(12.82, 0.12, 0.3, 'glow');
+    }
     for (const [x0, x1] of [[4, 32], [33, 45]]) b.paint('-y', [x0, 35, 17], [x1, 36, 36], 'void').paint('-y', [x0, 35, 39], [x1, 36, 55], 'void');
 
     // structural ribs: portal frames that carry the panes (never white: they take no rift; low enough to step over)
     for (const z of [25.5, 47.5]) b.box([2, 10, z - 0.25], [2.3, 36, z + 0.25], 'brass').box([2.3, 35.7, z - 0.25], [45.7, 36, z + 0.25], 'brass');
     for (const z of [31.5, 42.5]) b.box([45.7, 10, z - 0.25], [46, 36, z + 0.25], 'brass');
-    for (const x of [15.5, 25.5, 35.5]) b.box([x - 0.25, 10, 14], [x + 0.25, 35.7, 14.3], 'brass');
+    for (const x of [15.5]) b.box([x - 0.25, 10, 14], [x + 0.25, 35.7, 14.3], 'brass');
     for (const x of [16.5, 26.5, 36.5]) b.box([x - 0.25, 10, 57.7], [x + 0.25, 35.7, 58], 'brass');
     // raised start: from up here the pillar, the balcony and the mouth fit into one view
     b.fill([19, 10, 50], [27, 13, 58], { top: 'brass', sides: 'graphite' }).stairs([15.4, 10, 51.5], 6.5, 3, '+x', 'graphite'); // the steps reach the wall: a gap there was a trap
@@ -98,7 +106,7 @@ const def: LevelDef = {
       { type: 'sign', id: 's_grav', pos: [5.6, 14, 58], dir: '-z', icon: 'plumb', size: 2.2 },
       { type: 'sign', id: 's_rift', pos: [23.5, 17.1, 58], dir: '-z', icon: 'rift', size: 1.8 },
       { type: 'sign', id: 's_exit', pos: [11, 31.4, 14], dir: '+z', icon: 'exit', size: 1.6 },
-      { type: 'sign', id: 's_plumb', pos: [43, 27, 14], dir: '+z', icon: 'plumb', size: 1.4 },
+      { type: 'sign', id: 's_plumb', pos: [45.1, 28, 14], dir: '+z', icon: 'plumb', size: 1.4 },
       { type: 'prop', id: 'arc', model: 'protractor', pos: [22, 24, 14], dir: '+z' },
       { type: 'prop', id: 'bob', model: 'plumbbob', pos: [21, 36, 24] },
     );

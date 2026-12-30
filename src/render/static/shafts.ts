@@ -13,7 +13,8 @@ const STRENGTH = { bureau: 0.0036, tidal: 0.0110, ink: 0, meridian: 0.0060 }, ST
 export function createShafts(m: StaticMesh, L: LevelBuilder, def: LevelDef): Mesh | null {
   const sun = def.theme.sun, k = STRENGTH[def.theme.look]; if (!sun || !k) return null;
   const s = Math.hypot(...sun.dir), d = sun.dir.map((v) => v / s) as Vec3, pos: number[] = [], nor: number[] = [], q4: number[] = [], idx: number[] = [];
-  const reach = (p: Vec3) => { for (let t = 0.3; t < 45; t += 0.3) if (L.isSolid(Math.floor(p[0] + d[0] * t), Math.floor(p[1] + d[1] * t), Math.floor(p[2] + d[2] * t))) return t; return 45; };
+  const FAR = 130; // longer than any chamber: a sheet that stops in the air shows as a hard edge across the room
+  const reach = (p: Vec3) => { for (let t = 0.3; t < FAR; t += 0.3) if (L.isSolid(Math.floor(p[0] + d[0] * t), Math.floor(p[1] + d[1] * t), Math.floor(p[2] + d[2] * t))) return t; return FAR; };
   if (def.theme.look === 'meridian') return beams(m.quads.filter((q) => isOpening(q) && dot(q.n, d) >= 0.15), d, reach, k);
   for (const q of m.quads) {
     if (!isOpening(q) || dot(q.n, d) < 0.15) continue;
@@ -79,7 +80,7 @@ function beams(quads: Quad[], d: Vec3, reach: (p: Vec3) => number, k: number): M
     void main() {
       vec3 V = vW - cameraPosition; float D = length(V); V /= D; float face = smoothstep(0.10, 0.70, abs(dot(V, vN)));
       float x = vQ.x + sin(uTime * 0.05) * 0.3, broad = smoothstep(-0.5, 1.5, sin(x * 1.05) + 0.7 * sin(x * 0.47 + 1.3)), low = mix(${REST.toFixed(2)}, 1.0, smoothstep(0.1, 0.85, vQ.y));
-      float a = uK * face * (0.15 + 0.85 * broad) * low * smoothstep(0.0, 1.6, vQ.z) * smoothstep(0.6, 6.0, D) * (1.0 - fogAmount(vW));
+      float a = uK * face * (0.15 + 0.85 * broad) * low * smoothstep(0.0, 2.5, (1.0 - vQ.y) * vQ.w) * smoothstep(0.0, 1.6, vQ.z) * smoothstep(0.6, 6.0, D) * (1.0 - fogAmount(vW));
       gl_FragColor = vec4(uSunCol * a, 1.0);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>

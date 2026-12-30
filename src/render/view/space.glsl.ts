@@ -374,19 +374,19 @@ const STORM = /* glsl */`
   }`;
 const BINARY = /* glsl */`
   vec3 scene(vec3 d) {
-    // the small hot star stands where the light comes from; the swollen red one lower, near the hero. Gas falls from one to the other
-    vec3 B1 = heroStar(aim(18.0, 14.0)), G = B1.x > 0.0 ? aim(-14.0, 7.0) : aim(15.0, 7.0), Y = normalize(cross(B1, G)), X = normalize(G - B1 * dot(G, B1)), col = deep(d, vec3(0.45, 0.50, 1.0), 1.1); float sep = acos(clamp(dot(B1, G), -1.0, 1.0));
+    // a small hot star and a swollen red one, close enough for one window. Gas falls from one to the other
+    vec3 B1 = aim(-9.5, 3.0), G = aim(8.5, 12.0), Y = normalize(cross(B1, G)), X = normalize(G - B1 * dot(G, B1)), col = deep(d, vec3(0.45, 0.50, 1.0), 1.1); float sep = acos(clamp(dot(B1, G), -1.0, 1.0));
     { float c = fbm(d * 2.4 + 9.0, 7), f = ridge(d * 3.4 + c * 2.0, 7); col += mix(vec3(0.03, 0.05, 0.16), vec3(0.17, 0.040, 0.030), smoothstep(-0.3, 0.9, dot(d, G))) * smoothstep(0.42, 0.75, c) * f * 1.2; }
     float ds = acos(clamp(dot(d, B1), -1.0, 1.0)); vec2 p = normalize(vec2(dot(d, X), dot(d, Y)) + 1e-6) * ds; // the picture plane: small star at 0, giant at (sep, 0)
     // the giant: a drop drawn out towards its companion
-    const float S = 0.195; vec2 q = p - vec2(sep, 0.0); float dg = acos(clamp(dot(d, G), -1.0, 1.0)), pull = max(-q.x / max(length(q), 1e-4), 0.0), rs = S * (1.0 + 0.42 * pow(pull, 7.0)), r = dg / rs;
+    const float S = 0.165; vec2 q = p - vec2(sep, 0.0); float dg = acos(clamp(dot(d, G), -1.0, 1.0)), pull = max(-q.x / max(length(q), 1e-4), 0.0), rs = S * (1.0 + 0.42 * pow(pull, 7.0)), r = dg / rs;
     if (r < 1.0) { float mu = sqrt(1.0 - r * r); vec3 n = vec3(q / rs, mu); float f = ridge(n * 5.0 + 0.8 * fbm(n * 4.0, 4), 8), g = fbm(n * 26.0, 6), big = fbm(n * 2.6 + 4.0, 5); vec3 c = mix(vec3(0.75, 0.075, 0.012), vec3(1.0, 0.34, 0.055), sat(f * 0.9 + g * 0.7 - 0.25)); c = mix(c, vec3(1.2, 0.66, 0.22), smoothstep(0.50, 0.72, big) * 0.6); col = c * (0.55 + 0.45 * mu) * (0.40 + 0.8 * f + 0.4 * g) * 0.95; col *= 1.0 - 0.7 * smoothstep(0.62, 0.74, fbm(n * 3.6 + 11.0, 5)); }
     else { float x = r - 1.0, an = atan(q.y, q.x), lp = ridge(vec3(cos(an) * 6.0, sin(an) * 6.0, r * 5.0), 6); col += vec3(1.0, 0.24, 0.045) * (0.9 * exp(-x / 0.05) + 0.24 * exp(-x / 0.30) + lp * exp(-x / 0.07) * 1.2); }
     // the stream: leaves the tip of the drop, misses the small star and winds into its disc
     float rr = length(p), an = atan(p.y, p.x), sum = 0.0; vec3 gas = vec3(0.0); float tip = sep - S * 1.40;
     for (int k = 0; k < 3; k++) { float a = an + 2.0 * PI * float(k); if (a < -0.25) continue; float R = tip * exp(-0.62 * a) * (1.0 - 0.12 * a * exp(-a)), w = 0.010 + 0.045 * R + 0.020 * smoothstep(0.35, 0.0, a), f = fbm(vec3((rr - R) / w * 2.0, a * 5.0 - 3.0 * log(rr + 0.05), 3.0), 6), th = ridge(vec3((rr - R) / w * 1.3, a * 2.4, 7.0), 5), I = exp(-pow((rr - R + 0.3 * w * (f - 0.5)) / w, 2.0)) * (0.20 + 1.6 * f * th + 0.5 * th) * smoothstep(-0.25, 0.10, a + 0.10); gas += mix(vec3(0.60, 0.74, 1.3), vec3(1.0, 0.36, 0.10), smoothstep(0.05, tip, R)) * I * (0.75 + 0.05 / (R + 0.04)); }
     col += gas * 0.95; { float ph = an + 3.0 * log(rr + 0.02), f = fbm(vec3(cos(ph) * rr * 26.0, sin(ph) * rr * 26.0, rr * 30.0), 6), disc = exp(-rr / 0.055) * smoothstep(0.012, 0.03, rr); col += mix(vec3(0.60, 0.78, 1.4), vec3(1.0, 0.62, 0.34), sat(rr / 0.16)) * disc * (0.25 + 1.7 * f * f) * 2.2; } col += vec3(0.70, 0.84, 1.25) * (22.0 * smoothstep(0.0145, 0.0125, ds) + 1.0 * exp(-ds / 0.018) + 0.15 * exp(-ds / 0.10));
-    float T = 1e9; ring(d, aim(56.0, 30.0) * 1.35, turn(1.05, 0.75, -0.1), 1.18, 0.050, 0.050, 6.0, col, T); return col;
+    float T = 1e9; ring(d, aim(128.0, 30.0) * 1.35, turn(1.05, 2.0, -0.1), 1.18, 0.050, 0.050, 6.0, col, T); return col;
   }`;
 const REMNANT = /* glsl */`
   vec3 scene(vec3 d) {
@@ -402,7 +402,7 @@ const REMNANT = /* glsl */`
       sum += mix(vec3(0.075, 0.11, 0.42), vec3(0.20, 0.10, 0.40), fbm(d * 9.0, 5)) * smoothstep(R, R * 0.2, b) * (0.12 + 0.55 * pow(fbm(d * 14.0 + 2.0, 6), 2.0));
     }
     col = col * Tr + sum; if (dot(C, d) > 0.0) { col += vec3(0.06, 0.12, 0.34) * exp(-b * b / 0.10) * 0.10; float a = length(d - C); col += vec3(0.8, 0.9, 1.2) * (14.0 * exp(-a * a / (TEX * TEX * 6.0)) + 0.40 * exp(-a / 0.008) + 0.05 * exp(-a / 0.040)); } col += sunDisc(d, 0.009) * 0.8;
-    float T = 1e9; ring(d, aim(56.0, 34.0) * 1.35, turn(1.05, 0.7, -0.1), 1.18, 0.050, 0.050, 6.0, col, T); return col;
+    float T = 1e9; ring(d, aim(128.0, 34.0) * 1.35, turn(1.05, 1.95, -0.1), 1.18, 0.050, 0.050, 6.0, col, T); return col;
   }`;
 const COLLISION = /* glsl */`
   vec3 scene(vec3 d) {

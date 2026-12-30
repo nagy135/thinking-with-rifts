@@ -57,6 +57,11 @@ const def: LevelDef = {
     for (const [x, y, k] of [[11, 18, 0], [19, 18, 1], [27, 18, 2], [35, 18, 1], [51, 18, 2], ] as const) flat(b, x + 0, y, true, k);
     for (const [x, y, k] of [[3, 18, 1], [11, 18, 2], [19, 18, 0], ] as const) flat(b, x, y, false, k);
 
+    // the lying tower is ribbed like a hull: every storey ring and every ring of the chasm has its upper corners cut by a strut with a blade of light. High above every line of flight
+    const strut = (o: (u: number) => [number, number, number], yaw: number, leg: number) => { b.panel(o(leg / 2), yaw, -45, 0.9, leg * Math.SQRT2, 'brass', 0.4); b.panel(o(leg / 2 + 0.17), yaw, -45, 0.3, leg * Math.SQRT2 - 0.7, 'glow', 0.1); };
+    for (let x = 10; x < 62; x += 8) { if (x !== 42) strut((u) => [x + 0.5, 38 - u, 10 + u], 0, 4); if (x < 33 || x > 54) strut((u) => [x + 0.5, 38 - u, 24 - u], 180, 4); }
+    for (const z of [30.5, 35.5, 44.5, 53.5, 61.5]) { strut((u) => [34 + u, 38 - u, z], 90, 6); strut((u) => [54 - u, 38 - u, z], 270, 6); }
+
     // rifts: a white foyer, the two patches that face each other over 64 m, and the big square opposite the chasm
     b.paint('+y', [4, 16, 12], [10, 17, 22], 'ceramic').paint('+y', [11, 16, 12], [18, 17, 22], 'ceramic');
     b.paint('+x', [2, 24, 16], [3, 27, 18], 'ceramic');

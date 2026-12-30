@@ -49,11 +49,12 @@ const def: LevelDef = {
       mark('x', 54, -1, y, ...(y < 19 ? [[2.4, 39.9]] : y < 24 ? [[2.4, 26.6], [31.3, 39.9]] : y < 34 ? [[18.6, 39.9]] : [[16.4, 39.9]]) as [number, number][]);
       mark('x', 6, 1, y, ...(y < 8 ? [[17, 39.9]] : y < 12 ? [[2.4, 7.6], [11.4, 39.9]] : y < 14 ? [[2.4, 27.5], [30.5, 39.9]] : y < 26 ? [[2.4, 23.8], [34.2, 39.9]] : [[2.4, 39.9]]) as [number, number][]);
     }
-    // Four structural posts with a lamp on top stand on each shrine floor, whichever way that floor points
+    // Four blades of light stand on each shrine floor, whichever way that floor points
     for (const s of [-3.2, 3.2]) for (const t of [-3.2, 3.2]) {
       const post = (o: [number, number, number], ax: 0 | 1, d: 1 | -1) => {
-        const seg = (a: number, e: number, r: number, m: 'ceramic' | 'brass' | 'glow') => { const lo: [number, number, number] = [o[0] - r, o[1] - r, o[2] - r], hi: [number, number, number] = [o[0] + r, o[1] + r, o[2] + r]; lo[ax] = Math.min(o[ax] + d * a, o[ax] + d * e); hi[ax] = Math.max(o[ax] + d * a, o[ax] + d * e); b.box(lo, hi, m); };
-        seg(0, 0.4, 0.45, 'brass'); seg(0.4, 4.4, 0.25, 'brass'); seg(4.4, 4.9, 0.32, 'glow');
+        // a slim fin with a blade of light on the edge that looks at the plates
+        const seg = (z0: number, z1: number, r: number, e: number, m: 'brass' | 'glow') => { const lo: [number, number, number] = [o[0] - r, o[1] - r, o[2] + z0], hi: [number, number, number] = [o[0] + r, o[1] + r, o[2] + z1]; lo[ax] = Math.min(o[ax], o[ax] + d * e); hi[ax] = Math.max(o[ax], o[ax] + d * e); b.box(lo, hi, m); };
+        const k = t > 0 ? 1 : -1; seg(-0.35, 0.35, 0.08, 5.6, 'brass'); seg(Math.min(-k * 0.35, -k * 0.43), Math.max(-k * 0.35, -k * 0.43), 0.05, 5.4, 'glow');
       };
       post([6, 21 + s, 29 + t], 0, 1); post([28 + s, 36, 19 + t], 1, -1); post([54, 29 + s, 11 + t], 0, -1);
     }
@@ -77,6 +78,17 @@ const def: LevelDef = {
     b.box([25.85, 2, 17.85], [29.15, 2.06, 18], 'brass').box([25.85, 2, 21], [29.15, 2.06, 21.15], 'brass').box([25.85, 2, 18], [26, 2.06, 21], 'brass').box([29, 2, 18], [29.15, 2.06, 21], 'brass');
     b.box([53.9, 19.6, 27.6], [54, 20, 31], 'brass').box([53.9, 20, 27.6], [54, 23, 28], 'brass').box([53.9, 23, 27.6], [54, 23.15, 31.15], 'brass').box([53.9, 19.6, 31], [54, 23, 31.15], 'brass');
     b.box([6, 7.85, 7.85], [6.1, 8, 11.15], 'brass').box([6, 11, 7.85], [6.1, 11.15, 11.15], 'brass').box([6, 8, 7.85], [6.1, 11, 8], 'brass').box([6, 8, 11], [6.1, 11, 11.15], 'brass');
+    // the floor is glass over a sunken orrery; the framed patch and its cage stand where the sun would be. Glass and bars are flush with the floor: nothing to trip a cube
+    for (const [x0, x1, z0, z1] of [[14, 42, 5, 16], [14, 42, 22, 33], [14, 25, 16, 22], [31, 42, 16, 22]]) b.carve([x0, 1, z0], [x1, 2, z1], { floor: 'graphite', walls: 'graphite' });
+    for (const [x0, x1, z0, z1] of [[14, 25, 5, 16], [14, 25, 16, 22], [14, 25, 22, 33], [31, 42, 5, 16], [31, 42, 16, 22], [31, 42, 22, 33], [25, 31, 5, 16], [25, 31, 22, 33]]) b.glass([x0 + 0.1, 1.9, z0 + 0.1], [x1 - 0.1, 2, z1 - 0.1]);
+    for (const [z, w] of [[5, 0], [16, 1], [22, 1], [33, 0]] as const) for (const [x0, x1] of w ? [[14, 25], [31, 42]] : [[14, 42]]) b.box([x0, 1.8, z === 5 ? 5 : z - 0.1], [x1, 2, z === 33 ? 33 : z + 0.1], 'brass');
+    for (const [x, w] of [[14, 0], [25, 1], [31, 1], [42, 0]] as const) for (const [z0, z1] of w ? [[5.1, 15.9], [22.1, 32.9]] : [[5.1, 32.9]]) b.box([x === 14 ? 14 : x - 0.1, 1.8, z0], [x === 42 ? 42 : x + 0.1, 2, z1], 'brass');
+    const flat = (r: number, deg: number, w: number, h: number, y: number, m: 'brass' | 'glow' | 'hull', turn = 0) => b.panel([28 + r * Math.sin(deg * Math.PI / 180), y, 19 + r * Math.cos(deg * Math.PI / 180)], deg + turn, 90, w, h, m, 0.08);
+    for (const [r, n, w, m] of [[6, 16, 0.16, 'glow'], [9, 16, 0.3, 'brass'], [12.6, 24, 0.2, 'glow']] as const) for (let i = 0; i < n; i++) flat(r, i * 360 / n, 2 * (r + w / 2) * Math.tan(Math.PI / n), w, 1.6, m);
+    for (const [r, deg, s] of [[6, 215, 1.1], [9, 305, 2], [9, 80, 1.4], [12.6, 40, 2.6], [12.6, 245, 1.7], [12.6, 140, 2.1]]) {
+      flat((r + 4) / 2, deg, 0.12, r - 4, 1.5, 'brass');
+      for (const t of [0, 45, 90, 135]) { flat(r, deg, s, s * 0.414, 1.7 + t / 3e4, 'brass', t); flat(r, deg, s * 0.6, s * 0.248, 1.76 + t / 3e4, 'glow', t); } // four bars make an octagon
+    }
     // plinth for the two cubes
     b.box([15.6, 2, 12.4], [18.4, 2.2, 17.6], 'brass');
 

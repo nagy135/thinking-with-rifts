@@ -242,6 +242,7 @@ class Props implements PropsWorld {
     // a column of light over the roof makes the goal readable across the biggest rooms
     const up = new Vector3(0, 1, 0).applyQuaternion(e.quat), z = new Vector3(0, 0, 1).applyQuaternion(e.quat), roof = e.pos.clone().addScaledVector(up, 3.45).addScaledVector(z, .5), free = this.ground(roof, up, 40), h = free > 39 ? 0 : free, open = this.world.level.isSolid(Math.floor(roof.x), Math.floor(roof.y), Math.floor(roof.z)), base = open ? e.pos.clone().addScaledVector(up, 3.3).addScaledVector(z, 1.6) : roof;
     const high = open ? this.ground(base, up, 40) : h, top = base.clone().addScaledVector(up, Math.min(high || 16, 22)), lamp = base.clone().addScaledVector(up, .15), sill = e.pos.clone().addScaledVector(z, 2.1);
+    const nd = has(variant('exit.needle')) ? this.add('exit.needle', e, 1.2) : null; nd?.boost(.3); // the station's gauge
     const ring = [[-.93, -.95], [.93, -.95], [.93, .9], [-.93, .9]].map(() => new Vector3()), at = [[-.93, -.95], [.93, -.95], [.93, .9], [-.93, .9]];
     this.on((dt) => {
       // unlocked: the column flares up and calms down again. In the lift: the drawn doors close (the solid one stays open), the halo brightens and light runs up the cabin
@@ -249,6 +250,7 @@ class Props implements PropsWorld {
       if (this.world.complete && e.on && e.pos.distanceToSquared(this.world.player.pos) < 12) rode += dt; const shut = ease(Math.min(1, rode / .6)), up1 = Math.min(1, rode / .8);
       const lit = ease(e.t), t = lit * (1 - shut), c = signal(lit); a += dt * (.15 + e.t * .8 + shut * 5); sh.glow(c, 2.4 + 1.6 * lit + 2.5 * b + 2 * up1); halo.set(M.copy(m).multiply(tr(0, 3.02, 0)).multiply(L.makeRotationY(a))).glow(c, 2 + 2 * lit + 5 * b + 5 * up1);
       if (rode > 0) for (let i = 0; i < 3; i++) { const h = (rode - i * .16) / .6; if (h <= 0 || h >= 1) continue; const f = Math.sin(h * Math.PI); at.forEach(([x, z1], j) => ring[j].set(x, .1 + 2.75 * h, z1).applyMatrix4(m)); w3.set(0, 0, 0); for (let j = 0; j < 4; j++) this.fx.laser(ring[j], ring[(j + 1) % 4], RUN.copy(c).multiplyScalar(.9 * f), .07); }
+      nd?.set(M.copy(m).multiply(tr(0, 1.62, -1.035)).multiply(L.makeRotationZ(.022 * Math.sin(this.time * .9) + .16 * Math.sin(rode * 9) * Math.exp(-2.2 * rode)))).glow(c, 3);
       const k = 1 - .74 * t; l.set(M.copy(m).multiply(tr(t * 1.01, 0, 1.0)).multiply(L.makeScale(k, 1, 1))).glow(c, 3); r.set(M.copy(m).multiply(tr(-t * 1.01, 0, 1.0)).multiply(L.makeRotationY(Math.PI)).multiply(L.makeScale(k, 1, 1))).glow(c, 3);
       const pulse = .85 + .15 * Math.sin(this.time * 1.7); if (b > 0) signal(1); /* the flare is mint from its first frame */ this.fx.column(base, top, c, .9 * (1 + 2 * b), (.32 + .75 * lit) * pulse * (1 + 2 * b)); this.fx.glow(lamp, c, .9 + .5 * lit + 2.6 * b, 0, .35 + .5 * lit + b);
       if (t > .02) this.fx.spill(sill, up, 1.9 + 1.4 * b, (.16 + .2 * b) * t); });

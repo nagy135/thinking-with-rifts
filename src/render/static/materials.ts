@@ -47,9 +47,11 @@ vec3 outside(vec3 rd, float spread) { vec3 c = textureLod(uSpace, uFrame * rd, 3
 float keepSky(float spread) { return 1.0 - 0.94 * smoothstep(0.035, 0.115, spread); }
 #endif
 #ifdef STATION
-/** one line inside the cone, another one per pixel: what stands in front of a lamp gets a soft edge in the floor */
+/** mean over the block of 2 x 2 pixels this one belongs to */
+vec3 quad(vec3 c) { vec2 s = mod(floor(gl_FragCoord.xy), 2.0) - 0.5; c -= s.x * dFdx(c); return c - s.y * dFdy(c); }
+/** one of four lines inside the cone, by turns in every block of 2 x 2 pixels; quad() takes their mean. What stands in front of a lamp gets a soft edge in the floor, without a dot pattern */
 vec3 inCone(vec3 rd, vec3 n, float spread) {
-  vec2 q = gl_FragCoord.xy; float a = 6.2832 * fract(52.9829189 * fract(dot(q, vec2(0.06711056, 0.00583715)))), r = sqrt(fract(52.9829189 * fract(dot(q + 47.0, vec2(0.00583715, 0.06711056))))) * spread * 0.15;
+  vec2 q = mod(floor(gl_FragCoord.xy), 2.0); float i = q.x + 2.0 * q.y, a = 0.46 + 1.5708 * (q.y > 0.5 ? 3.0 - q.x : q.x), r = spread * (i == 0.0 || i == 3.0 ? 0.42 : 0.20);
   vec3 x = normalize(cross(rd, abs(rd.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0))), b = rd + (x * cos(a) + cross(rd, x) * sin(a)) * r; return normalize(b + n * max(0.0, 0.012 - dot(b, n)));
 }
 #endif
@@ -165,14 +167,14 @@ vec4 lampRect() {
 const PLATE_SIZE = /* glsl */`
 vec2 plateSize(vec2 q) { vec3 T = normalize(vTw), B = cross(normalize(vNw), T); vec2 a = vec2(dFdx(q.x), dFdy(q.x)), b = vec2(dFdx(q.y), dFdy(q.y)), c = vec2(dot(dFdx(vW), T), dot(dFdy(vW), T)), d = vec2(dot(dFdx(vW), B), dot(dFdy(vW), B)); return floor(vec2(length(c) / max(length(a), 1e-7), length(d) / max(length(b), 1e-7)) * 20.0 + 0.5) / 20.0; }`;
 
-export type SurfaceKey = Exclude<Mat, 'void'> | 'trim' | 'plate';
+export type SurfaceKey = Exclude<Mat, 'void'> | 'trim' | 'plate' | 'bob';
 /** sh given = movable object: pattern in object space, lit by per-object SH instead of the lightmap */
 export function surfaceMaterial(key: SurfaceKey, quality: Quality, sh?: { value: Vector3[] }): MeshStandardMaterial {
   const look = current.look;
   levelUniforms.uDetail.value = detailTexture();
   const m = new MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 }), emissive = key === 'glow' || key === 'spring', trace = quality !== 'low' && look !== 'ink';
   m.name = 'static-' + key; m.fog = false;
-  m.defines = { ...m.defines, ...(trace ? { TRACE: '', STEPS: quality === 'medium' ? 16 : look === 'meridian' ? 32 : 26 } : {}), ...(quality !== 'low' ? { BICUBIC: '' } : {}), ...(sh ? { OBJ_SH: '' } : emissive ? { SELF_LIT: '' } : look !== 'ink' ? { SUN: '' } : {}), ...(look === 'ink' ? { INK: '' } : look === 'meridian' ? { STATION: '', ...(key === 'brass' || key === 'trim' ? { METAL: '' } : {}) } : {}), ...(key !== 'trim' && key !== 'plate' && RIFTABLE[key] ? { RIFTABLE_SURFACE: '' } : {}) };
+  m.defines = { ...m.defines, ...(trace ? { TRACE: '', STEPS: quality === 'medium' ? 16 : look === 'meridian' ? 32 : 26 } : {}), ...(quality !== 'low' ? { BICUBIC: '' } : {}), ...(sh ? { OBJ_SH: '' } : emissive ? { SELF_LIT: '' } : look !== 'ink' ? { SUN: '' } : {}), ...(look === 'ink' ? { INK: '' } : look === 'meridian' ? { STATION: '', ...(key === 'brass' || key === 'trim' ? { METAL: '' } : {}) } : {}), ...(key !== 'trim' && key !== 'plate' && key !== 'bob' && RIFTABLE[key] ? { RIFTABLE_SURFACE: '' } : {}) };
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, levelUniforms, sh ? { uSH: sh } : {});
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
@@ -236,6 +238,7 @@ export function surfaceMaterial(key: SurfaceKey, quality: Quality, sh?: { value:
         vec3 far = probeIrr(Pp + Rw * 0.8, Rw) * 0.3183; float rr = material.roughness;${look === 'meridian' ? ' far *= mix(0.17, 1.0, smoothstep(0.20, 0.50, rr)); /* the mean light is mostly lamps, a polished floor mostly mirrors dark walls */' : ''} vec3 mirror = far;
       #ifdef TRACE
         if (rr < ${look === 'meridian' ? '0.34 && dot(Rw, Nw) > 0.020' : '0.44'}) mirror = ${look === 'meridian' ? `mix(far, traceRoom(vW + Nw * 0.01, inCone(dot(Rw, Nw) < 0.02 ? normalize(Rw + Nw * (0.03 - dot(Rw, Nw))) : Rw, Nw, rr * rr * 1.1), rr * rr * 1.1), traceLeft * (1.0 - smoothstep(0.18, 0.34, rr)) * smoothstep(0.020, 0.070, dot(Rw, Nw)))` : `mix(traceRoom(vW + Nw * 0.01, dot(Rw, Nw) < 0.02 ? normalize(Rw + Nw * (0.03 - dot(Rw, Nw))) : Rw, rr * rr * 1.1), far, smoothstep(0.18, 0.44, rr))`};
+        ${look === 'meridian' ? 'mirror = max(quad(mirror), 0.0);' : ''}
       #elif defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )
         mirror = getIBLRadiance(geometryViewDir, geometryNormal, rr) * clamp(le / max(uMeanLight, 1e-3), 0.0, 1.6);
       #endif
