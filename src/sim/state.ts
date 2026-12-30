@@ -87,6 +87,7 @@ export type SimEvent =
 export interface PlayerInput {
   forward: number; right: number;          // -1..1
   jump: boolean; use: boolean;             // edge-triggered inside the sim
+  sprint: boolean;                         // held; counts on the ground only
   fireA: boolean; fireB: boolean; closeRifts: boolean;
   dyaw: number; dpitch: number;            // radians since last step
 }

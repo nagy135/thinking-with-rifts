@@ -6,7 +6,7 @@ export type Action = keyof Settings['keys'];
 
 export const ACTIONS: [Action, string][] = [
   ['forward', 'Walk forward'], ['back', 'Walk back'], ['left', 'Step left'], ['right', 'Step right'],
-  ['jump', 'Jump'], ['use', 'Pick up, press'], ['clear', 'Close both rifts'], ['hint', 'Ask for a hint'], ['restart', 'Restart chamber'],
+  ['jump', 'Jump'], ['sprint', 'Sprint'], ['use', 'Pick up, press'], ['clear', 'Close both rifts'], ['hint', 'Ask for a hint'], ['restart', 'Restart chamber'],
 ];
 
 export function defaults(): Settings {
@@ -14,7 +14,7 @@ export function defaults(): Settings {
   return {
     style: 'station', sensitivity: 1, invertY: false, fov: 70, motion: calm ? 0 : 1, comfort: calm ? 1 : 0.5, quality: 'high',
     master: 0.8, music: 0.6, sfx: 0.9, voice: 1, subtitles: true, hintsAuto: true,
-    keys: { forward: 'KeyW', back: 'KeyS', left: 'KeyA', right: 'KeyD', jump: 'Space', use: 'KeyE', clear: 'KeyR', hint: 'KeyH', restart: 'Backspace' },
+    keys: { forward: 'KeyW', back: 'KeyS', left: 'KeyA', right: 'KeyD', jump: 'Space', sprint: 'ShiftLeft', use: 'KeyE', clear: 'KeyR', hint: 'KeyH', restart: 'Backspace' },
   };
 }
 
@@ -31,6 +31,7 @@ export function load(): Settings {
     if ((['low', 'medium', 'high', 'ultra'] as Quality[]).includes(s.quality as Quality)) d.quality = s.quality!;
     if (s.style === 'acts') d.style = 'acts';
     for (const [a] of ACTIONS) if (typeof s.keys?.[a] === 'string') d.keys[a] = s.keys[a];
+    if (!s.keys?.sprint && ACTIONS.some(([a]) => a !== 'sprint' && d.keys[a] === 'ShiftLeft')) d.keys.sprint = 'ShiftRight'; // chosen for something else before there was sprinting
   } catch { /* unreadable settings: start from the defaults */ }
   return d;
 }

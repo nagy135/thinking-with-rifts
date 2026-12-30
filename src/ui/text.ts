@@ -6,6 +6,7 @@ export const TIPS = [
   'Bright surfaces take a rift. Dark surfaces do not, and will not be talked into it.',
   'Speed goes in one rift and comes out of the other. Direction is negotiable.',
   'If a jump is too far, fall somewhere first.',
+  'Shift makes you quicker on your feet. It does nothing for a jump.',
   'You can fire a rift while you are falling. Most people discover this late.',
   'Cubes have weight. They do not have opinions, except about which way it points.',
   'A light bridge is a floor, a wall or a lid, depending on where you put the other rift.',

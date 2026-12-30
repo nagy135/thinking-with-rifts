@@ -53,28 +53,29 @@ const PLATES: Record<number, string> = {
   4: '<path d="M8 32H62M62 24H76L92 32L76 40H62ZM8 12V52M8 16L2 20M8 26L2 30M8 36L2 40M8 46L2 50"/><path d="M62 10A34 34 0 0 1 62 54" stroke-dasharray="2 4"/>',
 };
 
-export function chambers(levels: LevelDef[], p: Progress, play: (i: number) => void, back: () => void, arrival?: () => void): Screen {
-  let focus: HTMLElement | null = null;
+export function chambers(levels: LevelDef[], p: Progress, play: (i: number) => void, back: () => void, o: { arrival?: () => void; /** open them all */ god?: boolean; /** index of the chamber that waits behind the menu */ here?: number } = {}): Screen {
+  const { arrival, god, here } = o; let focus: HTMLElement | null = null;
   const acts = [...new Set(levels.map(l => l.theme.act))].sort();
   const rows = acts.map(a => h('section', { class: 'act', 'aria-label': ACTS[a].name },
     h('div', { class: 'act-name' }, svg(`<svg class="plate" viewBox="0 0 100 64" aria-hidden="true">${PLATES[a]}</svg>`), h('h2', null, ACTS[a].name), h('p', null, `Act ${ACTS[a].num}`)),
     h('div', { class: 'cells' }, levels.filter(l => l.theme.act === a).map(l => {
-      const open = l.index <= Math.max(p.unlocked, levels[0].index) || !!p.best[l.id], best = p.best[l.id];
+      const open = god || l.index <= Math.max(p.unlocked, levels[0].index) || !!p.best[l.id], best = p.best[l.id];
       const b = h('button', { type: 'button', class: `cell${best ? ' done' : ''}`, disabled: !open },
         h('span', { class: 'num' }, two(l.index)),
         h('span', { class: 'ttl' }, open ? l.title : 'Sealed'),
-        h('span', { class: 'tag' }, open ? l.tagline : `Opens after chamber ${two(l.index - 1)}`),
+        h('span', { class: 'tag' }, l.index === here ? 'You are here.' : open ? l.tagline : `Opens after chamber ${two(l.index - 1)}`),
         best ? h('span', { class: 'best' }, h('span', null, clock(best.time)), h('span', null, plural(best.rifts, 'rift')), h('span', null, best.hints ? plural(best.hints, 'hint') : 'no hints'))
           : open ? h('span', { class: 'best' }, 'Not yet signed off') : null);
       b.addEventListener('click', () => { sound('click'); play(l.index); });
       b.addEventListener('focus', () => { if (!b.matches(':focus-visible')) return; const act = b.closest('.act')!; if (act.parentElement?.querySelector('.act') === act) act.parentElement!.scrollTop = 0; else act.scrollIntoView({ block: 'start' }); });
-      if (open && (!focus || !best)) focus = focus && l.index > p.unlocked ? focus : b;
+      if (here) { if (l.index === here) { focus = b; b.classList.add('here'); b.setAttribute('aria-current', 'true'); } }
+      else if (open && (!focus || !best)) focus = focus && l.index > p.unlocked ? focus : b;
       return b;
     }))));
   const done = levels.filter(l => p.best[l.id]).length;
   const again = arrival && h('button', { type: 'button', class: 'plain' }, 'Arrival'); again?.addEventListener('click', () => { sound('click'); arrival!(); });
   const el = sheet('s-wide s-chambers', 'Chambers', 'Chambers', 'C/2', 'Arrows to choose, Enter to go in, Esc to go back',
-    h('div', { class: 'lead lead-row' }, done ? `${done} of ${levels.length} signed off.` : `${levels.length} on file. None signed off yet.`, again), ...rows);
+    h('div', { class: 'lead lead-row' }, `${done ? `${done} of ${levels.length} signed off.` : `${levels.length} on file. None signed off yet.`}${god ? ' God mode: every door is open.' : ''}${here ? ' Going elsewhere ends this run.' : ''}`, again), ...rows);
   return { el: withBack(el, back), back, focus };
 }
 
@@ -167,6 +168,7 @@ export function controls(s: Settings, back: () => void): Screen {
     ['Rift A', [mouse('a')], 'Mint, one notch in the rim. Sticks to bright surfaces only.'],
     ['Rift B', [mouse('b')], 'Coral, two notches. What goes into one comes out of the other, at the same speed.'],
     ['Walk', [cap(keyName(k.forward)), cap(keyName(k.left)), cap(keyName(k.back)), cap(keyName(k.right))], 'Feet towards whatever is currently down.'],
+    ['Sprint', [cap(keyName(k.sprint))], 'Hold it. Only on the ground: a jump gets no longer.'],
     ['Jump', [cap(keyName(k.jump))], 'About one metre. A cube is just below that.'],
     ['Pick up, press', [cap(keyName(k.use))], 'Cubes, pedestals and the occasional sentry. Press again to let go.'],
     ['Close both rifts', [cap(keyName(k.clear))], 'For tidy people.'],
@@ -217,7 +219,7 @@ export function loading(): LoadingScreen {
   };
 }
 
-export function pause(world: WorldView | null, act: { resume(): void; restart(): void; open(s: 'settings' | 'controls'): void; quit(): void }, restartKey: string): Screen {
+export function pause(world: WorldView | null, act: { resume(): void; restart(): void; open(s: 'chambers' | 'settings' | 'controls'): void; quit(): void }, restartKey: string): Screen {
   const d = world?.def;
   const el = sheet('s-narrow s-pause', 'Paused', null, 'P/5', 'Esc to resume',
     h('div', { class: 'gut' }, d ? h('span', { class: 'bignum' }, two(d.index)) : null),
@@ -225,6 +227,7 @@ export function pause(world: WorldView | null, act: { resume(): void; restart():
     menu([
       { label: 'Resume', act: act.resume, major: true },
       { label: 'Restart chamber', note: restartKey, act: act.restart },
+      { label: 'Chambers', note: 'travel to another one', act: () => act.open('chambers') },
       { label: 'Settings', act: () => act.open('settings') }, { label: 'Controls', act: () => act.open('controls') },
       { label: 'Leave to menu', note: 'this run is not kept', act: act.quit },
     ]));

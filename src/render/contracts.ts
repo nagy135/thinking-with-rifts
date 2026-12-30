@@ -88,7 +88,7 @@ export interface Settings {
   sensitivity: number; invertY: boolean; fov: number; motion: number; comfort: number; quality: Quality;
   master: number; music: number; sfx: number; voice: number; subtitles: boolean; hintsAuto: boolean;
   /** keyboard layout independent codes, remappable */
-  keys: Record<'forward' | 'back' | 'left' | 'right' | 'jump' | 'use' | 'clear' | 'hint' | 'restart', string>;
+  keys: Record<'forward' | 'back' | 'left' | 'right' | 'jump' | 'sprint' | 'use' | 'clear' | 'hint' | 'restart', string>;
 }
 export interface UiApi {
   readonly settings: Settings;

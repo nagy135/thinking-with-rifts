@@ -28,16 +28,19 @@ This builds the game and opens it at http://localhost:4173. If it is already run
 |---|---|
 | `W` `A` `S` `D`, mouse | move, look |
 | left / right mouse button | open the mint / coral rift |
+| `Shift` | sprint, on the ground only |
 | `Space` | jump |
 | `E` | pick up, let go, press |
 | `R` | close both rifts |
 | `H` | hint: a nudge, then the method, then nearly everything. After the last one the game can show you a solution, and you can take over at any moment |
 | `Backspace` | restart the chamber |
-| `Esc` | pause |
+| `Esc` | pause, and travel to any chamber you have unlocked |
 
 The setting *Architecture* swaps the station for three other looks, one per act: a sunlit ministry, a flooded waterworks and a two-colour print.
 
 Keys, mouse speed, field of view, picture quality, camera motion, turning comfort and subtitles can be changed in the settings. Progress is kept in the browser.
+
+`?godmode=true` behind the address opens every chamber. It does not unlock them for good: without it you are back where you really were.
 
 ## How it is made
 

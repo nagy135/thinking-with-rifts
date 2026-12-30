@@ -1,4 +1,5 @@
 // Interface of Thinking with Rifts: createUi(root, callbacks). See UiApi in src/render/contracts.ts.
+import { god } from '../god';
 import './styles.css';
 import type { CreateUi, LevelBest, Progress, StoryLine, UiApi, UiCallbacks } from '../render/contracts';
 import type { LevelDef } from '../level/types';
@@ -74,7 +75,7 @@ export const createUi = ((root: HTMLElement, cb: UiCallbacks): UiApi & UiExtras 
   const changed = () => { save(conf); if (!world) menuLook(); hud.paintSub(); cb.onSettings(conf); };
 
   const sub = (what: Sub, home: () => void) => show(
-    what === 'chambers' ? S.chambers(levels, progress, i => cb.onPlay(i), home, visible === 'menu' && conf.style === 'station' ? cb.onArrival : undefined)
+    what === 'chambers' ? S.chambers(levels, progress, i => cb.onPlay(i), home, { arrival: visible === 'menu' && conf.style === 'station' ? cb.onArrival : undefined, god, here: visible === 'pause' ? world?.def.index : undefined })
       : what === 'settings' ? S.settings(conf, changed, nav, home)
         : what === 'controls' ? S.controls(conf, home) : S.credits(home));
   const focusItem = (label: string) => [...stage.querySelectorAll<HTMLElement>('.item')].find(b => b.textContent?.startsWith(label))?.focus();

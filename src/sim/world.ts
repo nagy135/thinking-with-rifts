@@ -8,11 +8,11 @@ import { holePlanes, local, makeRift, mapDir, mapPoint, mapQuat, other, rayRift,
 import { boxBlocked, depenetrate, groups, G_CUBE, G_HELD, G_PLAYER, G_STATIC, Solids, traceBox, type RayHit, type Solid, type Trace } from './solids';
 import { CUBE, EYE, PLAYER_H, PLAYER_R, RIFT_H, RIFT_W, TICK, type Aim, type BeamSeg, type EntityState, type PlayerInput, type PlayerState, type RiftState, type SimEvent, type WorldView } from './state';
 
-export const G = 16, RUN = 5.5, JUMP_V = Math.sqrt(2 * G * 1.1), VMAX = 40, STEP = 0.55, DUCK_H = 1.3, DUCK_EYE = 1.15;
+export const G = 16, RUN = 5.5, SPRINT = 7.5, JUMP_V = Math.sqrt(2 * G * 1.1), VMAX = 40, STEP = 0.55, DUCK_H = 1.3, DUCK_EYE = 1.15;
 const HC = CUBE / 2, MAXPITCH = 1.553;
 const v3 = (a: ArrayLike<number>) => new Vector3(a[0], a[1], a[2]);
 export const dirVec = (d: Dir) => v3(DIR_VEC[d]);
-export const noInput = (): PlayerInput => ({ forward: 0, right: 0, jump: false, use: false, fireA: false, fireB: false, closeRifts: false, dyaw: 0, dpitch: 0 });
+export const noInput = (): PlayerInput => ({ forward: 0, right: 0, jump: false, sprint: false, use: false, fireA: false, fireB: false, closeRifts: false, dyaw: 0, dpitch: 0 });
 const clamp = (x: number, a: number, b: number) => x < a ? a : x > b ? b : x;
 
 /** orientation of a mounted thing: +z = dir, +y = up-ish */
@@ -63,6 +63,8 @@ export class World implements WorldView {
   private prevView = new Quaternion(); private eyeOff = new Vector3(0, EYE - PLAYER_H / 2, 0); private prevEyeOff = new Vector3();
   private jumpBuf = 0; private coyote = 0; private stepAcc = 0; private launched = false; private hurtT = 0; private deadT = 0;
   private ground: Solid | null = null; private usePrev = false; private jumpPrev = false; private fallSpeed = 0; private dropT = 0;
+  /** sprinting is for the ground alone: `pace` is the speed the player would have without it, and what is left of it in jumps, rifts and thrown cubes. Gaps and flings stay as the chambers were built */
+  private pace = RUN; private dash = false;
   private spawn: { pos: Vector3; yaw: number; pitch?: number }; private pBody: RAPIER.RigidBody; private pCol: RAPIER.Collider;
   private near: Solid[] = []; private holdQuat = new Quaternion(); private holdPos = new Vector3(); private holdDown = new Vector3();
   private lastPassTick = -9; private levelT = 0;
@@ -517,7 +519,7 @@ export class World implements WorldView {
     // funnel
     p.inFunnel = false; const fu = this.funnelAt(p.pos);
     if (fu) {
-      p.inFunnel = true; this.launched = false; p.onGround = false; this.ground = null;
+      p.inFunnel = true; this.launched = this.dash = false; p.onGround = false; this.ground = null;
       const target = fu.flow.clone().multiplyScalar(4).addScaledVector(fu.radial, -2.2);
       const look = new Vector3(0, 0, -1).applyQuaternion(p.view).multiplyScalar(inp.forward).addScaledVector(rt, inp.right); look.addScaledVector(fu.flow, -look.dot(fu.flow)); target.addScaledVector(look, 3.2);
       p.vel.lerp(target, 1 - Math.exp(-9 * TICK));
@@ -527,9 +529,13 @@ export class World implements WorldView {
     if (inp.jump && !this.jumpPrev) this.jumpBuf = 0.12; this.jumpPrev = inp.jump; this.jumpBuf -= TICK; this.coyote -= TICK;
     if (p.onGround) {
       this.coyote = 0.1;
-      const target = wish.multiplyScalar(RUN), diff = target.clone().sub(hv), sp = hv.length(), acc = sp > RUN * 1.15 ? 30 : wl > 0.01 ? 55 : 45, m = acc * TICK, L = diff.length();
+      const top = inp.sprint ? SPRINT : RUN, target = wish.multiplyScalar(top), diff = target.clone().sub(hv), sp = hv.length(), acc = sp > top * 1.15 ? 30 : wl > 0.01 ? 55 : 45, m = acc * TICK, L = diff.length();
       if (L <= m) hv.copy(target); else hv.addScaledVector(diff, m / L);
-    } else if (wl > 0.01 && !this.launched) {
+      this.pace = Math.max(RUN, this.pace - 30 * TICK); this.dash = (inp.sprint || this.dash) && hv.length() > this.pace;
+    } else {
+      const sp = hv.length(); if (this.dash && sp > this.pace) hv.multiplyScalar(Math.max(this.pace, sp - 30 * TICK) / sp); else { this.dash = false; this.pace = Math.max(RUN, sp); }
+    }
+    if (!p.onGround && wl > 0.01 && !this.launched) {
       const w = wish.clone().normalize(), sp = hv.length(), cur = hv.dot(w), cap = (sp < 6 ? RUN : 2) * Math.min(1, wl);
       let acc = 14; if (sp > 6.5 && cur < 0) acc = 3; else if (sp > 6.5) acc = 7;
       if (cur < cap) hv.addScaledVector(w, Math.min(acc * TICK, cap - cur));
@@ -556,7 +562,7 @@ export class World implements WorldView {
         p.onGround = true; p.vel.addScaledVector(up, -p.vel.dot(up));
       } else { p.onGround = false; this.ground = null; }
     } else { p.onGround = false; this.ground = null; }
-    if (p.onGround) { this.stepAcc += p.pos.distanceTo(before); if (this.stepAcc > 2.1) { this.stepAcc = 0; this.emit({ t: 'step', mat: this.ground ? (this.ground.kind === 'bridge' ? 'bridge' : this.ground.kind === 'grate' ? 'grate' : this.ground.kind === 'glass' ? 'glass' : this.matAt(this.ground, A.copy(p.pos).addScaledVector(up, -this.h / 2), up)) : 'graphite' }); } }
+    if (p.onGround) { this.stepAcc += p.pos.distanceTo(before); if (this.stepAcc > (this.dash ? 2.6 : 2.1)) { this.stepAcc = 0; this.emit({ t: 'step', mat: this.ground ? (this.ground.kind === 'bridge' ? 'bridge' : this.ground.kind === 'grate' ? 'grate' : this.ground.kind === 'glass' ? 'glass' : this.matAt(this.ground, A.copy(p.pos).addScaledVector(up, -this.h / 2), up)) : 'graphite' }); } }
   }
   /** steer a fast faller onto the axis of the rift below: a damped spring, weaker than air control so a held key still wins */
   private assist(up: Vector3, p: { pos: Vector3; vel: Vector3 } = this.player, strength = 1) {
@@ -596,7 +602,7 @@ export class World implements WorldView {
       if (n.dot(up) < 0.72) {
         blocked = true;
         if (s.kind === 'cube' && !quiet) { const c = this.entities.get(s.owner!) as Ent; const lv = c.body!.linvel(); B.set(lv.x, lv.y, lv.z); const cur = -B.dot(n), want = Math.min(2.2, into); if (cur < want) { B.addScaledVector(n, -(want - cur)); c.body!.setLinvel(B, true); } }
-        else if (s.kind === 'sentry' && into > 7) this.topple(this.entities.get(s.owner!) as Ent);
+        else if (s.kind === 'sentry' && into > 7 && !this.dash) this.topple(this.entities.get(s.owner!) as Ent);
       }
       planes.push(n);
       vel.addScaledVector(n, into > 0 ? into : 0);
@@ -605,13 +611,17 @@ export class World implements WorldView {
     return blocked;
   }
 
+  /** the player's velocity without what sprinting adds to it */
+  private unhurried(out: Vector3): Vector3 {
+    const p = this.player; out.copy(p.vel); if (!this.dash) return out; const v = out.dot(p.down); out.addScaledVector(p.down, -v); if (out.length() > this.pace) out.setLength(this.pace); return out.addScaledVector(p.down, v);
+  }
   /** teleport the player if the centre went through an opening */
   private passRift(): boolean {
     if (!this.linked) return false; const p = this.player;
     for (const id of ['a', 'b'] as RiftId[]) {
       const r = this.rifts[id], l = local(r, p.pos, D); if (l.z > 0 || l.z < -HOLE - 0.4) continue;
       if (Math.abs(l.x) > RIFT_W / 2 || Math.abs(l.y) > RIFT_H / 2) continue;
-      const o = this.rifts[other(id)], speed = p.vel.length();
+      p.vel.copy(this.unhurried(C)); this.dash = false; const o = this.rifts[other(id)], speed = p.vel.length();
       // out of a tilted plate one flies looking ahead, wherever the floor rift was shot from: turn it by half at the last moment if need be
       if (!this.def.riftGravity && r.normal.y > 0.9 && o.normal.y > 0.3 && o.normal.y < 0.9 && !this.def.fixedRifts?.[id]) { mapDir(r, o, A.set(-Math.sin(p.yaw), 0, -Math.cos(p.yaw)), B); if (B.x * o.normal.x + B.z * o.normal.z < 0) { r.up.negate(); r.right.negate(); local(r, p.pos, D); } }
       const view = this.baseView(new Quaternion()); if (this.residT > 0) view.premultiply(this.resid); mapQuat(r, o, view, view);
@@ -657,7 +667,7 @@ export class World implements WorldView {
       const inPad = (c: Vector3, ext: number) => { A.copy(c).sub(e.pos); const h = A.dot(n); A.addScaledVector(n, -h); return h < ext + 0.12 && h > -0.2 && Math.max(Math.abs(A.x), Math.abs(A.y), Math.abs(A.z)) < 0.9; };
       const ex = Math.abs(n.x) * this.half.x + Math.abs(n.y) * this.half.y + Math.abs(n.z) * this.half.z;
       if (!e.on) { if (p.onGround && inPad(p.pos, ex)) { if (e.lastImpact < 0 || this.time - e.lastImpact > 8) this.emit({ t: 'toast', text: 'No power yet.' }); e.lastImpact = this.time; } continue; }
-      if (!p.dead && !this.launched && inPad(p.pos, ex)) { const tgt = v3(d.target).addScaledVector(p.down, -this.h / 2); p.vel.copy(this.ballistic(p.pos, tgt, p.down, d.apex)); p.onGround = false; this.ground = null; this.launched = true; this.coyote = 0; e.lastImpact = this.time; this.emit({ t: 'launch', pad: e.id, who: 'player', pos: e.pos.clone() }); }
+      if (!p.dead && !this.launched && inPad(p.pos, ex)) { const tgt = v3(d.target).addScaledVector(p.down, -this.h / 2); p.vel.copy(this.ballistic(p.pos, tgt, p.down, d.apex)); p.onGround = this.dash = false; this.ground = null; this.launched = true; this.coyote = 0; e.lastImpact = this.time; this.emit({ t: 'launch', pad: e.id, who: 'player', pos: e.pos.clone() }); }
       for (const c of this.ents) if (c.type === 'cube' && c.alive && !c.held && this.time - c.lastImpact > 0.25 && inPad(c.pos, HC)) {
         const v = this.ballistic(c.pos, v3(d.target).addScaledVector(c.down, -HC), c.down, d.apex); c.body!.setLinvel(v, true); c.body!.setAngvel({ x: 0, y: 0, z: 0 }, true); c.vel.copy(v); c.lastImpact = this.time; e.lastImpact = this.time; this.emit({ t: 'launch', pad: e.id, who: c.id, pos: e.pos.clone() });
       }
@@ -690,7 +700,7 @@ export class World implements WorldView {
   private release() {
     const p = this.player; if (!p.holding) return; const e = this.entities.get(p.holding) as Ent; p.holding = null; e.held = false; e.stuckT = 0.05;
     e.body!.collider(0).setCollisionGroups(groups(G_CUBE, G_STATIC | G_CUBE | G_PLAYER | G_HELD)); e.body!.setAngvel({ x: 0, y: 0, z: 0 }, true);
-    const v = e.body!.linvel(); B.set(v.x, v.y, v.z).sub(p.vel); if (B.length() > 3) B.setLength(3); B.add(p.vel); e.body!.setLinvel(B, true);
+    const v = e.body!.linvel(); B.set(v.x, v.y, v.z).sub(p.vel); if (B.length() > 3) B.setLength(3); B.add(this.unhurried(new Vector3())); e.body!.setLinvel(B, true);
     e.down.copy(this.holdDown.lengthSq() ? this.holdDown : p.down); this.emit({ t: 'drop', id: e.id });
   }
   private carry() {

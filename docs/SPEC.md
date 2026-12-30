@@ -25,7 +25,7 @@ The setting *Architecture* swaps this for the four older looks, one per act. `sr
 
 ## Coordinates and numbers (metres, seconds)
 - Grid cells 1 m. World is SOLID; levels carve rooms out of it (see `src/level/builder.ts`). +y up. Yaw 0 looks toward -z, 90 toward -x.
-- Player hull: box 0.6 x 1.75 x 0.6, eye 1.6 above feet. Run 5.5 m/s. Gravity 16 m/s². Jump apex 1.1 m, about 4.0 m of flat distance.
+- Player hull: box 0.6 x 1.75 x 0.6, eye 1.6 above feet. Run 5.5 m/s, sprint (Shift) 7.5 on the ground only: jumps, rifts and thrown cubes get 5.5. Gravity 16 m/s². Jump apex 1.1 m, about 4.0 m of flat distance.
   - 1 m step: jumpable. 2 m step: not, not even from one cube (0.8 + 1.1 = 1.9). A flat gap of ≤3 m is comfortable; ≥6 m is impossible.
   - No fall damage. Terminal speed 40 m/s. Light air control (cannot brake a fling).
 - Fall of h metres gives v = sqrt(32 h). Horizontal exit at height y above landing travels v*sqrt(y/8). A 45° panel throws v²/16 metres (= 2h) on the flat.

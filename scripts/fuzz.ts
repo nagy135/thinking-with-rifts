@@ -10,7 +10,7 @@ for (const def of levels) for (let seed = 1; seed <= num('seeds', 12); seed++) {
   const w = new World(def), i = noInput(); let stuck = 0, issue = '', lastAir = 0; const p = w.player; let still = 0; const lp = new Vector3();
   for (let t = 0; t < num('secs', 40) * 120 && !issue; t++) {
     if (t % 40 === 0) { i.forward = R() < 0.8 ? 1 : -1; i.right = R() < 0.6 ? 0 : R() * 2 - 1; i.dyaw = (R() - 0.5) * 0.12; i.dpitch = (R() - 0.5) * 0.1; } if (t % 40 === 20) { i.dyaw = i.dpitch = 0; }
-    i.jump = R() < 0.02; i.fireA = R() < 0.01; i.fireB = R() < 0.01; i.use = R() < 0.008;
+    i.sprint = t % 480 < 240; i.jump = R() < 0.02; i.fireA = R() < 0.01; i.fireB = R() < 0.01; i.use = R() < 0.008;
     w.step(i); w.drain(); if (w.complete) break; if (p.dead) continue;
     if (!Number.isFinite(p.pos.x + p.pos.y + p.pos.z + p.vel.x + p.view.x)) issue = 'NaN';
     const c = [p.pos.x, p.pos.y, p.pos.z].map(Math.floor) as [number, number, number]; const inRock = w.level.isSolid(...c); stuck = inRock ? stuck + 1 : 0; if (stuck > 60) issue = 'centre in rock';

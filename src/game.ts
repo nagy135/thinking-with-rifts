@@ -1,4 +1,5 @@
 // Glue: owns the loop, input, level flow, voice cues and saved progress.
+import { god } from './god';
 import { Quaternion, Vector3 } from 'three';
 import { createAudio } from './audio';
 import { LEVELS } from './level/levels';
@@ -92,6 +93,7 @@ export class Game {
   private enter(i: number) { const way = this.passage(i); if (way) void this.arrive(i, way); else void this.play(i); }
   private passage(i: number): RouteName | null {
     const def = LEVELS.find((l) => l.index === i), act = def?.theme.act; if (!def || (i > 1 && LEVELS.find((l) => l.index === i - 1)?.theme.act === act)) return null; const way = i === 1 ? 'arrival' : `act${act}` as RouteName;
+    if (god && i > this.progress.unlocked) return null; // a look round must not use up what is shown once
     if (this.ui.settings.style !== 'station' || params.has('style') || params.has('level') || (params.has('nolock') && !params.has('arrival')) || this.progress.done || (i === 1 ? Object.keys(this.progress.best).length : this.progress.best[def.id])) return null;
     try { return localStorage.getItem(flown(way)) ? null : way; } catch { return null; }
   }
@@ -134,7 +136,7 @@ export class Game {
   private pause() { if (this.mode !== 'play') return; this.mode = 'pause'; this.awake = 1; this.ui.pause(true); document.exitPointerLock?.(); }
   /** the moment a chamber is done it counts, even for someone who leaves during the ride. A demonstration only opens the next one */
   private signOff(w: World) {
-    const def = w.def, old = this.progress.best[def.id] ?? null, r = (x: number) => Math.round(x * 10) / 10; this.signed = { old }; this.progress.unlocked = Math.max(this.progress.unlocked, Math.min(LEVELS.length, def.index + 1)); if (this.demoing) { this.save(); return; }
+    const def = w.def, old = this.progress.best[def.id] ?? null, r = (x: number) => Math.round(x * 10) / 10; this.signed = { old }; if (god && def.index > this.progress.unlocked) return; this.progress.unlocked = Math.max(this.progress.unlocked, Math.min(LEVELS.length, def.index + 1)); if (this.demoing) { this.save(); return; }
     const now: LevelBest = { time: r(w.stats.time), rifts: w.stats.rifts, hints: this.ui.hintsUsed, deaths: w.stats.deaths };
     this.progress.best[def.id] = old ? { time: Math.min(old.time, now.time), rifts: Math.min(old.rifts, now.rifts), hints: Math.min(old.hints, now.hints), deaths: Math.min(old.deaths, now.deaths) } : now; this.save();
   }
@@ -156,7 +158,7 @@ export class Game {
     this.prompt('Look at the side you want for a floor, and click.');
     await new Promise<void>((done) => { this.choose = () => { if (w.chooseDown()) { this.choose = null; done(); } }; }); if (!live()) return;
     this.prompt(null); this.audio.endingMusic(true); await wait(2.6); await line(13, 3.5); if (!live()) return;
-    this.progress.done = true; this.save(); document.exitPointerLock?.(); this.mode = 'ending'; this.view.hideTool = true; this.ui.ending(this.progress); void this.depart(); await wait(6); await line(14);
+    this.progress.done ||= !god || this.progress.unlocked >= LEVELS.length; this.save(); document.exitPointerLock?.(); this.mode = 'ending'; this.view.hideTool = true; this.ui.ending(this.progress); void this.depart(); await wait(6); await line(14);
   }
   private asked: string | null = null;
   /** what the last scene asks for; without the mouse it asks for the mouse first */
@@ -235,6 +237,7 @@ export class Game {
   private turn(w: World) { if (this.driver || w.complete && this.mode === 'play' || !(this.look[0] || this.look[1])) return; const s = this.ui.settings, q = 0.0022 * s.sensitivity; w.look(-this.look[0] * q, -this.look[1] * q * (s.invertY ? -1 : 1)); this.look = [0, 0]; }
   private input(first: boolean): PlayerInput {
     const i = noInput(), k = this.ui.settings.keys, d = (c: string) => this.keys.has(c) ? 1 : 0; i.forward = Math.max(d(k.forward), d('ArrowUp')) - Math.max(d(k.back), d('ArrowDown')); i.right = Math.max(d(k.right), d('ArrowRight')) - Math.max(d(k.left), d('ArrowLeft')); i.jump = this.keys.has(k.jump) || (first && this.pulse.jump);
+    i.sprint = this.keys.has(k.sprint) || k.sprint === 'ShiftLeft' && this.keys.has('ShiftRight') && !Object.values(k).includes('ShiftRight');
     if (first) { i.fireA = this.pulse.a; i.fireB = this.pulse.b; i.use = this.pulse.use; i.closeRifts = this.pulse.clear; this.pulse = { a: false, b: false, use: false, clear: false, jump: false }; }
     return i;
   }
