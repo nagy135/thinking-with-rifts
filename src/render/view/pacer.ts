@@ -21,12 +21,14 @@ export class Pacer {
       this.ring.push(raw); if (this.ring.length > 48) this.ring.shift();
       if (this.ring.length >= 32 && this.n % 16 === 0) { const q = [...this.ring].sort((a, b) => a - b)[this.ring.length >> 2]; this.interval = this.known ? Math.min(this.interval, q) : q; this.known = true; }
     }
+    if (this.known && raw < 0.12 && draw) this.late += ((missed ? 1 : 0) - this.late) * (1 - Math.exp(-this.since));
     if (playing && this.known && raw < 0.12) {
-      if (draw) this.late += ((missed ? 1 : 0) - this.late) * (1 - Math.exp(-this.since)); this.rest += raw;
+      this.rest += raw;
       const helpless = spent || (gpuMs > 0 && gpuMs < this.budget * 0.8); // the processor is the one that is late
       this.bad = this.late > 0.1 && helpless ? this.bad + raw : Math.max(0, this.bad - raw);
-      if (this.bad > 2 && this.interval * (this.every + 1) < 1 / 55) { this.every++; this.bad = this.late = this.rest = 0; this.patience = Math.min(160, this.patience * 2); }
-      else if (this.every > 1 && this.rest > this.patience && this.late < 0.02 && gpuMs < this.interval * (this.every - 1) * 700) { this.every--; this.bad = this.late = this.rest = 0; }
+      if (this.bad > 2 && this.interval * (this.every + 1) < 1 / 55) { this.every++; this.bad = this.late = this.rest = 0; this.patience = Math.min(600, this.patience * 2); }
+      else if (this.every > 1 && this.rest > this.patience && this.late < 0.02) // just try: the time the GPU reports at the slower pace is no guide, see scaler.ts
+        { this.every--; this.bad = this.late = this.rest = 0; }
     }
     if (draw) this.since = 0; return draw;
   }

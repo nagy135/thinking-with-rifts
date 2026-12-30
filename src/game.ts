@@ -54,7 +54,10 @@ export class Game {
   /** the level in the chosen style; ?style= overrides the setting */
   private dress(def: LevelDef) { return styled(def, (params.get('style') ?? this.ui.settings.style) as Style); }
   private style: Style | null = null;
+  /** seconds for which the picture behind the pause menu is still drawn: after pausing, a new setting, a new window size */
+  private awake = 0;
   private settings(s: Settings) {
+    this.awake = 1;
     if (this.style && this.style !== s.style && this.mode === 'menu') { this.token++; this.view.unload(); this.world?.dispose(); this.world = null; void this.vista(); } this.style = s.style;
     this.view.setQuality(s.quality); this.view.setFov(s.fov); this.view.setMotion(s.motion); this.view.setComfort(s.comfort); this.audio.setVolumes({ master: s.master, music: s.music, sfx: s.sfx, voice: s.voice }); }
 
@@ -121,12 +124,14 @@ export class Game {
     if (flight) flight = flight.then(() => { if (token !== this.token) return; quiet(); if (!ready) this.ui.showLoading(def, ...far); }); else { quiet(); this.lock(); this.ui.showLoading(def, ...far); await new Promise((r) => setTimeout(r, 30)); if (token !== this.token) return; }
     this.view.unload(); this.world?.dispose(); const w = this.world = new World(this.dress(def)); w.alpha = 1;
     await this.view.load(w, (f, what) => { far = [f, what]; if (token === this.token && !this.flight) this.ui.showLoading(def, f, what); }); ready = true; this.takeOff?.(); await flight; if (token !== this.token) return;
+    this.pacer.late = 0; // the hitches of loading are no load
+    if (this.pacer.interval < 1 / 100) this.view.scaler.scale = Math.min(this.view.scaler.scale, 0.85); // a fast screen: start with room to spare, the scaler adds pixels once it has seen that they fit
     w.drain(); this.view.hideTool = false; this.mode = 'play'; this.acc = 0; this.stuckT = 0; this.stuckN = 0; this.quiet = 0; this.flingT = -60; this.gravT = -45; this.plumbT = -60; this.lost = this.restored = this.taught = false; this.riding = 0; this.signed = null; this.fizz = 0; this.sysAt = 70 + Math.random() * 60; this.still(); this.pulse = { a: false, b: false, use: false, clear: false, jump: false }; this.keys.clear(); this.look = [0, 0];
     this.ui.startLevel(w); this.audio.startLevel(w); this.say(`${def.id}_sys`, 3); this.say(`${def.id}_intro`, 3);
     if (!document.hasFocus() && !params.has('nolock')) this.pause();
   }
   private resume() { if (this.mode !== 'pause' && this.mode !== 'play') return; this.mode = 'play'; this.ui.pause(false); void this.audio.unlock(); this.lock(); }
-  private pause() { if (this.mode !== 'play') return; this.mode = 'pause'; this.ui.pause(true); document.exitPointerLock?.(); }
+  private pause() { if (this.mode !== 'play') return; this.mode = 'pause'; this.awake = 1; this.ui.pause(true); document.exitPointerLock?.(); }
   /** the moment a chamber is done it counts, even for someone who leaves during the ride. A demonstration only opens the next one */
   private signOff(w: World) {
     const def = w.def, old = this.progress.best[def.id] ?? null, r = (x: number) => Math.round(x * 10) / 10; this.signed = { old }; this.progress.unlocked = Math.max(this.progress.unlocked, Math.min(LEVELS.length, def.index + 1)); if (this.demoing) { this.save(); return; }
@@ -224,7 +229,7 @@ export class Game {
     addEventListener('mouseup', (e) => { this.mouse[e.button] = false; }); addEventListener('contextmenu', (e) => e.preventDefault());
     addEventListener('mousemove', (e) => { if ((this.mode !== 'play' && this.mode !== 'finale') || !(document.pointerLockElement || params.has('nolock'))) return; if (Math.abs(e.movementX) > 600 || Math.abs(e.movementY) > 600) return; this.look[0] += e.movementX; this.look[1] += e.movementY; });
     document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement) this.flight?.skip(); if (params.has('nolock')) return; if (this.mode === 'finale') this.prompt(this.asked); else if (!document.pointerLockElement && this.mode === 'play') this.pause(); });
-    addEventListener('resize', () => this.view.resize()); const ratio = () => matchMedia(`(resolution: ${devicePixelRatio}dppx)`).addEventListener('change', () => { this.view.resize(); this.pacer.reset(); ratio(); }, { once: true }); ratio();
+    addEventListener('resize', () => { this.awake = 1; this.view.resize(); }); const ratio = () => matchMedia(`(resolution: ${devicePixelRatio}dppx)`).addEventListener('change', () => { this.awake = 1; this.view.resize(); this.pacer.reset(); ratio(); }, { once: true }); ratio();
   }
   /** the mouse turns the view in every picture, not only in those with a tick of the simulation: at 120 Hz and more the turn would come in jerks */
   private turn(w: World) { if (this.driver || w.complete && this.mode === 'play' || !(this.look[0] || this.look[1])) return; const s = this.ui.settings, q = 0.0022 * s.sensitivity; w.look(-this.look[0] * q, -this.look[1] * q * (s.invertY ? -1 : 1)); this.look = [0, 0]; }
@@ -239,6 +244,7 @@ export class Game {
   private frame(t: number) {
     requestAnimationFrame((q) => this.frame(q)); const s = this.view.scaler, P = this.pacer, raw = (t - this.shown) / 1000; this.shown = t;
     const draw = P.tick(raw, this.mode === 'play', s.gpuMs, s.scale <= s.min + 0.01); s.budget = P.budget; s.late = P.late; if (!draw) return;
+    if (['menu', 'pause', 'results', 'loading'].includes(this.mode) && t - this.last < 1000 / 72) return; // nothing to aim at: 60 pictures are plenty, whatever the screen can do
     const dt = Math.min(0.1, Math.max(0, (t - this.last) / 1000)); this.last = t; this.advance(dt);
   }
   /** one rendered frame of `dt` seconds (also called by the test hook) */
@@ -258,7 +264,8 @@ export class Game {
       // after the fall the head turns back to the weight, unless the player is looking around
       if (w.adrift === 2) { this.settle = Math.min(1, this.settle + dt * 0.5); if (this.mode === 'ending' || this.idle > 0.8 || this.settle < 1) w.lookTowards(new Vector3(34, 32, 34), (1 - Math.exp(-dt * 2.2)) * this.settle, this.mode === 'ending' ? 0.5 : 0); }
       this.sway(dt); this.view.render(dt); this.audio.update(dt);
-    } else if (w && (this.mode === 'pause' || this.mode === 'results')) { w.alpha = 1; if (this.mode === 'results') w.faceDoor(1 - Math.exp(-dt * 2.4)); this.view.render(dt); }
+    } else if (w && this.mode === 'pause') { w.alpha = 1; if (this.awake > 0) { this.awake -= dt; this.view.render(dt); } } // the picture stands still: drawing it again and again only heats the machine
+    else if (w && this.mode === 'results') { w.alpha = 1; w.faceDoor(1 - Math.exp(-dt * 2.4)); this.view.render(dt); }
     else if (w && this.mode === 'menu') { this.acc = Math.min(this.acc + dt, 0.05); while (this.acc >= TICK) { this.acc -= TICK; w.step(noInput()); } w.alpha = this.acc / TICK; w.drain(); this.view.render(dt); }
     this.ui.update(dt);
   }
