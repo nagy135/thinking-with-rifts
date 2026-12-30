@@ -56,7 +56,25 @@ def('st.door.close', () => latch(glideBy(new Sound(1.4, 444), 0, 0.56, 147, 92),
 /** the capsule: pressure goes, the shell parts, it hangs there humming */
 def('st.lift.open', () => glideBy(latch(new Sound(1.9, 445).noise(0.02, 0.9, 'hp', 2600, 0.7, perc(0.02, 0.16, 0.16)), 0, 104, 0.7), 0.1, 0.95, 73.4, 146.8).sine(0.5, 1.3, 146.8, hump(1.3, 0.3, 0.24), [1.5, 0.4]).clip(), 0.13);
 def('st.lift.close', () => latch(glideBy(new Sound(1.6, 446), 0, 0.7, 146.8, 73.4), 0.66, 58, 1.2).noise(0.68, 0.5, 'hp', 2600, 0.7, perc(0.01, 0.09, 0.12)).clip());
-def('st.lift.go', () => space(new Sound(2.4, 447, 22050).sine(0, 2.3, pts([0, 55], [2.3, 165]), hump(2.3, 0.4, 0.7), [2, pts([0, 1.1], [2.3, 0.2])]).noise(0.1, 2.1, 'bp', pts([0, 260], [2.1, 2100]), 0.9, hump(2.1, 0.45, 0.4), true).clip(), 2, 0.3, 3500, 0.6));
+/** leaving: both doors slide shut (0.55 s), a soft lock at 0.6; under it a hum climbs an octave to HUM_TOP and hands over to the flourish */
+def('lift.leave', () => {
+  const side = (seed: number) => glideBy(new Sound(1.1, seed, 32000), 0, 0.56, 130.8, 98, 0.9);
+  return mixdown(1.1, [{ s: side(453), pan: -0.5 }, { s: side(454), pan: 0.5 }, { s: latch(new Sound(1.1, 455, 32000), 0.6, 74, 0.7).noise(0.62, 0.35, 'hp', 2600, 0.7, perc(0.02, 0.07, 0.08)) }], 32000);
+}, 0.13);
+export const HUM_TOP = 0.7;
+def('lift.hum', () => new Sound(1.6, 456, 22050).sine(0, 1.6, pts([0, 73.4], [HUM_TOP, 146.8]), pts([0, 0], [HUM_TOP, 0.7], [1.6, 0]), [2, pts([0, 1], [HUM_TOP, 0.3])]).sine(0, 1.6, pts([0, 110], [HUM_TOP, 220]), pts([0, 0], [HUM_TOP, 0.26], [1.5, 0]))
+  .noise(0, 1.4, 'bp', pts([0, 300], [HUM_TOP, 1900], [1.4, 900]), 0.9, pts([0, 0], [HUM_TOP, 0.3], [1.4, 0]), true).clip(), 0.13);
+/** the way out is open, heard everywhere: root and fifth only, so it is right in every mode. Horns of light over a deep swell */
+def('lift.unlock', () => {
+  const horn = (seed: number, t: number, d: number, m: number, a: number) => new Sound(1.7, seed, 32000).sine(t, d, hz(m), pts([0, 0], [0.035, a], [d * 0.45, a * 0.6], [d, 0]), [1, pts([0, 0.5], [0.05, 1.5], [d, 0.2])]).sine(t, d, hz(m) * 1.003, pts([0, 0], [0.06, a * 0.45], [d, 0]), [1, 0.6]);
+  const deep = new Sound(1.7, 460, 32000).sine(0, 1.5, 73.42, pts([0, 0], [0.34, 0.8], [1.5, 0]), [1, 0.5]).sine(0, 1.6, 36.71, pts([0, 0], [0.36, 0.6], [1.6, 0])).noise(0, 1.2, 'bp', pts([0, 300], [0.34, 1500], [1.2, 500]), 0.8, hump(1.2, 0.3, 0.16), true);
+  return space(mixdown(1.7, [{ s: deep }, { s: horn(461, 0, 0.3, 69, 0.4), pan: -0.25 }, { s: horn(462, 0.15, 0.35, 74, 0.42), pan: 0.25 }, { s: horn(463, 0.32, 1, 81, 0.42) }, { s: horn(464, 0.32, 1.05, 74, 0.26), pan: 0.45 }, { s: horn(465, 0.32, 1.05, 62, 0.3), pan: -0.45 }, { s: chime(new Sound(1.7, 466, 32000), 0.33, 86, 0.3, 0.3) }], 32000), 1.8, 0.25, 4500, 0.7);
+}, 0.14);
+/** the run of light from a switch to what it moves, in three lengths (seconds): it takes longer the further it goes */
+export const RUNS = [0.38, 0.55, 0.8];
+RUNS.forEach((T, i) => def(`travel.${T}`, () => new Sound(T + 0.1, 467 + i * 10, 32000).sine(0, T + 0.08, pts([0, 293.7], [T, 440]), hump(T + 0.08, 0.6, 0.5), [2, 0.35]).noise(0, T + 0.06, 'bp', pts([0, 1500], [T, 3200]), 4, hump(T + 0.06, 0.65, 0.22)).clip(), 0.05));
+/** a fall from very high: the deck under the stone answers */
+def('st.land.deep', () => steel(new Sound(2.6, 468, 22050).sine(0, 1.4, slide(82, 31, 0.09), perc(0.006, 0.3, 0.9), [2, slide(0.8, 0, 0.1)]).noise(0.01, 0.9, 'lp', slide(900, 110, 0.1), 0.7, perc(0.01, 0.16, 0.7), true), 0.02, 93, 0.6, 1.1).drive(1.3).clip(), 0.13);
 /** light sets into something one can stand on: the chord of loop.bridge builds up, or lets go */
 const plank = (up: boolean, seed: number) => () => {
   const s = new Sound(1.2, seed).sine(0, 0.7, up ? slide(65, 130.8, 0.12) : slide(130.8, 55, 0.16), pts([0, 0], [0.04, 0.6], [0.7, 0]), [2, 0.7]);

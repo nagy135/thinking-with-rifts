@@ -4,7 +4,7 @@ import { execFileSync, spawnSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { chromium } from 'playwright';
 import { createServer } from 'vite';
-import { analyse, fft, wav } from './analyse';
+import { analyse, fft, lufs, wav } from './analyse';
 
 /** how much silence, and does any stretch of music come back note for note? */
 function habits(name: string, ch: Float32Array[], sr: number) {
@@ -29,7 +29,7 @@ try {
     page.on('pageerror', (e) => console.log(name, 'PAGE ERROR', e.message)); page.on('console', (m) => { if (!/vite/.test(m.text())) console.log(`[${name}]`, m.text()); });
     if (kind === 'live') { execFileSync('ffmpeg', ['-y', '-v', 'error', '-f', 'lavfi', '-i', 'sine=440:d=1', '-c:a', 'libmp3lame', `${out}/beep.mp3`]); await page.route('**/voice/__beep.mp3', (r) => r.fulfill({ path: `${out}/beep.mp3`, contentType: 'audio/mpeg' })); }
     await page.goto(`http://localhost:${port}/scripts/audio/harness.html`); await page.waitForFunction('window.audio');
-    const args = kind === 'music' ? [a[0], +(a[1] ?? 90), a[2] ? { level: +a[2] } : {}] : kind === 'long' ? [a[0], +(a[1] ?? 480)] : kind === 'level' ? [+a[0], +(a[1] ?? 60), a[2] ?? 'l01_intro'] : kind === 'play' || kind === 'idle' ? [+a[0], +(a[1] ?? 60), a[2]] : kind === 'flight' ? [a[0], +(a[1] ?? 0), a[2] ?? ''] : a;
+    const args = kind === 'music' ? [a[0], +(a[1] ?? 90), a[2] ? { level: +a[2] } : {}] : kind === 'long' ? [a[0], +(a[1] ?? 480)] : kind === 'level' ? [+a[0], +(a[1] ?? 60), a[2] ?? 'l01_intro'] : kind === 'play' || kind === 'idle' ? [+a[0], +(a[1] ?? 60), a[2]] : kind === 'effects' ? [+(a[0] ?? 1)] : kind === 'flight' ? [a[0], +(a[1] ?? 0), a[2] ?? ''] : a;
     const r = await page.evaluate(([k, p]) => (window as never as { audio: Record<string, (...x: unknown[]) => unknown> }).audio[k as string](...(p as unknown[])), [kind, args] as const) as { sr: number; ch: string[]; cpu: number; marks: [number, string][] } | string[];
     await page.close();
     if (Array.isArray(r)) { console.log(name, r); return; }
@@ -41,7 +41,7 @@ try {
     if (kind === 'long') { habits(name, ch, r.sr); return; }
     const secs: string[] = []; for (let i = 0; i + r.sr <= ch[0].length; i += r.sr) { let e = 0; for (let k = i; k < i + r.sr; k++) e += (ch[0][k] ** 2 + ch[1][k] ** 2) / 2; secs.push(db(Math.sqrt(e / r.sr))); }
     let text = `\n== ${name}: peak ${all.peak.toFixed(3)} rms ${all.rms.toFixed(1)} dB centroid ${all.centroid.toFixed(0)} Hz >6k ${(all.high * 100).toFixed(2)}% real-time load ${(r.cpu * 100).toFixed(1)}%${all.bad ? ' NaN!' : ''} | ${num(/I:\s+(-?[\d.]+|-inf) LUFS/)} LUFS, true peak ${num(/Peak:\s+(-?[\d.]+|-inf) dBFS/)} dBFS\n   per second dB: ${secs.join(' ')}`;
-    r.marks.forEach(([t, label], i) => { const s = Math.round(t * r.sr), n = Math.round(Math.min(3, (r.marks[i + 1]?.[0] ?? t + 3) - t) * r.sr), m = analyse(ch.map((c) => c.subarray(s, s + n)), r.sr); text += `\n   ${t.toFixed(2).padStart(6)}s ${label.padEnd(26)} peak ${m.peak.toFixed(2)} loud ${m.loud.toFixed(1)} dB centroid ${m.centroid.toFixed(0)}`; });
+    r.marks.forEach(([t, label], i) => { const s = Math.round(t * r.sr), n = Math.round(Math.min(3, (r.marks[i + 1]?.[0] ?? t + 3) - t) * r.sr), cut = ch.map((c) => c.subarray(s, s + n)), m = analyse(cut, r.sr), l = lufs(cut, r.sr); text += `\n   ${t.toFixed(2).padStart(6)}s ${label.padEnd(26)} peak ${m.peak.toFixed(2)} loud ${m.loud.toFixed(1)} dB, ${l.max.toFixed(1)} LUFS (${l.all.toFixed(1)} whole) centroid ${m.centroid.toFixed(0)}`; });
     console.log(text);
   }));
 } finally { await browser.close(); await server.close(); }

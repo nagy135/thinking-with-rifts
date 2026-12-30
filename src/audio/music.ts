@@ -48,6 +48,8 @@ export class Music {
   key = 0;
   /** 0..1 share of the level that is solved; sentry unease; flying */
   solved = 0; tension = 0; fling = 0;
+  /** the key it plays in at this moment, with what gravity did to it */
+  get pitch() { return this.key + this.shift; }
   private level = 0; private prog: Program | null = null; private piece: Piece | null = null;
   private r = rng(1); private next = 0; private i = 0; private bars = 0; private bar0 = 0;
   private list: Chord[] = []; private at = 0; private wantStep = false; private lastStep = -99; private lastAccent = -99; private lastRun = -99;

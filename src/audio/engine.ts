@@ -32,7 +32,7 @@ export class Engine {
   update(dt: number) {
     const w = this.world; if (!w) return;
     dt = Math.min(dt, 0.1); this.idle = 0; if (this.paused) this.pause(false);
-    this.core.update(dt, w.def.theme.act); this.loops.hush = this.voice.speaking; this.loops.update(dt, w);
+    this.core.update(dt, w.def.theme.act); this.loops.hush = this.voice.speaking; this.loops.update(dt, w); this.sfx.update(dt);
     let on = 0, all = 0, exit = false, exits = false;
     for (const e of w.entities.values()) { if (COUNTS.has(e.type)) { all++; if (e.on) on++; } else if (e.type === 'exit' && 'when' in e.def && e.def.when) { exits = true; exit ||= e.on; } }
     this.music.solved = w.complete || (exits && exit) ? 1 : all ? 0.9 * (on / all) : 0;
@@ -48,7 +48,7 @@ export class Engine {
     this.flights.tick(); this.music.tick(dt);
     const d = (this.voice.speaking ? 0.36 : 1) * this.sfx.duck(now) * (this.paused ? 0.6 : 1);
     if (Math.abs(d - this.duckNow) > 0.01) { glide(this.core.duck.gain, d, now, d < this.duckNow ? 0.09 : 0.7); this.duckNow = d; }
-    this.core.duckSfx(this.paused ? 0.25 : this.voice.speaking ? 0.72 : 1, this.paused ? 0.1 : 0.2);
+    this.core.duckSfx(this.paused ? (this.world?.complete ? 0.6 : 0.25) : this.voice.speaking ? 0.72 : 1, this.paused ? 0.1 : 0.2);
   }
   private pause(on: boolean) { this.paused = on; }
   ui(s: Parameters<AudioApi['ui']>[0]) {

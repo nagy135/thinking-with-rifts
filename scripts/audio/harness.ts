@@ -108,6 +108,16 @@ const api = {
       e.update(dt); e.events(ev);
     });
   },
+  /** the lift opens and leaves (results after 1 s, as in the game), falls from 6 to 40 m/s, a switch with and without something to move */
+  effects(index = 1, look: Outside = 'earth') {
+    const act = (index < 5 ? 1 : index < 10 ? 2 : index < 15 ? 3 : 4) as 1, w = fakeWorld(act, [{ type: 'button', id: 'b1', pos: [6, 2, 8], dir: '+y' }, { type: 'button', id: 'b2', pos: [6, 2, 8], dir: '+y' }, { type: 'door', id: 'd', box: { min: [20, 2, 6], max: [20.4, 5, 10] }, through: 'x', when: 'b1' }], (b) => b.carve([4, 2, 2], [28, 14, 26]), look || undefined); w.def.index = index;
+    const marks: [number, string][] = [[1, 'button alone'], [3, 'button and run'], [5, 'lift unlocks'], ...[6, 12, 18, 25, 32, 40].map((v, i): [number, string] => [8 + i * 2.5, `land ${v}`]), [24, 'leave'], [25, 'results'], [26.5, 'after']];
+    return run(30, (e) => { e.volumes({ ...vols, music: 0 }); e.startLevel(w); }, (e, t, dt) => {
+      const hit = (x: number) => t >= x && t - dt < x; w.time += dt; if (t < 25) e.update(dt); if (hit(25)) e.ui('results');
+      for (const [x, n] of marks) if (hit(x)) { const p = V(12, 3, 6), sig = (id: string, type: 'button' | 'exit', pos = p) => e.events([{ t: 'signal', id, type, on: true, pos }]);
+        if (n === 'button alone') sig('b2', 'button', V(6, 2, 8)); else if (n === 'button and run') sig('b1', 'button', V(6, 2, 8)); else if (n === 'lift unlocks') sig('x', 'exit'); else if (n.startsWith('land')) e.events([{ t: 'land', speed: +n.slice(5) }]); else if (n === 'leave') { w.complete = true; e.events([{ t: 'complete' }]); } }
+    }, marks);
+  },
   /** nothing but the room */
   idle(act: 1 | 2 | 3 | 4, sec: number, look?: Outside) {
     const w = fakeWorld(act, [], (b) => b.carve([4, 2, 2], [28, 14, 26]), look);
