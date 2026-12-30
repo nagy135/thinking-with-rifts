@@ -76,7 +76,7 @@ const def: LevelDef = {
       { type: 'exit', id: 'lift', pos: [73, 8, 19.4], dir: '-x', when: 'blind' },
       { type: 'trigger', id: 'v_mid', box: { min: [23, 8, 17], max: [27, 10, 22] }, say: 'l10_mid' }, { type: 'trigger', id: 'v_mid2', when: 'blind', say: 'l10_mid2' }, { type: 'trigger', id: 'shut', when: 'shutter', toast: 'Sentries shuttered.' },
       // where you stand decides what the ribbon becomes: one place for each
-      { type: 'sign', id: 's_wall', pos: [9.5, 8.03, 11.9], dir: '+y', icon: 'field', size: 1.6 }, { type: 'sign', id: 's_floor', pos: [11.9, 8.03, 20], dir: '+y', icon: 'bridge', size: 1.6 },
+      { type: 'sign', id: 's_wall', pos: [9.5, 8.03, 11.9], dir: '+y', icon: 'cover', size: 1.6 }, { type: 'sign', id: 's_floor', pos: [11.9, 8.03, 20], dir: '+y', icon: 'bridge', size: 1.6 },
       { type: 'sign', id: 's_num', pos: [15, 13, 23], dir: '-z', icon: 'number', size: 5 },
       { type: 'sign', id: 's_sentry', pos: [21, 10.4, 23], dir: '-z', icon: 'sentry', size: 1.5 }, { type: 'sign', id: 's_bridge', pos: [22, 12.6, 19.5], dir: '-x', icon: 'bridge', size: 1.6 },
       { type: 'prop', id: 'p_v1', model: 'vine', pos: [36, 14, 4], dir: '+z', scale: 2.2 }, { type: 'prop', id: 'p_v2', model: 'vine', pos: [47, 20, 4], dir: '+z', scale: 2.2 }, { type: 'prop', id: 'p_v3', model: 'vine', pos: [60, 12, 4], dir: '+z', scale: 2.2 }, { type: 'prop', id: 'p_v4', model: 'vine', pos: [34, 18, 44], dir: '-z', scale: 2.2 }, { type: 'prop', id: 'p_v5', model: 'vine', pos: [52, 13, 44], dir: '-z', scale: 2.2 },
