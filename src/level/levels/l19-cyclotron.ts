@@ -95,6 +95,10 @@ for (const z of [8.3, 19.1]) b.box([x - 0.45, 3, z], [x + 0.45, r2(y - 5.1), z +
     b.box([28, 20.8, 36.7], [59, 21.2, 37.05], 'brass').box([28, 8.8, 36.7], [59, 9.1, 37.05], 'brass');
     b.box([23.9, 19.7, 25.9], [24.1, 20.03, 37], 'brass').box([15, 19.7, 25.9], [24, 20.03, 26.1], 'brass').box([14.9, 19.7, 18.5], [15.1, 20.03, 26], 'brass');
 
+    // the edge over the acid: a rail beside the cage and a line of light along the rest. The rail ends below the eye, so the shot at the column stays free.
+    b.box([14.9, 20.88, 18.5], [15, 20.98, 26], 'brass').box([14.93, 20.45, 18.5], [14.97, 20.5, 26], 'brass'); for (const z of [18.5, 20.95, 23.45, 25.9]) b.box([14.9, 20, z], [15, 20.88, z + 0.1], 'brass');
+    b.box([14.66, 20, 18.5], [14.76, 20.03, 26.34], 'glow').box([14.76, 20, 26.24], [23.76, 20.03, 26.34], 'glow').box([23.66, 20, 26.34], [23.76, 20.03, 37], 'glow');
+
     b.light({ kind: 'spot', pos: [54, 29, 14], dir: [1, -0.4, 0], angle: 34, color: '#fff6e6', intensity: 260 });
     b.light({ kind: 'spot', pos: [18, 30, 31], dir: [0.25, -1, 0.15], angle: 24, color: '#fff2dc', intensity: 150 });
     b.light({ kind: 'spot', pos: [9, 68, 32.5], dir: [-0.7, -1, 0], angle: 34, color: '#fff2dc', intensity: 160 });
@@ -113,7 +117,9 @@ for (const z of [8.3, 19.1]) b.box([x - 0.45, 3, z], [x + 0.45, r2(y - 5.1), z +
       { type: 'trigger', id: 'v_mid2', box: { min: [30, 6, 6], max: [50, 32, 22] }, when: 'btn', say: 'l19_mid2' },
       { type: 'trigger', id: 'fast', box: { min: [12, 20, 22], max: [14, 32, 25] }, speed: 39, toast: 'Fast enough for the high tray.' },
       { type: 'sign', id: 's_num', pos: [3, 28, 32], dir: '+x', icon: 'number', size: 5 },
-      { type: 'sign', id: 's_exit', pos: [3, 22.4, 12.6], dir: '+x', icon: 'exit', size: 2 }, { type: 'sign', id: 's_down', pos: [3, 22.4, 15.4], dir: '+x', icon: 'arrow_down', size: 2 },
+      // the way out leads through the gold frames: the arrow points at them, not down through the glass
+      { type: 'sign', id: 's_exit', pos: [7.6, 24.6, 3], dir: '+z', icon: 'exit', size: 2.6 }, { type: 'sign', id: 's_way', pos: [10.6, 24.6, 3], dir: '+z', icon: 'arrow_right', size: 2.6 },
+      { type: 'sign', id: 's_fling', pos: [63, 25, 18.9], dir: '-x', icon: 'fling', size: 3.6 },
       { type: 'sign', id: 's_btn', pos: [16, 24, 37], dir: '-z', icon: 'button', size: 2 }, { type: 'sign', id: 's_up', pos: [18.6, 24, 37], dir: '-z', icon: 'arrow_up', size: 2 },
       { type: 'sign', id: 's_pad', pos: [3, 22, 27.5], dir: '+x', icon: 'pad', size: 1.4 },
       ...[30, 32, 34, 38, 40, 42, 45, 47, 49, 53, 55, 57].map((x) => ({ type: 'prop' as const, id: `rail${x}`, model: 'railing', pos: [x, 9, 37.5] as [number, number, number] })),
