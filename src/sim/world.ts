@@ -705,7 +705,12 @@ export class World implements WorldView {
       const n = local(b, this.holdPos, D).z; if (n < 0.45) this.holdPos.addScaledVector(b.normal, 0.45 - n); break;
     }
     const b = e.body!; const d = this.holdPos.clone().sub(e.pos), dist = d.length();
-    if (dist > 2.4) { this.dropT += TICK; if (this.dropT > 0.7) { this.release(); return; } } else this.dropT = 0;
+    if (dist > 2.4) {
+      this.dropT += TICK;
+      // left behind by a rift the player has just been through: straight into the hand
+      if (this.dropT > 0.25 && (this.tickNo - this.lastPassTick) * TICK < 2.5) { e.pos.copy(p.pos); e.prevPos.copy(p.pos); b.setTranslation(p.pos, true); b.setLinvel(p.vel, true); this.setCubeBrush(e); this.dropT = 0; d.copy(this.holdPos).sub(e.pos); }
+      else if (this.dropT > 0.7) { this.release(); this.emit({ t: 'toast', text: 'The cube stayed behind.' }); return; }
+    } else this.dropT = 0;
     if (dist > 2.6 && this.linked) { // the cube is still on the other side of a rift we no longer look through
       for (const id of ['a', 'b'] as RiftId[]) if (this.mapPoint(id, e.pos).distanceTo(this.holdPos) < 3) { this.bringCube(e, this.rifts[other(id)]); d.copy(this.holdPos).sub(e.pos); break; }
     }
