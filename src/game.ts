@@ -15,6 +15,7 @@ import { TICK, type PlayerInput, type SimEvent } from './sim/state';
 import { Bot } from './sim/bot';
 import { noInput, World } from './sim/world';
 import { createUi } from './ui';
+import { Pacer } from './render/view/pacer';
 import { reduced } from './ui/dom';
 
 const SAVE = 'twr.progress', flown = (way: string) => way === 'arrival' ? 'twr.arrival' : `twr.arrival.${way}`, params = new URLSearchParams(location.search);
@@ -55,7 +56,7 @@ export class Game {
   private style: Style | null = null;
   private settings(s: Settings) {
     if (this.style && this.style !== s.style && this.mode === 'menu') { this.token++; this.view.unload(); this.world?.dispose(); this.world = null; void this.vista(); } this.style = s.style;
-    this.view.setQuality(s.quality); this.view.setFov(s.fov); this.view.setMotion(s.motion); this.audio.setVolumes({ master: s.master, music: s.music, sfx: s.sfx, voice: s.voice }); }
+    this.view.setQuality(s.quality); this.view.setFov(s.fov); this.view.setMotion(s.motion); this.view.setComfort(s.comfort); this.audio.setVolumes({ master: s.master, music: s.music, sfx: s.sfx, voice: s.voice }); }
 
   // ---------------------------------------------------------------- flow
   private menu() {
@@ -171,7 +172,7 @@ export class Game {
   }
   private demoDone() { if (this.index >= LEVELS.length) { this.demoing = false; this.driver = null; void this.ending(); return; } void this.play(this.index).then(() => this.ui.toast('That was one way. Your turn.')); }
   private demoing = false;
-  private takeOver() { if (!this.demoing || this.world?.complete) return; this.demoing = false; this.driver = null; this.ui.demo(false); this.ui.toast('You have the Bodkin.'); this.lock(); }
+  private takeOver() { if (!this.demoing || this.world?.complete) return; this.demoing = false; this.driver = null; this.look = [0, 0]; this.ui.demo(false); this.ui.toast('You have the Bodkin.'); this.lock(); }
 
   // ---------------------------------------------------------------- voice
   private hush() { this.queue.length = 0; this.audio.stopVoice(); this.ui.clearSubtitle(); }
@@ -223,17 +224,22 @@ export class Game {
     addEventListener('mouseup', (e) => { this.mouse[e.button] = false; }); addEventListener('contextmenu', (e) => e.preventDefault());
     addEventListener('mousemove', (e) => { if ((this.mode !== 'play' && this.mode !== 'finale') || !(document.pointerLockElement || params.has('nolock'))) return; if (Math.abs(e.movementX) > 600 || Math.abs(e.movementY) > 600) return; this.look[0] += e.movementX; this.look[1] += e.movementY; });
     document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement) this.flight?.skip(); if (params.has('nolock')) return; if (this.mode === 'finale') this.prompt(this.asked); else if (!document.pointerLockElement && this.mode === 'play') this.pause(); });
-    addEventListener('resize', () => this.view.resize()); const ratio = () => matchMedia(`(resolution: ${devicePixelRatio}dppx)`).addEventListener('change', () => { this.view.resize(); ratio(); }, { once: true }); ratio();
+    addEventListener('resize', () => this.view.resize()); const ratio = () => matchMedia(`(resolution: ${devicePixelRatio}dppx)`).addEventListener('change', () => { this.view.resize(); this.pacer.reset(); ratio(); }, { once: true }); ratio();
   }
+  /** the mouse turns the view in every picture, not only in those with a tick of the simulation: at 120 Hz and more the turn would come in jerks */
+  private turn(w: World) { if (this.driver || w.complete && this.mode === 'play' || !(this.look[0] || this.look[1])) return; const s = this.ui.settings, q = 0.0022 * s.sensitivity; w.look(-this.look[0] * q, -this.look[1] * q * (s.invertY ? -1 : 1)); this.look = [0, 0]; }
   private input(first: boolean): PlayerInput {
     const i = noInput(), k = this.ui.settings.keys, d = (c: string) => this.keys.has(c) ? 1 : 0; i.forward = Math.max(d(k.forward), d('ArrowUp')) - Math.max(d(k.back), d('ArrowDown')); i.right = Math.max(d(k.right), d('ArrowRight')) - Math.max(d(k.left), d('ArrowLeft')); i.jump = this.keys.has(k.jump) || (first && this.pulse.jump);
-    if (first) { const s = this.ui.settings, q = 0.0022 * s.sensitivity; i.dyaw = -this.look[0] * q; i.dpitch = -this.look[1] * q * (s.invertY ? -1 : 1); this.look = [0, 0]; i.fireA = this.pulse.a; i.fireB = this.pulse.b; i.use = this.pulse.use; i.closeRifts = this.pulse.clear; this.pulse = { a: false, b: false, use: false, clear: false, jump: false }; }
+    if (first) { i.fireA = this.pulse.a; i.fireB = this.pulse.b; i.use = this.pulse.use; i.closeRifts = this.pulse.clear; this.pulse = { a: false, b: false, use: false, clear: false, jump: false }; }
     return i;
   }
 
   // ---------------------------------------------------------------- loop
+  private pacer = new Pacer(); private shown = 0;
   private frame(t: number) {
-    requestAnimationFrame((q) => this.frame(q)); const dt = Math.min(0.1, Math.max(0, (t - this.last) / 1000)); this.last = t; this.advance(dt);
+    requestAnimationFrame((q) => this.frame(q)); const s = this.view.scaler, P = this.pacer, raw = (t - this.shown) / 1000; this.shown = t;
+    const draw = P.tick(raw, this.mode === 'play', s.gpuMs, s.scale <= s.min + 0.01); s.budget = P.budget; s.late = P.late; if (!draw) return;
+    const dt = Math.min(0.1, Math.max(0, (t - this.last) / 1000)); this.last = t; this.advance(dt);
   }
   /** one rendered frame of `dt` seconds (also called by the test hook) */
   advance(dt: number) {
@@ -241,13 +247,13 @@ export class Game {
     if (this.flight) { this.flight.render(dt); this.audio.flight(this.flight); if (this.flight.name === 'arrival' && this.flight.t > 9.4 && !this.welcomed) { this.welcomed = true; this.say('menu_first', 3); } if (this.flight.done) this.land?.(); this.ui.update(dt); return; }
     if (this.outside) { this.outside.render(dt); this.audio.flight(this.outside); this.audio.update(dt); this.ui.update(dt); return; }
     if (w && this.mode === 'play') {
-      this.acc = Math.min(this.acc + dt, 0.1); let first = true;
+      this.turn(w); this.acc = Math.min(this.acc + dt, 0.1); let first = true;
       while (this.acc >= TICK) { this.acc -= TICK; w.step(w.complete ? noInput() : this.driver ? this.driver(w) : this.input(first)); first = false; }
       w.alpha = this.acc / TICK; const ev = w.drain();
       if (ev.length) { this.view.onEvents(ev); this.audio.onEvents(ev); this.ui.onEvents(ev); }
       this.direct(dt, ev); this.onFrame?.(dt, w); this.view.render(dt); this.audio.update(dt); if (w.complete) { if (!this.signed) this.signOff(w); this.riding += dt; w.faceDoor(1 - Math.exp(-dt * 5)); if (this.riding > 1) { if (this.demoing) this.demoDone(); else this.finish(w); } }
     } else if (w && (this.mode === 'finale' || this.mode === 'ending')) {
-      this.idle = this.look[0] || this.look[1] ? 0 : this.idle + dt; this.acc = Math.min(this.acc + dt, 0.1); let first = true; while (this.acc >= TICK) { this.acc -= TICK; const i = this.mode === 'ending' ? noInput() : this.input(first); i.fireA = i.fireB = i.use = i.closeRifts = false; w.step(i); first = false; }
+      this.idle = this.look[0] || this.look[1] ? 0 : this.idle + dt; if (this.mode === 'finale') this.turn(w); this.acc = Math.min(this.acc + dt, 0.1); let first = true; while (this.acc >= TICK) { this.acc -= TICK; const i = this.mode === 'ending' ? noInput() : this.input(first); i.fireA = i.fireB = i.use = i.closeRifts = false; w.step(i); first = false; }
       w.alpha = this.acc / TICK; const ev = w.drain().filter((e) => e.t !== 'say' && e.t !== 'complete'); if (ev.length) { this.view.onEvents(ev); this.audio.onEvents(ev); }
       // after the fall the head turns back to the weight, unless the player is looking around
       if (w.adrift === 2) { this.settle = Math.min(1, this.settle + dt * 0.5); if (this.mode === 'ending' || this.idle > 0.8 || this.settle < 1) w.lookTowards(new Vector3(34, 32, 34), (1 - Math.exp(-dt * 2.2)) * this.settle, this.mode === 'ending' ? 0.5 : 0); }

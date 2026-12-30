@@ -825,12 +825,14 @@ export class World implements WorldView {
   }
 
   // ------------------------------------------------------------------ tick
+  /** turn the head. Also called between two ticks: on a fast screen there are pictures without one, and the view must turn in every picture */
+  look(dyaw: number, dpitch: number) { const p = this.player; this.levelT = 0; if (!p.dead) { p.yaw += dyaw; p.pitch = clamp(p.pitch + dpitch, -MAXPITCH, MAXPITCH); } }
   step(inp: PlayerInput) {
     const p = this.player; this.tickNo++; this.time += TICK; if (!this.complete) this.stats.time += TICK;
     p.prevPos.copy(p.pos); this.prevEyeOff.copy(this.eyeOff); this.prevView.copy(p.view);
     for (const e of this.ents) { e.prevPos.copy(e.pos); e.prevQuat.copy(e.quat); if ((e.type === 'receiver' || e.type === 'relay')) { e.timer -= TICK; this.setOn(e, e.timer > 0); } }
-    if (this.levelT > 0) { if (inp.dyaw || inp.dpitch || p.onGround) this.levelT = 0; else { this.levelT -= TICK; p.pitch *= Math.exp(-6 * TICK); } }
-    if (!p.dead) { p.yaw += inp.dyaw; p.pitch = clamp(p.pitch + inp.dpitch, -MAXPITCH, MAXPITCH); }
+    if (inp.dyaw || inp.dpitch) this.look(inp.dyaw, inp.dpitch);
+    if (this.levelT > 0) { if (p.onGround) this.levelT = 0; else { this.levelT -= TICK; p.pitch *= Math.exp(-6 * TICK); } }
     if (!this.adrift) this.logic();
     if (p.dead) { this.deadT -= TICK; if (this.deadT <= 0) this.respawn(); }
     else {

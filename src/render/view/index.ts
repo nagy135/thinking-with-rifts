@@ -97,7 +97,7 @@ export class GameView implements View {
     for (const o of hidden) o.visible = false;
     if (stale()) return;
     this.render(0); this.warmUp(s); // uploads geometry and textures behind the loading screen
-    this.fadeIn = 1; this.deadT = -1; this.passT = this.turnT = 9; this.speed = this.trauma = this.dip = this.dipV = 0;
+    this.fresh = true; this.post.fx.calm = 0; this.fadeIn = 1; this.deadT = -1; this.passT = this.turnT = 9; this.speed = this.trauma = this.dip = this.dipV = 0;
     say(1, 'ready');
   }
 
@@ -141,7 +141,7 @@ export class GameView implements View {
     const fov = Math.min(120, this.fov + 8 * this.speed * this.motion);
     if (Math.abs(this.camera.fov - fov) > 1e-3) { this.camera.fov = fov; this.camera.updateProjectionMatrix(); }
     if (this.dip || this.dipV) { for (let t = dt; t > 0; t -= 0.01) { const h = Math.min(t, 0.01); this.dipV -= (196 * this.dip + 16.8 * this.dipV) * h; this.dip += this.dipV * h; } if (Math.abs(this.dip) + Math.abs(this.dipV) < 1e-4) this.dip = this.dipV = 0; this.quat.multiply(this.shake.setFromAxisAngle(this.axis.set(1, 0, 0), -this.dip * this.motion)); }
-    this.place(this.eye, this.quat);
+    this.place(this.eye, this.quat); this.turning(dt);
 
     s.stat.update(time, world.rifts); s.props.update(dt, this.camera); s.rifts.update(dt, time, world.rifts); s.parts.update();
     s.scene.updateMatrixWorld();
@@ -160,6 +160,15 @@ export class GameView implements View {
       this.renderer.render(s.vmScene, this.vmCamera); this.post.markTool();
     }
     this.post.end(); this.post.finish(time); this.scaler.end();
+  }
+
+  /** Fast turns: the edge of vision is what makes people dizzy, so there the picture softens along the turn and dims a little. The middle, where one looks, stays as it is */
+  private comfort = 0.5; private was = new Quaternion(); private delta = new Quaternion(); private fresh = true;
+  private turning(dt: number) {
+    const f = this.post.fx, d = this.delta.copy(this.was).invert().multiply(this.quat), s = d.w < 0 ? -2 : 2, x = d.x * s, y = d.y * s, jump = this.fresh || dt <= 0 || this.passT < 0.05 || Math.hypot(x, y) > 0.6; this.was.copy(this.quat); this.fresh = false;
+    const wx = jump ? 0 : x / dt, wy = jump ? 0 : y / dt, tv = 2 * Math.tan(this.camera.fov * Math.PI / 360), len = this.comfort / 60; // as long as a shutter that is open for that part of a 60th of a second
+    f.panX = Math.max(-0.05, Math.min(0.05, wy * len / (tv * this.camera.aspect))); f.panY = Math.max(-0.05, Math.min(0.05, -wx * len / tv));
+    const k = Math.min(1, Math.max(0, (Math.hypot(wx, wy) - 1.8) / 5)), goal = k * k * (3 - 2 * k) * this.comfort; f.calm += (goal - f.calm) * (1 - Math.exp(-dt * (goal > f.calm ? 14 : 5)));
   }
 
   private screenFx(dt: number, health: number, dead: boolean) {
@@ -201,6 +210,7 @@ export class GameView implements View {
     if (this.stage) { this.stage.rec.maxDepth = P.depth; this.stage.parts.motes.visible = P.motes > 0; }
   }
   setFov(deg: number): void { this.fov = deg; }
+  setComfort(amount: number): void { this.comfort = Math.min(1, Math.max(0, amount)); }
   setMotion(amount: number): void { this.motion = Math.min(1, Math.max(0, amount)); }
 
   resize(): void {

@@ -63,7 +63,7 @@ const FINAL = /* glsl */`
   varying vec2 vUv;
   vec4 S4(vec2 uv) { return texture2D(tSrc, clamp(uv * uScale, uTexel * 0.5, uMax)); }
   vec3 S(vec2 uv) { return S4(uv).rgb; }
-  uniform float uTool;
+  uniform float uTool, uCalm; uniform vec2 uPan;
   /** how much of a pixel is the tool in the hand: marked with alpha 8000, far above every edge code (see markTool); a print needs its edge code there, so it takes a soft corner of the picture */
   float toolAt(vec2 uv, float a) {
     #ifdef INK
@@ -88,9 +88,10 @@ const FINAL = /* glsl */`
     if (uTurn > 0.001) { float s = sin(uTurn * 0.03 * r2 * 4.0), k = cos(uTurn * 0.03 * r2 * 4.0); vec2 q = (uv - 0.5) * vec2(uAspect, 1.0); q = mat2(k, s, -s, k) * q * (1.0 - 0.05 * uTurn * r2); uv = q / vec2(uAspect, 1.0) + 0.5; }
     vec3 col;
     float sp = uSpeed * smoothstep(0.04, 0.55, r2) + uPass * 0.35 * smoothstep(0.1, 0.7, r2);
-    if (sp > 0.004) {
+    vec2 pan = uPan * smoothstep(0.05, 0.45, r2); // a fast turn, see GameView.turning
+    if (sp > 0.004 || dot(pan, pan) > 4e-7) {
       float j = ign(gl_FragCoord.xy), sum = 1e-4; vec4 here = S4(uv); float mine = toolAt(uv, here.a); vec3 acc = here.rgb * 1e-4; vec2 d = (uv - 0.5) * sp * 0.10;
-      for (int i = 0; i < 8; i++) { float t = (float(i) + j) / 8.0; vec2 p = uv - d * t; vec4 s = S4(p); float w = 1.0 - toolAt(p, s.a); acc += w * vec3(S(p + d * 0.05).r, s.g, S(p - d * 0.05).b); sum += w; }
+      for (int i = 0; i < 12; i++) { float t = (float(i) + j) / 12.0; vec2 p = uv - d * t + pan * (t - 0.5); vec4 s = S4(p); float w = 1.0 - toolAt(p, s.a); acc += w * vec3(S(p + d * 0.05).r, s.g, S(p - d * 0.05).b); sum += w; }
       col = mix(acc / sum, here.rgb, mine); // the tool moves with the eye: it stays sharp and leaves no streaks on the world
     } else {
       col = S(uv);
@@ -115,6 +116,7 @@ const FINAL = /* glsl */`
     if (uRays > 0.0) bl += texture2D(tRays, uv).rgb * uRays;
     col += bl;
     float vig = 1.0 - uVignette * smoothstep(0.12, 1.05, r2);
+    if (uCalm > 0.002) vig *= 1.0 - 0.62 * uCalm * smoothstep(0.08, 0.75, r2) * (1.0 - 0.8 * toolAt(uv, S4(uv).a));
     col *= vig;
     // colour-true curve for surfaces and rift colours, with AgX mixed in for a softer roll-off of the lamps.
     // The includes multiply by the exposure again; divide it out so exposure lives in one place.
@@ -184,7 +186,7 @@ export class Post {
   target!: WebGLRenderTarget;
   /** size in pixels of the drawn part */
   w = 1; h = 1;
-  readonly fx = { speed: 0, pass: 0, turn: 0, fade: 0, hurt: 0 };
+  readonly fx = { speed: 0, pass: 0, turn: 0, fade: 0, hurt: 0, panX: 0, panY: 0, calm: 0 };
   /** where the sun stands in the picture (0..1) and how much of it counts; z = 0: none */
   readonly sun = new Vector3();
   readonly fadeColor = new Vector3(0, 0, 0);
@@ -202,7 +204,7 @@ export class Post {
     this.down = mk(DOWN, { tSrc: t(), uTexel: v2() });
     this.up = mk(UP, { tSrc: t(), tLow: t(), uTexel: v2(), uMix: f(1) });
     this.final = mk(FINAL, {
-      tSrc: t(), tBloom: t(), uScale: v2(), uMax: v2(), uTexel: v2(), uBloom: f(), uTime: f(), uSpeed: f(), uPass: f(), uTool: f(), uTurn: f(), uFade: f(), uHurt: f(),
+      tSrc: t(), tBloom: t(), uScale: v2(), uMax: v2(), uTexel: v2(), uBloom: f(), uTime: f(), uSpeed: f(), uPass: f(), uTool: f(), uCalm: f(), uPan: v2(), uTurn: f(), uFade: f(), uHurt: f(),
       uAspect: f(1), uVignette: f(), uSharp: f(), uFadeColor: { value: this.fadeColor }, uShade: v3(), uLight: v3(), uHalo: v3(), uLift: v3(), uFill: v3(), tRays: t(), uRays: f(), uSat: f(1), uContrast: f(), uWarm: f(), tEdge: t(), uOut: v2(), toneMappingExposure: f(1),
     });
     this.print = mk(FINAL, this.final.uniforms); this.print.defines = { INK: '' }; this.print.uniforms = this.final.uniforms;
@@ -282,7 +284,7 @@ export class Post {
     }
     const u = this.final.uniforms, fx = this.fx; u.tRays.value = this.beams?.texture ?? null; u.uRays.value = beams; if (look.fill) u.uFill.value.fromArray(look.fill); else u.uFill.value.set(0, 1, 0); if (look.lift) u.uLift.value.fromArray(look.lift); else u.uLift.value.set(0, 0, 0); u.tEdge.value = this.lines?.texture ?? null; u.uOut.value.set(this.W, this.H);
     u.tSrc.value = this.target.texture; u.tBloom.value = low.texture; u.uScale.value.set(sx, sy); u.uMax.value.set(sx - tx * 0.5, sy - ty * 0.5); u.uTexel.value.set(tx, ty);
-    u.uBloom.value = look.bloom * this.bloomAmount; u.uTime.value = time; u.uSpeed.value = fx.speed; u.uTool.value = this.tool ? 1 : 0; u.uPass.value = fx.pass; u.uTurn.value = fx.turn; u.uFade.value = fx.fade; u.uHurt.value = fx.hurt;
+    u.uBloom.value = look.bloom * this.bloomAmount; u.uTime.value = time; u.uSpeed.value = fx.speed; u.uTool.value = this.tool ? 1 : 0; u.uPass.value = fx.pass; u.uTurn.value = fx.turn; u.uCalm.value = fx.calm; u.uPan.value.set(fx.panX, fx.panY); u.uFade.value = fx.fade; u.uHurt.value = fx.hurt;
     u.uAspect.value = this.W / this.H; u.uVignette.value = look.vignette; u.uSharp.value = sx < 0.98 ? 0.12 : 0; u.toneMappingExposure.value = this.exposure;
     u.uShade.value.fromArray(look.shade); u.uLight.value.fromArray(look.light); u.uWarm.value = look.warm; if (look.halo) u.uHalo.value.fromArray(look.halo); else u.uHalo.value.set(1, 1, 1); u.uSat.value = look.sat; u.uContrast.value = look.contrast;
     this.pass(ink ? this.print : this.final, out);

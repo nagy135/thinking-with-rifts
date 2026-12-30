@@ -35,7 +35,7 @@ This builds the game and opens it at http://localhost:4173. If it is already run
 
 The setting *Architecture* swaps the station for three other looks, one per act: a sunlit ministry, a flooded waterworks and a two-colour print.
 
-Keys, mouse speed, field of view, picture quality, camera motion and subtitles can be changed in the settings. Progress is kept in the browser.
+Keys, mouse speed, field of view, picture quality, camera motion, turning comfort and subtitles can be changed in the settings. Progress is kept in the browser.
 
 ## How it is made
 

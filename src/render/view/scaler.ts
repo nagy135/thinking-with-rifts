@@ -3,6 +3,8 @@ export class ResolutionScaler {
   scale = 1; min = 0.55; max = 1; enabled = true;
   /** smoothed GPU milliseconds, 0 when unknown */
   gpuMs = 0;
+  /** milliseconds one picture may take, and the share of refreshes that came late (see pacer.ts) */
+  budget = 1000 / 60; late = 0;
   private ext: { TIME_ELAPSED_EXT: number; GPU_DISJOINT_EXT: number } | null; private q: WebGLQuery[] = []; private free: WebGLQuery[] = []; private live = false;
   private slow = 0; private fast = 0; private hold = 0; private probe = 3; private sinceUp = 99;
   constructor(private g: WebGL2RenderingContext) { this.ext = g.getExtension('EXT_disjoint_timer_query_webgl2'); }
@@ -23,11 +25,11 @@ export class ResolutionScaler {
     }
     if (!this.enabled || dt <= 0 || dt > 0.12) return; // hitches and tab switches say nothing about load
     this.hold -= dt; this.sinceUp += dt;
-    const over = this.gpuMs ? this.gpuMs > 14 : dt > 0.0195, under = this.gpuMs ? this.gpuMs < 10.5 : dt < 0.0175;
+    const B = this.budget, over = this.gpuMs ? this.gpuMs > B * 0.84 && (this.late > 0.02 || this.gpuMs > B) : dt * 1000 > B * 1.17, under = this.gpuMs ? this.gpuMs < B * 0.63 : dt * 1000 < B * 1.05;
     this.slow = over ? this.slow + dt : Math.max(0, this.slow - dt * 0.5); this.fast = under ? this.fast + dt : 0;
     if (this.hold > 0) return;
     if (over && this.slow > 0.25 && this.scale > this.min) { // `over`: a full counter from before must not act on a time that is good again, the factor would be above 1
-      this.scale = Math.max(this.min, this.gpuMs ? this.scale * Math.max(0.8, Math.sqrt(12 / this.gpuMs)) : this.scale - 0.08);
+      this.scale = Math.max(this.min, this.gpuMs ? this.scale * Math.max(0.8, Math.sqrt(B * 0.72 / this.gpuMs)) : this.scale - 0.08);
       this.slow = 0; this.fast = 0; this.hold = 0.5; 
       if (this.sinceUp < 4) this.probe = Math.min(30, this.probe * 2.5); // the last step up was too much: wait longer before trying again
     } else if (this.fast > (this.gpuMs ? 0.8 : this.probe) && this.scale < this.max) { this.scale = Math.min(this.max, this.scale + 0.05);

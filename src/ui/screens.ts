@@ -88,7 +88,7 @@ function withBack(el: HTMLElement, back: () => void): HTMLElement {
 export function settings(s: Settings, changed: () => void, nav: Nav, back: () => void): Screen {
   const row = (label: string, id: string, ctl: Node, val?: Node) => h('div', { class: 'row' }, h('label', { for: id, id: `${id}-l` }, label), h('div', { class: 'ctl' }, ctl, val ?? null));
   let n = 0;
-  const range = (label: string, k: 'sensitivity' | 'fov' | 'motion' | 'master' | 'music' | 'sfx' | 'voice', min: number, max: number, step: number, show: (v: number) => string) => {
+  const range = (label: string, k: 'sensitivity' | 'fov' | 'motion' | 'comfort' | 'master' | 'music' | 'sfx' | 'voice', min: number, max: number, step: number, show: (v: number) => string) => {
     const id = `set${n++}`, out = h('output', { for: id }, show(s[k])), i = h('input', { type: 'range', id, min, max, step });
     i.value = String(s[k]);
     const paint = () => { i.style.setProperty('--f', String((s[k] - min) / (max - min))); i.setAttribute('aria-valuetext', show(s[k])); };
@@ -146,6 +146,7 @@ export function settings(s: Settings, changed: () => void, nav: Nav, back: () =>
     h('hr'),
     range('Field of view', 'fov', 50, 100, 1, v => `${v}°`),
     range('Camera motion', 'motion', 0, 1, 0.05, pct),
+    range('Turning comfort', 'comfort', 0, 1, 0.05, pct),
     quality, style,
     h('hr'),
     range('Volume', 'master', 0, 1, 0.05, pct), range('Music', 'music', 0, 1, 0.05, pct),

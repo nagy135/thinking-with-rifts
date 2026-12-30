@@ -48,6 +48,8 @@ export interface View {
   setFov(deg: number): void;
   /** 0..1 camera shake/bob strength for motion-sensitive players */
   setMotion(amount: number): void;
+  /** 0..1 how much the edges of the picture calm down while the view turns fast */
+  setComfort(amount: number): void;
   resize(): void;
   unload(): void;
 }
@@ -83,7 +85,7 @@ export interface UiCallbacks {
 export interface Settings {
   /** what the Institute looks like, see level/style.ts */
   style: 'station' | 'acts';
-  sensitivity: number; invertY: boolean; fov: number; motion: number; quality: Quality;
+  sensitivity: number; invertY: boolean; fov: number; motion: number; comfort: number; quality: Quality;
   master: number; music: number; sfx: number; voice: number; subtitles: boolean; hintsAuto: boolean;
   /** keyboard layout independent codes, remappable */
   keys: Record<'forward' | 'back' | 'left' | 'right' | 'jump' | 'use' | 'clear' | 'hint' | 'restart', string>;

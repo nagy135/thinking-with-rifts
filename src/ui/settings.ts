@@ -12,7 +12,7 @@ export const ACTIONS: [Action, string][] = [
 export function defaults(): Settings {
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   return {
-    style: 'station', sensitivity: 1, invertY: false, fov: 70, motion: calm ? 0 : 1, quality: 'high',
+    style: 'station', sensitivity: 1, invertY: false, fov: 70, motion: calm ? 0 : 1, comfort: calm ? 1 : 0.5, quality: 'high',
     master: 0.8, music: 0.6, sfx: 0.9, voice: 1, subtitles: true, hintsAuto: true,
     keys: { forward: 'KeyW', back: 'KeyS', left: 'KeyA', right: 'KeyD', jump: 'Space', use: 'KeyE', clear: 'KeyR', hint: 'KeyH', restart: 'Backspace' },
   };
@@ -22,11 +22,11 @@ export function load(): Settings {
   const d = defaults();
   try {
     const s = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Settings>;
-    const num = (k: 'sensitivity' | 'fov' | 'motion' | 'master' | 'music' | 'sfx' | 'voice', a: number, b: number) => {
+    const num = (k: 'sensitivity' | 'fov' | 'motion' | 'comfort' | 'master' | 'music' | 'sfx' | 'voice', a: number, b: number) => {
       if (typeof s[k] === 'number' && Number.isFinite(s[k])) d[k] = clamp(s[k]!, a, b);
     };
     num('sensitivity', 0.2, 3); num('fov', 50, 100);
-    for (const k of ['motion', 'master', 'music', 'sfx', 'voice'] as const) num(k, 0, 1);
+    for (const k of ['motion', 'comfort', 'master', 'music', 'sfx', 'voice'] as const) num(k, 0, 1);
     for (const k of ['invertY', 'subtitles', 'hintsAuto'] as const) if (typeof s[k] === 'boolean') d[k] = s[k]!;
     if ((['low', 'medium', 'high', 'ultra'] as Quality[]).includes(s.quality as Quality)) d.quality = s.quality!;
     if (s.style === 'acts') d.style = 'acts';

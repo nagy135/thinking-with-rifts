@@ -129,7 +129,7 @@ export class Arrival {
     // borrowed for one picture: a chamber may be loading into the same view. No beams: the tiny disc of the sun is too sparse for that pass
     const S = post.sun, sun = S.clone(), fx = { ...post.fx }, colour = post.fadeColor.clone(), exposure = post.exposure;
     S.z = 0;
-    post.setLook('meridian'); post.exposure = 1; Object.assign(post.fx, { speed: 0, pass: 0.7 * (this.shot.pass ?? 0), turn: 0, hurt: 0, fade: Math.max(dark, this.light) }); if (this.light > dark) post.fadeColor.copy(this.ends);
+    post.setLook('meridian'); post.exposure = 1; Object.assign(post.fx, { speed: 0, panX: 0, panY: 0, calm: 0, pass: 0.7 * (this.shot.pass ?? 0), turn: 0, hurt: 0, fade: Math.max(dark, this.light) }); if (this.light > dark) post.fadeColor.copy(this.ends);
     post.finish(t); scaler.end(); S.copy(sun); Object.assign(post.fx, fx); post.fadeColor.copy(colour); post.exposure = exposure;
   }
   private view4 = new Vector4();
