@@ -79,7 +79,7 @@ export type SimEvent =
   | { t: 'impact'; id: string; speed: number; pos: Vector3 }                       // cube hit something
   | { t: 'dissolve'; id: string; pos: Vector3 } | { t: 'spawn'; id: string; pos: Vector3 }
   | { t: 'launch'; pad: string; who: string; pos: Vector3 } | { t: 'bounce'; who: string; pos: Vector3; speed: number }
-  | { t: 'shot'; sentry: string; from: Vector3; to: Vector3 } | { t: 'topple'; id: string; pos: Vector3 }
+  | { t: 'shot'; sentry: string; from: Vector3; to: Vector3; /** where it seems to come from for the player, when it came through a rift */ via?: Vector3 } | { t: 'topple'; id: string; pos: Vector3 }
   | { t: 'hurt'; by: string } | { t: 'death'; by: string } | { t: 'respawn' } | { t: 'checkpoint'; id: string }
   | { t: 'say'; line: string } | { t: 'toast'; text: string } | { t: 'complete' };
 

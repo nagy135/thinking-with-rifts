@@ -67,7 +67,7 @@ export function chambers(levels: LevelDef[], p: Progress, play: (i: number) => v
         best ? h('span', { class: 'best' }, h('span', null, clock(best.time)), h('span', null, plural(best.rifts, 'rift')), h('span', null, best.hints ? plural(best.hints, 'hint') : 'no hints'))
           : open ? h('span', { class: 'best' }, 'Not yet signed off') : null);
       b.addEventListener('click', () => { sound('click'); play(l.index); });
-      b.addEventListener('focus', () => { const act = b.closest('.act')!; if (act.parentElement?.querySelector('.act') === act) act.parentElement!.scrollTop = 0; else act.scrollIntoView({ block: 'start' }); });
+      b.addEventListener('focus', () => { if (!b.matches(':focus-visible')) return; const act = b.closest('.act')!; if (act.parentElement?.querySelector('.act') === act) act.parentElement!.scrollTop = 0; else act.scrollIntoView({ block: 'start' }); });
       if (open && (!focus || !best)) focus = focus && l.index > p.unlocked ? focus : b;
       return b;
     }))));

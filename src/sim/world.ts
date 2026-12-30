@@ -786,13 +786,13 @@ export class World implements WorldView {
   // ------------------------------------------------------------------ danger
   private topple(e: Ent) { if (!e.alive) return; e.alive = false; e.solid!.enabled = false; this.setOn(e, false); this.emit({ t: 'topple', id: e.id, pos: e.pos.clone() }); }
   private sentry(e: Ent) {
-    const p = this.player, yaw = (e.def as DefOf<'sentry'>).yaw * Math.PI / 180, head = new Vector3(e.pos.x, e.pos.y + 1.15, e.pos.z), fwd = new Vector3(-Math.sin(yaw), 0, -Math.cos(yaw)); let seen: Vector3 | null = null;
+    const p = this.player, yaw = (e.def as DefOf<'sentry'>).yaw * Math.PI / 180, head = new Vector3(e.pos.x, e.pos.y + 1.15, e.pos.z), fwd = new Vector3(-Math.sin(yaw), 0, -Math.cos(yaw)); let seen: Vector3 | null = null, via: Vector3 | undefined;
     if (!p.dead && this.tickNo % 2 === 0 || e.s === 1) {
       const pts = [p.pos.clone()]; if (this.linked) for (const id of ['a', 'b'] as RiftId[]) pts.push(this.mapPoint(id, p.pos));
-      for (let i = 0; i < pts.length && !p.dead; i++) { const d = pts[i].clone().sub(head), L = d.length(); if (L > 28) continue; d.divideScalar(L); if (d.dot(fwd) < 0.643) continue; const r = this.cast(head, d, L - 0.2, (s) => s.kind === 'glass' || s.kind === 'grate' || s.owner === e.id, null, Y, 1); if (!r.solid && (i === 0) === (r.hops.length === 0)) { seen = head.clone().addScaledVector(d, Math.min(L, 28)); break; } }
+      for (let i = 0; i < pts.length && !p.dead; i++) { const d = pts[i].clone().sub(head), L = d.length(); if (L > 28) continue; d.divideScalar(L); if (d.dot(fwd) < 0.643) continue; const r = this.cast(head, d, L - 0.2, (s) => s.kind === 'glass' || s.kind === 'grate' || s.owner === e.id, null, Y, 1); if (!r.solid && (i === 0) === (r.hops.length === 0)) { seen = head.clone().addScaledVector(d, Math.min(L, 28)); if (i) via = this.mapPoint(i === 1 ? 'b' : 'a', head); break; } }
       if (this.tickNo % 2 === 0) e.s = seen ? 1 : 0;
     }
-    if (e.s === 1) { e.value = Math.min(1, e.value + TICK / 0.35); if (e.value >= 1) { this.hurt(TICK / 0.75, e.id); e.timer -= TICK; if (e.timer <= 0) { e.timer = 0.09; this.emit({ t: 'shot', sentry: e.id, from: head, to: seen ?? p.pos.clone() }); } } }
+    if (e.s === 1) { e.value = Math.min(1, e.value + TICK / 0.35); if (e.value >= 1) { this.hurt(TICK / 0.75, e.id); e.timer -= TICK; if (e.timer <= 0) { e.timer = 0.09; this.emit({ t: 'shot', sentry: e.id, from: head, to: seen ?? p.pos.clone(), via }); } } }
     else e.value = Math.max(0, e.value - TICK / 0.8);
   }
   private hurt(a: number, by: string) { const p = this.player; if (p.dead) return; if (this.hurtT <= 0.75) this.emit({ t: 'hurt', by }); this.hurtT = 1; p.health -= a; if (p.health <= 0) this.kill(by); }

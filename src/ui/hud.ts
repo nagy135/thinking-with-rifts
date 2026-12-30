@@ -141,7 +141,7 @@ export class Hud {
       if (e.t === 'shoot') { this.kick(e.rift === 'a' ? 0 : 1, e.ok); if (e.why) this.explain(e.why); }
       else if (e.t === 'riftClose' && e.moved) this.tell('The surface moved. That rift is closed');
       else if (e.t === 'gravity' && e.by === 'field' && e.down.y < -0.9) this.tell('Down is down again');
-      else if (e.t === 'shot') { this.shotAt.copy(e.from); this.shotT = 0.8; }
+      else if (e.t === 'shot') { this.shotAt.copy(e.via ?? e.from); this.shotT = 0.8; }
       else if (e.t === 'toast') this.toast(e.text);
       else if (e.t === 'checkpoint' || (e.t === 'signal' && e.on && e.type !== 'trigger')) { if (!this.seen.has(e.id)) { this.seen.add(e.id); this.progress(); } }
     }

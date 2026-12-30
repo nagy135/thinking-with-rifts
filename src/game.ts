@@ -120,17 +120,20 @@ export class Game {
     if (flight) flight = flight.then(() => { if (token !== this.token) return; quiet(); if (!ready) this.ui.showLoading(def, ...far); }); else { quiet(); this.lock(); this.ui.showLoading(def, ...far); await new Promise((r) => setTimeout(r, 30)); if (token !== this.token) return; }
     this.view.unload(); this.world?.dispose(); const w = this.world = new World(this.dress(def)); w.alpha = 1;
     await this.view.load(w, (f, what) => { far = [f, what]; if (token === this.token && !this.flight) this.ui.showLoading(def, f, what); }); ready = true; this.takeOff?.(); await flight; if (token !== this.token) return;
-    w.drain(); this.view.hideTool = false; this.mode = 'play'; this.acc = 0; this.stuckT = 0; this.stuckN = 0; this.quiet = 0; this.flingT = -60; this.gravT = -45; this.plumbT = -60; this.lost = this.restored = this.taught = false; this.riding = 0; this.fizz = 0; this.sysAt = 70 + Math.random() * 60; this.still(); this.pulse = { a: false, b: false, use: false, clear: false, jump: false }; this.keys.clear(); this.look = [0, 0];
+    w.drain(); this.view.hideTool = false; this.mode = 'play'; this.acc = 0; this.stuckT = 0; this.stuckN = 0; this.quiet = 0; this.flingT = -60; this.gravT = -45; this.plumbT = -60; this.lost = this.restored = this.taught = false; this.riding = 0; this.signed = null; this.fizz = 0; this.sysAt = 70 + Math.random() * 60; this.still(); this.pulse = { a: false, b: false, use: false, clear: false, jump: false }; this.keys.clear(); this.look = [0, 0];
     this.ui.startLevel(w); this.audio.startLevel(w); this.say(`${def.id}_sys`, 3); this.say(`${def.id}_intro`, 3);
     if (!document.hasFocus() && !params.has('nolock')) this.pause();
   }
   private resume() { if (this.mode !== 'pause' && this.mode !== 'play') return; this.mode = 'play'; this.ui.pause(false); void this.audio.unlock(); this.lock(); }
   private pause() { if (this.mode !== 'play') return; this.mode = 'pause'; this.ui.pause(true); document.exitPointerLock?.(); }
-  private finish(w: World) {
-    this.mode = 'results'; document.exitPointerLock?.(); const def = w.def, old = this.progress.best[def.id] ?? null, r = (x: number) => Math.round(x * 10) / 10;
+  /** the moment a chamber is done it counts, even for someone who leaves during the ride. A demonstration only opens the next one */
+  private signOff(w: World) {
+    const def = w.def, old = this.progress.best[def.id] ?? null, r = (x: number) => Math.round(x * 10) / 10; this.signed = { old }; this.progress.unlocked = Math.max(this.progress.unlocked, Math.min(LEVELS.length, def.index + 1)); if (this.demoing) { this.save(); return; }
     const now: LevelBest = { time: r(w.stats.time), rifts: w.stats.rifts, hints: this.ui.hintsUsed, deaths: w.stats.deaths };
-    this.progress.best[def.id] = old ? { time: Math.min(old.time, now.time), rifts: Math.min(old.rifts, now.rifts), hints: Math.min(old.hints, now.hints), deaths: Math.min(old.deaths, now.deaths) } : now;
-    this.progress.unlocked = Math.max(this.progress.unlocked, Math.min(LEVELS.length, def.index + 1)); this.save(); this.queue.length = 0; this.say(`${def.id}_outro`, 3); this.audio.ui('results');
+    this.progress.best[def.id] = old ? { time: Math.min(old.time, now.time), rifts: Math.min(old.rifts, now.rifts), hints: Math.min(old.hints, now.hints), deaths: Math.min(old.deaths, now.deaths) } : now; this.save();
+  }
+  private finish(w: World) {
+    this.mode = 'results'; document.exitPointerLock?.(); const def = w.def, old = this.signed?.old ?? null, now = w.stats; this.queue.length = 0; this.say(`${def.id}_outro`, 3); this.audio.ui('results');
     if (now.rifts <= def.par.rifts && now.time <= def.par.time) { if (Math.random() < 0.6) this.say(pick('good'), 2); } else if (now.time > def.par.time * 2 && Math.random() < 0.5) this.say(pick('slow'), 2);
     this.ui.results(w, old, def.index < LEVELS.length); this.view.hideTool = true; showSight(w, this.view, reduced() || this.ui.settings.motion === 0);
   }
@@ -166,9 +169,9 @@ export class Game {
     const q = new Quaternion(), cam = World.prototype.camera; let first = true, lastT = 0; const pos = new Vector3();
     w.camera = (p, o) => { cam.call(w, p, o); const t = w.time + w.alpha * TICK, dt = Math.max(0, t - lastT); lastT = t; if (first || !this.demoing || p.distanceTo(pos) > 1.2) { q.copy(o); first = false; } else { q.slerp(o, 1 - Math.exp(-dt * 9)); o.copy(q); } pos.copy(p); };
   }
-  private demoDone() { this.progress.unlocked = Math.max(this.progress.unlocked, Math.min(LEVELS.length, this.index + 1)); this.save(); if (this.index >= LEVELS.length) { this.demoing = false; this.driver = null; void this.ending(); return; } void this.play(this.index).then(() => this.ui.toast('That was one way. Your turn.')); }
+  private demoDone() { if (this.index >= LEVELS.length) { this.demoing = false; this.driver = null; void this.ending(); return; } void this.play(this.index).then(() => this.ui.toast('That was one way. Your turn.')); }
   private demoing = false;
-  private takeOver() { if (!this.demoing) return; this.demoing = false; this.driver = null; this.ui.demo(false); this.ui.toast('You have the Bodkin.'); this.lock(); }
+  private takeOver() { if (!this.demoing || this.world?.complete) return; this.demoing = false; this.driver = null; this.ui.demo(false); this.ui.toast('You have the Bodkin.'); this.lock(); }
 
   // ---------------------------------------------------------------- voice
   private hush() { this.queue.length = 0; this.audio.stopVoice(); this.ui.clearSubtitle(); }
@@ -177,7 +180,7 @@ export class Game {
   private async pump() { if (this.speaking) return; this.speaking = true; const token = this.token; while (this.queue.length && token === this.token) { await this.speak(this.queue.shift()!.line); this.quiet = 0; await new Promise((r) => setTimeout(r, 350)); } this.speaking = false; if (this.queue.length) void this.pump(); }
   private views = new Set<string>(); private gaze = 0;
   /** seconds in the lift of a finished chamber: its doors close before the results come */
-  private riding = 0; private taught = false; private lost = false; private restored = false; private idle = 0; private settle = 0;
+  private riding = 0; private signed: { old: LevelBest | null } | null = null; private taught = false; private lost = false; private restored = false; private idle = 0; private settle = 0;
   private direct(dt: number, ev: SimEvent[]) {
     const w = this.world!, id = w.def.id; this.quiet += dt; this.stuckT += dt; this.idle += dt; if (this.keys.size || this.driver || this.look[0] || this.look[1]) this.idle = 0;
     for (const e of ev) {
@@ -242,7 +245,7 @@ export class Game {
       while (this.acc >= TICK) { this.acc -= TICK; w.step(w.complete ? noInput() : this.driver ? this.driver(w) : this.input(first)); first = false; }
       w.alpha = this.acc / TICK; const ev = w.drain();
       if (ev.length) { this.view.onEvents(ev); this.audio.onEvents(ev); this.ui.onEvents(ev); }
-      this.direct(dt, ev); this.onFrame?.(dt, w); this.view.render(dt); this.audio.update(dt); if (w.complete) { this.riding += dt; w.faceDoor(1 - Math.exp(-dt * 5)); if (this.riding > 1) { if (this.demoing) this.demoDone(); else this.finish(w); } }
+      this.direct(dt, ev); this.onFrame?.(dt, w); this.view.render(dt); this.audio.update(dt); if (w.complete) { if (!this.signed) this.signOff(w); this.riding += dt; w.faceDoor(1 - Math.exp(-dt * 5)); if (this.riding > 1) { if (this.demoing) this.demoDone(); else this.finish(w); } }
     } else if (w && (this.mode === 'finale' || this.mode === 'ending')) {
       this.idle = this.look[0] || this.look[1] ? 0 : this.idle + dt; this.acc = Math.min(this.acc + dt, 0.1); let first = true; while (this.acc >= TICK) { this.acc -= TICK; const i = this.mode === 'ending' ? noInput() : this.input(first); i.fireA = i.fireB = i.use = i.closeRifts = false; w.step(i); first = false; }
       w.alpha = this.acc / TICK; const ev = w.drain().filter((e) => e.t !== 'say' && e.t !== 'complete'); if (ev.length) { this.view.onEvents(ev); this.audio.onEvents(ev); }
