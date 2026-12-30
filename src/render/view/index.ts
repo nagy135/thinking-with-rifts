@@ -152,7 +152,7 @@ export class GameView implements View {
       const w = this.sunAt.set(sun.dir[0], sun.dir[1], sun.dir[2]).normalize().multiplyScalar(-500).add(this.eye).applyMatrix4(this.camera.matrixWorldInverse);
       if (w.z < -1) { w.applyMatrix4(this.camera.projectionMatrix); const off = Math.max(Math.abs(w.x), Math.abs(w.y)); S.set(w.x * 0.5 + 0.5, w.y * 0.5 + 0.5, Math.min(1, Math.max(0, (1.35 - off) / 0.35))); }
     }
-    this.renderer.info.reset(); this.scaler.begin();
+    this.renderer.info.reset(); this.scaler.begin(); s.sky.live(this.renderer);
     this.post.begin(this.scaler.scale);
     s.rec.render(this.camera, this.post.w, this.post.h);
     if (!this.hideTool && s.props.viewmodel.visible && !p.dead) {

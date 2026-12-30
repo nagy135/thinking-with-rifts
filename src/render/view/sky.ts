@@ -1,7 +1,7 @@
 // What lies outside the level: planets and galaxies round the station (space.ts), ministry gardens under a clear sky, mist over the waterworks, or black paper with a red sun.
 import {
   BoxGeometry, BufferAttribute, BufferGeometry, Color, CylinderGeometry, DoubleSide, Euler, Group, InstancedBufferAttribute as InstancedAttr, InstancedMesh, LessEqualDepth, Matrix4, Mesh, Quaternion, ShaderMaterial,
-  TorusGeometry, Vector3, type Scene,
+  TorusGeometry, Vector3, type Scene, type WebGLRenderer,
 } from 'three';
 import type { LevelDef } from '../../level/types';
 import { NOISE, shared } from './glsl';
@@ -163,6 +163,8 @@ export class Sky {
     if (isVoid) this.buildVoid(mk, centre, radius);
     scene.add(this.group);
   }
+  /** once per frame, before anything is drawn */
+  live(gl: WebGLRenderer) { this.space?.live(gl); }
   private buildVoid(mk: (v: string, f: string, o?: object) => ShaderMaterial, c: Vector3, R: number) {
     const rnd = rng(7), stone = mk(farVert, farFrag), m = new Matrix4(), q = new Quaternion(), p = new Vector3(), s = new Vector3(), e = new Euler();
     const spot = (near: number, far: number) => { const y = rnd() * 2 - 1, a = rnd() * Math.PI * 2, k = Math.sqrt(1 - y * y), r = R + near + (far - near) * rnd() ** 0.8; return p.set(c.x + Math.cos(a) * k * r, c.y + y * r * 0.85, c.z + Math.sin(a) * k * r); };

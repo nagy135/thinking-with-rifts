@@ -1,16 +1,17 @@
 // The outsides of the station (look `meridian`). Everything expensive is painted once per level by the GPU into a cube map, a few tiles
 // per frame while the level loads (`paintSpace`); windows, skylights and the dome then only look it up and add what moves (`SPACE_FRAG`):
-// twinkle, a turning wheel, ships, and one slow, rare event per outside (`EVENTS`).
+// twinkle, the station's turning rings (twin.ts), ships, and one slow, rare event per outside (`EVENTS`).
 //
 // Scene frame: the hero of each outside hangs near -z, +y is up, +x right. `VIEWS` turns that frame so that the hero stands where a
 // chamber's windows look. The star is always where the chamber's light comes from, whatever the frame.
 import {
-  BufferAttribute, BufferGeometry, Color, Euler, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, Matrix3, Matrix4, Mesh, NoBlending, OrthographicCamera, RGBFormat, Scene, ShaderMaterial, UnsignedInt101111Type,
+  BufferAttribute, BufferGeometry, Color, Euler, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, Matrix3, Matrix4, Mesh, NoBlending, OrthographicCamera, Quaternion, RGBFormat, Scene, ShaderMaterial, UnsignedInt101111Type,
   Vector3, Vector4, WebGLCubeRenderTarget, WebGLRenderTarget, type WebGLRenderer,
 } from 'three';
 import type { LevelDef, Outside } from '../../level/types';
 import { shared } from './glsl';
 import { SCENES } from './space.glsl';
+import { Twin } from './twin';
 
 /** the order of the scenes in space.glsl.ts */
 const KINDS: Outside[] = ['earth', 'moon', 'ring', 'saturn', 'dyson', 'nebula', 'aurora', 'galaxy', 'hole', 'comet', 'shipyard', 'pulsar', 'ice', 'belt', 'protostar', 'storm', 'binary', 'remnant', 'collision', 'wheel', 'edge'];
@@ -29,7 +30,7 @@ const VERT = /* glsl */`varying vec2 vUv; uniform vec4 uTile; void main() { vUv 
 /** What windows and dome run per pixel. Only needs vDir. void.ts turns `main` into a function: keep the two declarations and `void main()` as they are. */
 export const SPACE_FRAG = /* glsl */`
   uniform vec3 uTop, uBottom, uSunAt, uSunTint; uniform float uTime, uLook, uOpenAir; varying vec3 vDir;
-  uniform samplerCube uSpace; uniform sampler2D uSprites; uniform mat3 uFrame; uniform float uKind; uniform vec3 uWheelAt, uWheelX, uWheelY; uniform vec4 uShips[3], uMark, uFlashAt, uFlash, uStreak; uniform vec3 uStreakA, uStreakB; uniform float uWheelOn;
+  uniform samplerCube uSpace; uniform sampler2D uSprites; uniform mat3 uFrame; uniform float uKind; uniform vec3 uWheelAt, uWheelX, uWheelY; uniform vec4 uShips[3], uMark, uFlashAt, uFlash, uStreak; uniform vec3 uStreakA, uStreakB;
   float spHash(vec3 p) { p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
   float spNoise(vec3 p) {
     vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); vec2 e = vec2(0.0, 1.0);
@@ -57,12 +58,8 @@ export const SPACE_FRAG = /* glsl */`
     // the event: a glow at uFlashAt (w = 1 / size^2) that adds light and lifts what is there, or a spark from A with its trail back to B
     if (uFlashAt.w > 0.0) { vec3 e = s - uFlashAt.xyz; c += (uFlash.rgb + uFlash.a * c) * exp(-dot(e, e) * uFlashAt.w); }
     if (uStreak.a > 0.0) { vec3 e = s - uStreakA, l = uStreakB - uStreakA; float h = clamp(dot(e, l) / max(dot(l, l), 1e-9), 0.0, 1.0), w = max(uStreak.a, px * 0.8); e -= l * h; c += uStreak.rgb * (uStreak.a / w) * exp(-dot(e, e) / (w * w)) * (1.0 - h) * (1.0 - h); }
-    // a wheel of the station: a painted disc in space, seen at an angle, turning; two rims, so that it has a depth
-    vec3 N = cross(uWheelX, uWheelY); float along = dot(s, N), h0 = dot(uWheelAt, N), w = uTime * 0.022, cw = cos(w), sw = sin(w);
-    if (dot(s, uWheelAt) > 0.86 * length(uWheelAt) && along * h0 > 0.0) for (int i = 0; i < 2; i++) {
-      float h = h0 + (i == 0 ? 0.045 : -0.045) * sign(h0); vec3 q = s * (h / along) - uWheelAt; vec2 p = vec2(dot(q, uWheelX), dot(q, uWheelY)); if (dot(p, p) >= 1.0) continue;
-      p = mat2(cw, sw, -sw, cw) * p; vec4 t = textureLod(uSprites, vec2(p.x * 0.25 + 0.25, p.y * 0.5 + 0.5), log2(max(px * abs(h) / (along * along) * 512.0, 1.0))); if (uWheelOn < 1.0) t.rgb -= vec3(1.0, 0.55, 0.20) * max(t.r - t.b, 0.0) * smoothstep(-0.02, 0.02, atan(p.y, p.x) / 6.2832 + 0.5 - uWheelOn); c = c * (1.0 - t.a) + t.rgb * (i == 0 ? 0.35 : 1.0);
-    }
+    // the station: its picture on a card that faces the eye, X and Y so long that its edges are at 1
+    float w = dot(s, uWheelAt); if (w > 0.5) { vec2 p = vec2(dot(s, uWheelX), dot(s, uWheelY)) / w; if (max(abs(p.x), abs(p.y)) < 1.0) { vec4 t = textureLod(uSprites, vec2(p.x * 0.25 + 0.25, p.y * 0.5 + 0.5), log2(max(px * length(uWheelX) * 512.0, 1.0))); c = c * (1.0 - t.a) + t.rgb; } }
     if (uShips[0].w > 0.0) for (int i = 0; i < 3; i++) {
       // ships: xyz = where they start, w = half their length; they pass along the horizon of the scene
       vec4 S = uShips[i]; float u = 0.0035 * uTime * (i == 1 ? -0.7 : 1.0) / (1.0 + float(i)), cu = cos(u), su = sin(u); vec3 at = vec3(S.x * cu - S.z * su, S.y, S.z * cu + S.x * su), X = normalize(vec3(-at.z, 0.0, at.x)), Y = cross(X, at);
@@ -99,11 +96,11 @@ const EVENTS: Partial<Record<Outside, Happening>> = {
 const RAD = Math.PI / 180, dirOf = ([az, el]: Spot, v = new Vector3()) => v.set(Math.sin(az * RAD) * Math.cos(el * RAD), Math.sin(el * RAD), -Math.cos(az * RAD) * Math.cos(el * RAD));
 const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 /** tiles per side of a cube face; one step more for the sprite sheet */
-const N = 4, STEPS = 6 * N * N + 1;
+const N = 4, FACES = 6 * N * N, TILES = FACES + 1;
 
 export class Space {
   readonly cube: WebGLCubeRenderTarget; readonly sprites: WebGLRenderTarget; readonly uniforms: Record<string, { value: unknown }>;
-  private kind: number; private light: Vector3;
+  private kind: number; private light: Vector3; private twin: Twin; private steps: number; private lights = 9;
   constructor(private def: LevelDef, public size = 2048) {
     const t = def.theme, k = t.sky.intensity, view = turned.get(def) ?? VIEWS[def.id] ?? [def.spawn.yaw, 0, 0], rad = Math.PI / 180;
     this.kind = Math.max(0, KINDS.indexOf(t.outside ?? 'earth'));
@@ -112,64 +109,71 @@ export class Space {
     // 32 bits per texel, HDR; dithered when painted because the format only has six bits of mantissa
     this.cube = new WebGLCubeRenderTarget(size, { format: RGBFormat, type: UnsignedInt101111Type, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, generateMipmaps: false, depthBuffer: false });
     this.sprites = new WebGLRenderTarget(2048, 1024, { type: HalfFloatType, minFilter: LinearMipmapLinearFilter, magFilter: LinearFilter, generateMipmaps: true, depthBuffer: false });
-    // the wheel hangs beside the hero, tilted; distance 1 / size on the sky
-    const W: Partial<Record<Outside, [number, number, number, number]>> = { earth: [34, 26, 4.2, 62], moon: [-34, 24, 4.6, 58], ring: [0, 4, 60, 0], saturn: [38, 22, 6, 64], dyson: [48, 12, 5, 60], nebula: [36, -8, 6.5, 66], aurora: [30, 30, 5.5, 60], galaxy: [-40, -10, 4.6, 64], hole: [40, 24, 7, 60],
+    // the turning one hangs beside the hero, tilted; distance 1 / size on the sky
+    const W: Partial<Record<Outside, [number, number, number, number]>> = { earth: [34, 26, 4.2, 62], moon: [-34, 24, 4.6, 58], saturn: [38, 22, 6, 64], dyson: [48, 12, 5, 60], nebula: [36, -8, 6.5, 66], aurora: [30, 30, 5.5, 60], galaxy: [-40, -10, 4.6, 64], hole: [40, 24, 7, 60],
       comet: [-42, -12, 6, 62], pulsar: [38, -8, 6, 64], ice: [-26, 30, 7, 62], belt: [44, -12, 7, 66], protostar: [-32, 6, 6, 60], storm: [-40, 10, 7, 62], binary: [2, -17, 6, 66], remnant: [40, -8, 6, 62], collision: [2, -20, 5.5, 68], wheel: [-8, 12, 2.6, 50], edge: [36, -12, 6, 64] };
     const ring = this.kind === 2;
-    const [az, el, far, tilt] = W[KINDS[this.kind]] ?? [0, -80, 60, 0], at = new Vector3(0, 0, -far).applyEuler(new Euler(el * rad, -az * rad, 0, 'YXZ')), e = new Euler(tilt * rad, -az * rad + 0.5, 0.35, 'YXZ');
+    const place = W[KINDS[this.kind]], [az, el, far, tilt] = place ?? [0, -80, 60, 0], look = new Euler(el * rad, -az * rad, 0, 'YXZ'), at = new Vector3(0, 0, -far).applyEuler(look), wide = Twin.zoom(far);
+    const pose = new Quaternion().setFromEuler(new Euler(tilt * rad, -az * rad + 0.5, 0.35, 'YXZ')).multiply(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), Math.PI / 2));
     const ship = (x: number, y: number, w: number) => { const v = new Vector3(0, 0, -1).applyEuler(new Euler(y * rad, -x * rad, 0, 'YXZ')); return new Vector4(v.x, v.y, v.z, w); };
     this.uniforms = {
       uTime: shared.uTime, uTop: { value: new Color(t.sky.top).multiplyScalar(k) }, uBottom: { value: new Color(t.sky.bottom).multiplyScalar(k) }, uSunAt: { value: sun }, uSunTint: { value: new Color(t.sun?.color ?? '#000') },
       uOpenAir: { value: def.openWorld ? 1 : 0 }, uLook: { value: 3 }, uSpace: { value: this.cube.texture }, uSprites: { value: this.sprites.texture }, uFrame: { value: new Matrix3().setFromMatrix4(frame) }, uKind: { value: this.kind },
-      uWheelAt: { value: at }, uWheelX: { value: new Vector3(1, 0, 0).applyEuler(e) }, uWheelY: { value: new Vector3(0, 1, 0).applyEuler(e) },
+      uWheelAt: { value: place ? at.clone().normalize() : new Vector3() }, uWheelX: { value: new Vector3(wide, 0, 0).applyEuler(look) }, uWheelY: { value: new Vector3(0, wide, 0).applyEuler(look) },
       uShips: { value: ring ? [ship(0, 0, 0), ship(0, 0, 0), ship(0, 0, 0)] : this.kind === 5 ? [ship(-14, 5, 0.26), ship(24, 15, 0.10), ship(-38, 20, 0.055)] : this.kind === 10 ? [ship(-20, -14, 0.17), ship(24, 24, 0.07), ship(-34, 26, 0.04)] : [ship(-20, 9, 0.045), ship(16, 14, 0.03), ship(30, 5, 0.018)] },
       uMark: { value: this.kind === 11 ? ship(3, 13, 1) : ship(17, -29, 0.80) },
-      uFlashAt: { value: new Vector4() }, uFlash: { value: new Vector4() }, uStreak: { value: new Vector4() }, uStreakA: { value: new Vector3() }, uStreakB: { value: new Vector3() }, uWheelOn: { value: 9 },
+      uFlashAt: { value: new Vector4() }, uFlash: { value: new Vector4() }, uStreak: { value: new Vector4() }, uStreakA: { value: new Vector3() }, uStreakB: { value: new Vector3() },
     };
+    this.twin = new Twin(KINDS[this.kind], this.light, this.sunC, this.cube.texture, place ? { at, pose } : null); this.steps = TILES + this.twin.steps;
   }
+  /** the rooms get a golden sun; worlds outside keep their own colours */
+  private get sunC() { return new Color(this.def.theme.sun?.color ?? '#fff').lerp(new Color(1, 1, 1), 0.6); }
   /** loads that wait for the picture; a Sky that shows it sets `shown` and disposes it */
   users = 0; shown = false;
   private step = 0; private job: { scene: Scene; cam: OrthographicCamera; mesh: Mesh; quad: BufferGeometry; mats: ShaderMaterial[]; u: { uTile: { value: Vector4 }; uFace: { value: number }; uSize: { value: number } } } | null = null;
   private lacks(gl: WebGLRenderer) { return !(gl.properties.get(this.cube) as { __webglFramebuffer?: unknown }).__webglFramebuffer; }
   /** Called before anything that looks outside is drawn: moves the event on, and paints at once what is still missing (all of it after a lost context). */
-  ready(gl: WebGLRenderer) { this.happen(shared.uTime.value); if (this.lacks(gl)) this.step = 0; if (this.step < STEPS) this.advance(gl, STEPS); }
+  ready(gl: WebGLRenderer) { this.happen(shared.uTime.value); if (this.lacks(gl)) this.step = 0; if (this.step < this.steps) this.advance(gl, this.steps); }
+  /** Once per frame, before anything is drawn: the station turns */
+  live(gl: WebGLRenderer) { if (this.step === this.steps && !this.lacks(gl)) this.twin.live(gl, shared.uTime.value, this.lights, this.sprites); }
   /** Paints a few tiles per frame, as many as the GPU finishes within one. A GPU that would need more than seven seconds gets a smaller picture. */
   async paint(gl: WebGLRenderer, stale: () => boolean) {
     const ctx = gl.getContext() as WebGL2RenderingContext;
-    if (this.step === STEPS && !this.lacks(gl)) return;
-    const j = this.open(), keep = gl.getRenderTarget(), face = gl.getActiveCubeFace(), mip = gl.getActiveMipmapLevel(), jobs = j.mats.map((m, i) => { j.mesh.material = m; gl.setRenderTarget(i ? this.sprites : this.cube); return gl.compileAsync(j.scene, j.cam); }); gl.setRenderTarget(keep, face, mip); await Promise.all(jobs);
+    if (this.step === this.steps && !this.lacks(gl)) return;
+    const j = this.open(), keep = gl.getRenderTarget(), face = gl.getActiveCubeFace(), mip = gl.getActiveMipmapLevel(), jobs = j.mats.map((m, i) => { j.mesh.material = m; gl.setRenderTarget(i ? this.sprites : this.cube); return gl.compileAsync(j.scene, j.cam); }); const twin = this.twin.compile(gl, this.cube); gl.setRenderTarget(keep, face, mip); await Promise.all([...jobs, twin]);
     // the next batch goes out when the GPU has finished the last, so the loading picture finds its place in between. Browsers tell that about once
     // per frame: an answer within a frame and a half means there was room for more, one after more than two that the batch was too big
     const start = performance.now(), nap = () => new Promise<void>((r) => setTimeout(r, 1)); let n = 2;
-    while (this.step < STEPS && !stale() && !ctx.isContextLost()) {
-      const t = performance.now(); this.advance(gl, n); const fence = ctx.fenceSync(ctx.SYNC_GPU_COMMANDS_COMPLETE, 0); ctx.flush(); if (!fence) return;
+    while (this.step < this.steps && !stale() && !ctx.isContextLost()) {
+      const t = performance.now(); this.advance(gl, this.step < TILES ? Math.min(n, TILES - this.step) : 1); const fence = ctx.fenceSync(ctx.SYNC_GPU_COMMANDS_COMPLETE, 0); ctx.flush(); if (!fence) return;
       do await nap(); while (!ctx.isContextLost() && ctx.clientWaitSync(fence, 0, 0) === ctx.TIMEOUT_EXPIRED); ctx.deleteSync(fence);
       const now = performance.now(), took = now - t, spent = now - start; n = took < 26 ? Math.min(n * 2, 12) : took > 38 ? Math.max(1, n >> 1) : n;
-      if (this.size > 1024 && this.step < STEPS && spent > 1500 && spent / this.step * STEPS > 7000) { this.size = j.u.uSize.value = 1024; this.cube.setSize(1024, 1024); this.step = 0; }
+      if (this.size > 1024 && this.step < TILES && spent > 1500 && spent / this.step * TILES > 7000) { this.size = j.u.uSize.value = 1024; this.cube.setSize(1024, 1024); this.step = 0; }
     }
   }
   private open() {
     if (this.job) return this.job; const quad = new BufferGeometry(); quad.setAttribute('position', new BufferAttribute(new Float32Array([0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0]), 3)); quad.setIndex([0, 1, 2, 0, 2, 3]);
-    const u = { uTile: { value: new Vector4(0, 0, 1, 1) }, uFace: { value: 0 }, uSize: { value: this.size }, uL: { value: this.light }, uSunC: { value: new Color(this.def.theme.sun?.color ?? '#fff').lerp(new Color(1, 1, 1), 0.6) } }; // the rooms get a golden sun; worlds outside keep their own colours
+    const u = { uTile: { value: new Vector4(0, 0, 1, 1) }, uFace: { value: 0 }, uSize: { value: this.size }, uL: { value: this.light }, uSunC: { value: this.sunC } };
     const mats = [this.kind, 99].map((kind) => new ShaderMaterial({ vertexShader: VERT, fragmentShader: SCENES, uniforms: u, defines: { KIND: kind }, depthTest: false, depthWrite: false, blending: NoBlending, toneMapped: false }));
     const mesh = new Mesh(quad, mats[0]), scene = new Scene(); mesh.frustumCulled = false; scene.add(mesh); return this.job = { scene, cam: new OrthographicCamera(), mesh, quad, mats, u };
   }
   private advance(gl: WebGLRenderer, n: number) {
     const { scene, cam, mesh, mats, u } = this.open(), ctx = gl.getContext();
     const keep = gl.getRenderTarget(), face = gl.getActiveCubeFace(), mip = gl.getActiveMipmapLevel(), auto = gl.autoClear, reset = gl.info.autoReset; gl.autoClear = false; gl.state.buffers.color.setMask(true); ctx.colorMask(true, true, true, true);
-    for (; n > 0 && this.step < STEPS; n--, this.step++) {
+    for (; n > 0 && this.step < this.steps; n--, this.step++) {
+      if (this.step >= TILES) { this.twin.step(gl, this.step - TILES, this.cube, this.sprites); ctx.flush(); continue; }
       const k = this.step % (N * N), f = Math.floor(this.step / (N * N)), last = f === 6; mesh.material = mats[last ? 1 : 0];
       // in tiles, so that a slow GPU is never busy for so long that the system stops it; mipmaps after the last one
-      this.cube.texture.generateMipmaps = this.step === STEPS - 2; u.uFace.value = f; if (last) u.uTile.value.set(0, 0, 1, 1); else u.uTile.value.set(k % N, Math.floor(k / N), k % N + 1, Math.floor(k / N) + 1).divideScalar(N);
+      this.cube.texture.generateMipmaps = this.step === FACES - 1; u.uFace.value = f; if (last) u.uTile.value.set(0, 0, 1, 1); else u.uTile.value.set(k % N, Math.floor(k / N), k % N + 1, Math.floor(k / N) + 1).divideScalar(N);
       if (last) gl.setRenderTarget(this.sprites); else gl.setRenderTarget(this.cube, f); gl.render(scene, cam); ctx.flush();
     }
-    gl.autoClear = auto; gl.info.autoReset = reset; gl.setRenderTarget(keep, face, mip); if (this.step === STEPS) this.close();
+    gl.autoClear = auto; gl.info.autoReset = reset; gl.setRenderTarget(keep, face, mip); if (this.step === this.steps) this.close();
   }
   private close() { const j = this.job; if (!j) return; for (const m of j.mats) m.dispose(); j.quad.dispose(); this.job = null; }
   private happen(time: number) {
-    const e = EVENTS[KINDS[this.kind]], U = this.uniforms, at = U.uFlashAt.value as Vector4, streak = U.uStreak.value as Vector4; at.w = streak.w = 0; U.uWheelOn.value = 9; if (!e) return;
+    const e = EVENTS[KINDS[this.kind]], U = this.uniforms, at = U.uFlashAt.value as Vector4, streak = U.uStreak.value as Vector4; at.w = streak.w = 0; this.lights = 9; if (!e) return;
     const t = ((time + e.every * 0.75) % e.every) / e.lasts; if (t >= 1) return; // the first one comes after a quarter of the pause
-    if (e.lights) { U.uWheelOn.value = t < 0.3 ? 1.03 - 1.06 * t / 0.3 : t < 0.45 ? -0.03 : -0.03 + 1.06 * (t - 0.45) / 0.55; return; }
+    if (e.lights) { this.lights = t < 0.3 ? 1.03 - 1.06 * t / 0.3 : t < 0.45 ? -0.03 : -0.03 + 1.06 * (t - 0.45) / 0.55; return; }
     const rise = e.rise ?? 0.5, k = t < rise ? smooth(0, rise, t) : (1 - smooth(rise, 1, t)) * (e.rise ? Math.exp(-1.5 * (t - rise)) : 1), A = this.p, a = e.add ?? [0, 0, 0], size = e.size * RAD;
     if (e.at === 'star') A.copy(this.star); else dirOf(e.at, A); if (e.to) A.lerp(dirOf(e.to, this.q), t).normalize();
     if (e.trail && e.to) { const g = Math.min(1, 6 * t, 6 * (1 - t)); (U.uStreakA.value as Vector3).copy(A); dirOf(e.to, this.q).sub(dirOf(e.at as Spot, this.r)).normalize(); (U.uStreakB.value as Vector3).copy(A).addScaledVector(this.q, -e.trail * RAD).normalize(); streak.set(a[0] * g, a[1] * g, a[2] * g, size); return; }
@@ -178,7 +182,7 @@ export class Space {
   private p = new Vector3(); private q = new Vector3(); private r = new Vector3();
   /** where the painter puts the star that is itself the sight (heroStar in space.glsl.ts) */
   private get star() { const L = this.light, kind = KINDS[this.kind]; return kind === 'binary' ? dirOf([-9.5, 3], this.q) : kind !== 'dyson' && (L.y > 0.62 || L.z > 0.2) ? dirOf([2, 9], this.q) : L; }
-  dispose() { this.close(); this.step = 0; this.shown = false; this.cube.dispose(); this.sprites.dispose(); if (made.get(this.def) === this) made.delete(this.def); }
+  dispose() { this.close(); this.step = 0; this.shown = false; this.cube.dispose(); this.sprites.dispose(); this.twin.dispose(); if (made.get(this.def) === this) made.delete(this.def); }
 }
 
 const made = new WeakMap<LevelDef, Space>();
