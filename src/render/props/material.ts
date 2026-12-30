@@ -55,9 +55,10 @@ export function propMaterial(data: IUniform<DataTexture | null>, o: PropMaterial
       .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
         vec4 pClip = part(${T_CLIP}), pPar = part(${T_PARAM}), pGlow = part(${T_GLOW}), pTint = part(${T_TINT});
         if (dot(vWp, pClip.xyz) + pClip.w < 0.) discard;
+        float cage = 0.;
         ${o.viewSpace ? '' : `if (uPeek > 0. && vViewPosition.z < 2.6) { float gone = 0.;
-          if (vHeld > .5) { vec3 h = abs(vOp); float mid = h.x + h.y + h.z - max(h.x, max(h.y, h.z)) - min(h.x, min(h.y, h.z)), low = min(h.x, min(h.y, h.z)); // corner blocks, light seams along the edges, frame, panels
-            gone = uPeek * (low > .285 ? 0. : mid > .27 ? (vMat.z > .3 ? 0. : .72) : vMat.z > .3 ? .78 : .87); }
+          if (vHeld > .5) { vec3 h = abs(vOp); float mid = h.x + h.y + h.z - max(h.x, max(h.y, h.z)) - min(h.x, min(h.y, h.z)), low = min(h.x, min(h.y, h.z)); // a cage: corner blocks, light seams, the outer edge of the frame and what hangs inside
+            cage = mid > .355 && low < .27 && vMat.z < .3 ? 1. : 0.; gone = max(h.x, max(h.y, h.z)) < .3 || low > .268 || mid > .355 ? 0. : smoothstep(.1, .7, uPeek); }
           else gone = uPeek * .94 * smoothstep(.2, .11, length(vViewPosition.xy) / vViewPosition.z);
           if (gone > 0. && fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(.06711056, .00583715)))) < gone) discard; }`}
         float burn = 0.;
@@ -74,7 +75,8 @@ export function propMaterial(data: IUniform<DataTexture | null>, o: PropMaterial
           else if (pat > 7.5) { float w = vnoise(pq * .55) * 2.2 + vnoise(pq * 1.7) * .6, a = abs(vnoise(pq * vec3(.42, .31, .42) + w) - .5), b = abs(vnoise(pq * vec3(.7, .95, .7) - w * .8 + 9.) - .5); diffuseColor.rgb *= .94 + .1 * vnoise(pq * .9); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.34, .31, .30), smoothstep(.035, .0, a) * .5); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.52, .34, .15), smoothstep(.018, .0, b) * .55); }
           else { mRough *= .75 + .5 * vnoise(pq * vec3(14., 14., .6)); }
         }`)
-      .replace('#include <roughnessmap_fragment>', `float grain = vnoise(vOp * 38.) * .5 + vnoise(vOp * 9.) * .5;
+      .replace('#include <roughnessmap_fragment>', `if (cage > 0.) { float g = smoothstep(.1, .7, uPeek); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.62, .36, .12), g); mMetal = mix(mMetal, 1., g); mRough = mix(mRough, .28, g); }
+        float grain = vnoise(vOp * 38.) * .5 + vnoise(vOp * 9.) * .5;
         float roughnessFactor = clamp(mRough * (.86 + .28 * grain), .05, 1.);`)
       .replace('#include <metalnessmap_fragment>', `float metalnessFactor = mMetal;`)
       .replace('#include <normal_fragment_maps>', `if (bump != 0. || pat > 2.5) { vec3 sx = dFdx(vViewPosition), sy = dFdy(vViewPosition); float unit = ${o.viewSpace ? '.01' : '.1'}; vec2 dh = vec2(dFdx(bump), dFdy(bump)) * unit;

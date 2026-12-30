@@ -84,7 +84,7 @@ export class Viewmodel {
   constructor(private world: WorldView, private stat: StaticWorld) { this.set.build(this.root); this.root.userData.muzzle = this.muzzle; }
   onEvents(ev: SimEvent[]) { for (const x of ev) {
     if (x.t === 'shoot') { this.last = x.rift; this.flash[x.rift] = 1; this.level[x.rift] = .22; this.kickV += 3.2; this.spinTo += (x.rift === 'a' ? 1 : -1) * Math.PI * (this.look === 'tidal' ? 2 / 3 : .5); this.readV += this.look === 'tidal' ? 9 : 0; this.fail = x.ok ? 0 : 1; this.openV += 26; this.whirl += 34; }
-    else if (x.t === 'land') this.kickV -= Math.min(2, x.speed * .12); else if (x.t === 'grab') this.kickV += .6; else if (x.t === 'useFail') this.fail = 1;
+    else if (x.t === 'land') this.kickV -= Math.min(4, x.speed * .12 + Math.max(0, x.speed - 10) * .16); else if (x.t === 'grab') this.kickV += .6; else if (x.t === 'useFail') this.fail = 1;
     else if (x.t === 'riftPass' && x.who === 'player') this.readV += 4;
   } }
   update(dt: number, camera: PerspectiveCamera) {

@@ -28,7 +28,7 @@ const tr = (x: number, y: number, z: number) => L.makeTranslation(x, y, z);
 const damp = (a: number, b: number, k: number, dt: number) => b + (a - b) * Math.exp(-k * dt);
 const ease = (t: number) => t * t * (3 - 2 * t);
 /** idle amber (vermilion in ink) -> active mint */
-const sigC = COL.amber.clone(), IDLE = COL.amber.clone(), EMBER = COL.amber.clone().set('#ffa01c'), CREAM = COL.amber.clone().set('#ffe2b4');
+const RUN = COL.amber.clone(), sigC = COL.amber.clone(), IDLE = COL.amber.clone(), EMBER = COL.amber.clone().set('#ffa01c'), CREAM = COL.amber.clone().set('#ffe2b4');
 const signal = (t: number): Color => sigC.copy(IDLE).lerp(COL.mint, t);
 const vec = (a: readonly number[]) => new Vector3(a[0], a[1], a[2]);
 
@@ -110,11 +110,11 @@ class Props implements PropsWorld {
       const h = Math.min(dt, .033); w3.copy(e.vel).sub(lv); lv.copy(e.vel); if (last.distanceToSquared(cp) > 4) w3.set(0, 0, 0); last.copy(cp);
       hv.addScaledVector(v.copy(e.down).sub(hang), 90 * h).addScaledVector(w3, -.55).multiplyScalar(Math.exp(-5 * h)); hang.addScaledVector(hv, h).normalize();
       press = damp(press, this.pressing(e, cp) ? 1 : 0, 10, dt); const turned = e.down.y > -.9 ? 1 : 0;
-      const x = this.straddle(cp, .72), c = signal(lens ? e.t : press), k = (lens ? 1.2 + 2.6 * e.t : 1 + press * 2.6) * lit, hl = this.hl(e);
+      const x = this.straddle(cp, .72), c = signal(lens ? e.t : press), k = (lens ? 1.2 + 2.6 * e.t : 1 + press * 2.6) * lit, caged = lit > 1 && this.world.player.holding === e.id, hl = this.hl(e);
       if (++tick > 5) { tick = 0; for (const s of sets) for (const p of s) p.light(this.stat, cp.x, cp.y, cp.z); }
       if (lens) mb.copy(m); else { twist += dt * .2; if (turned) this.fx.glow(cp, COL.amber, .55, 0, .5); mb.compose(w3.copy(cp).addScaledVector(hang, -.05), q.setFromUnitVectors(DOWN, hang).multiply(q2.setFromAxisAngle(UP, twist)), one); }
       for (let i = 0; i < 2; i++) { const show = i === 0 || !!x; for (let j = 0; j < 2; j++) { const p = sets[i][j]; p.show(show); if (!show) continue; const mm = j ? mb : m;
-        p.set(i ? M.multiplyMatrices(x!.map, mm) : mm).clip(x ? (i ? x.out : x.in) : null).param(hl).glow(c, j && !lens ? k * lit * 1.4 + turned * 3.2 : k); } }
+        p.set(i ? M.multiplyMatrices(x!.map, mm) : mm).clip(x ? (i ? x.out : x.in) : null).param(hl).glow(c, j && !lens ? (k * lit * 1.4 + turned * 3.2) * (caged ? .3 : 1) : k); } }
       if (lens) this.beam(e, cp);
       const d = this.ground(cp, e.down) - CUBE / 2; if (d < 3.5) this.fx.shadow(v.copy(cp).addScaledVector(e.down, d + CUBE / 2), w3.copy(e.down).negate(), .62 + d * .18, .8 * (1 - d / 3.5));
     });
@@ -238,14 +238,20 @@ class Props implements PropsWorld {
     });
   }
   protected exit(e: EntityState) {
-    const m = this.mount(e), sh = this.add('exit.shell', e, 1.2), halo = this.add('exit.halo', e, 1.2), l = this.add('exit.door', e, 1.2), r = this.add('exit.door', e, 1.2); let a = 0; for (const p of [sh, l, r]) p.boost(.3);
+    const m = this.mount(e), sh = this.add('exit.shell', e, 1.2), halo = this.add('exit.halo', e, 1.2), l = this.add('exit.door', e, 1.2), r = this.add('exit.door', e, 1.2); let a = 0, rode = 0, burst = 0, was = e.on; for (const p of [sh, l, r]) p.boost(.3);
     // a column of light over the roof makes the goal readable across the biggest rooms
     const up = new Vector3(0, 1, 0).applyQuaternion(e.quat), z = new Vector3(0, 0, 1).applyQuaternion(e.quat), roof = e.pos.clone().addScaledVector(up, 3.45).addScaledVector(z, .5), free = this.ground(roof, up, 40), h = free > 39 ? 0 : free, open = this.world.level.isSolid(Math.floor(roof.x), Math.floor(roof.y), Math.floor(roof.z)), base = open ? e.pos.clone().addScaledVector(up, 3.3).addScaledVector(z, 1.6) : roof;
     const high = open ? this.ground(base, up, 40) : h, top = base.clone().addScaledVector(up, Math.min(high || 16, 22)), lamp = base.clone().addScaledVector(up, .15), sill = e.pos.clone().addScaledVector(z, 2.1);
-    this.on((dt) => { const t = ease(e.t), c = signal(t); a += dt * (.15 + e.t * .8); sh.glow(c, 2.4 + 1.6 * t); halo.set(M.copy(m).multiply(tr(0, 3.02, 0)).multiply(L.makeRotationY(a))).glow(c, 2 + 2 * t);
+    const ring = [[-.93, -.95], [.93, -.95], [.93, .9], [-.93, .9]].map(() => new Vector3()), at = [[-.93, -.95], [.93, -.95], [.93, .9], [-.93, .9]];
+    this.on((dt) => {
+      // unlocked: the column flares up and calms down again. In the lift: the drawn doors close (the solid one stays open), the halo brightens and light runs up the cabin
+      if (e.on && !was && this.world.time > .3) burst = 1; was = e.on; burst = Math.max(0, burst - dt / 1.2); const b = burst * burst * (3 - 2 * burst);
+      if (this.world.complete && e.on && e.pos.distanceToSquared(this.world.player.pos) < 12) rode += dt; const shut = ease(Math.min(1, rode / .6)), up1 = Math.min(1, rode / .8);
+      const lit = ease(e.t), t = lit * (1 - shut), c = signal(lit); a += dt * (.15 + e.t * .8 + shut * 5); sh.glow(c, 2.4 + 1.6 * lit + 2.5 * b + 2 * up1); halo.set(M.copy(m).multiply(tr(0, 3.02, 0)).multiply(L.makeRotationY(a))).glow(c, 2 + 2 * lit + 5 * b + 5 * up1);
+      if (rode > 0) for (let i = 0; i < 3; i++) { const h = (rode - i * .16) / .6; if (h <= 0 || h >= 1) continue; const f = Math.sin(h * Math.PI); at.forEach(([x, z1], j) => ring[j].set(x, .1 + 2.75 * h, z1).applyMatrix4(m)); w3.set(0, 0, 0); for (let j = 0; j < 4; j++) this.fx.laser(ring[j], ring[(j + 1) % 4], RUN.copy(c).multiplyScalar(.9 * f), .07); }
       const k = 1 - .74 * t; l.set(M.copy(m).multiply(tr(t * 1.01, 0, 1.0)).multiply(L.makeScale(k, 1, 1))).glow(c, 3); r.set(M.copy(m).multiply(tr(-t * 1.01, 0, 1.0)).multiply(L.makeRotationY(Math.PI)).multiply(L.makeScale(k, 1, 1))).glow(c, 3);
-      const pulse = .85 + .15 * Math.sin(this.time * 1.7); this.fx.column(base, top, c, .9, (.32 + .75 * t) * pulse); this.fx.glow(lamp, c, .9 + .5 * t, 0, .35 + .5 * t);
-      if (t > .02) this.fx.spill(sill, up, 1.9, .16 * t); });
+      const pulse = .85 + .15 * Math.sin(this.time * 1.7); if (b > 0) signal(1); /* the flare is mint from its first frame */ this.fx.column(base, top, c, .9 * (1 + 2 * b), (.32 + .75 * lit) * pulse * (1 + 2 * b)); this.fx.glow(lamp, c, .9 + .5 * lit + 2.6 * b, 0, .35 + .5 * lit + b);
+      if (t > .02) this.fx.spill(sill, up, 1.9 + 1.4 * b, (.16 + .2 * b) * t); });
   }
   protected prop(e: EntityState<DefOf<'prop'>>) {
     const n = resolveModel(e.def.model); // things that stand on a floor stand on any side: `dir` is their up
@@ -300,6 +306,10 @@ class Props implements PropsWorld {
     const by = new Map(es.map((e) => [e.id, e])), makers = es.filter((e) => ['button', 'pedestal', 'receiver', 'relay'].includes(e.type)), used = new Set<string>();
     const ids = (x: string | undefined, seen = new Set<string>()): string[] => !x ? [] : [...new Set((x.match(/[A-Za-z_]\w*/g) ?? []).flatMap((id) => { if (seen.has(id)) return []; seen.add(id); const e = by.get(id); if (!e) return []; if (e.type === 'latch') return ids((e.def as DefOf<'latch'>).set, seen); return makers.includes(e) ? [id] : []; }))];
     const users = es.flatMap((e) => { const k = ids((e.def as { when?: string }).when); return k.length && ['door', 'laser', 'bridge', 'funnel', 'pad', 'dropper', 'exit'].includes(e.type) ? [{ e, k }] : []; }); users.forEach((u) => u.k.forEach((i) => used.add(i)));
+    for (const e of es) { // a switch sends a light to what it works (see runs)
+      if (!['door', 'laser', 'bridge', 'funnel', 'pad', 'dropper', 'exit', 'mover', 'field', 'plumb'].includes(e.type)) continue; const d = e.def as { when?: string; box?: { min: [number, number, number]; max: [number, number, number] } };
+      const to = d.box ? vec(d.box.min).add(vec(d.box.max)).multiplyScalar(.5) : e.type === 'exit' ? new Vector3(0, 3.1, .9).applyMatrix4(this.mount(e)) : e.pos;
+      for (const id of ids(d.when)) { const l = this.works.get(id) ?? []; if (l.length < 4 && by.get(id)!.type !== 'relay') l.push(to); this.works.set(id, l); } }
     if (used.size < 2) return; // one producer needs no telling apart
     const index = new Map(makers.filter((m) => used.has(m.id)).map((m, i) => [m.id, i % GLYPHS]));
     const mark = (src: EntityState, m: Matrix4) => { const i = index.get(src.id)!, p = this.set.add(define(`glyph.${i}`, () => glyph(i))); v.set(0, 0, .3).applyMatrix4(m); p.set(m).light(this.stat, v.x, v.y, v.z); this.on(() => { p.glow(signal(src.on ? 1 : 0), src.on ? 3.2 : 1.5); }); };
@@ -322,6 +332,15 @@ class Props implements PropsWorld {
     });
   }
 
+  private works = new Map<string, Vector3[]>(); private runs: { a: Vector3; b: Vector3; len: number; t: number; T: number }[] = [];
+  /** light that runs from a switch to the things it works: a bright head, a thread behind it, a flash where it arrives */
+  private run(dt: number) {
+    const c = signal(1);
+    for (let i = this.runs.length - 1; i >= 0; i--) { const r = this.runs[i]; r.t += dt; const k = r.t / r.T, out = Math.max(0, (r.t - r.T) / .45); if (out >= 1) { this.runs.splice(i, 1); continue; }
+      const h = Math.min(1, k * k * (1.6 - .6 * k)), tail = Math.max(0, h - 9 / r.len) * (1 - out) + out; v.lerpVectors(r.a, r.b, h); w3.lerpVectors(r.a, r.b, Math.min(tail, h)); const f = 1 - out;
+      if (h - tail > .001) this.fx.laser(w3, v, RUN.copy(c).multiplyScalar(1.3 * f), .11); this.fx.glow(v, c, k < 1 ? .55 : .8 + 1.8 * out, 0, (k < 1 ? 1.2 : 1.6) * f * f); }
+  }
+
   // ---- frame
   /** where the carried cube sits in the player's own eye, also when it is held through a rift: only that sight of it turns see-through */
   private carried(camera: PerspectiveCamera) {
@@ -337,7 +356,7 @@ class Props implements PropsWorld {
     for (let i = this.tracers.length - 1; i >= 0; i--) { const s = this.tracers[i]; s.t -= dt; if (s.t <= 0) { this.tracers.splice(i, 1); continue; } this.fx.laser(s.a, s.b, COL.amber, .07 * s.t / .08); this.fx.glow(s.b, COL.amber, .25, 2); this.fx.glow(s.a, COL.amber, .35, 1); }
     let key = ''; for (const p of this.plumbs) key += (p.e.def as DefOf<'plumb'>).when && !p.e.on ? '0' : '1';
     if (key !== this.plumbKey) { this.plumbKey = key; this.fx.setPlumbs(() => this.plumbs.forEach((p, i) => { if (key[i] === '1') this.fx.plumb(p.min, p.size, p.down, p.n, i); })); }
-    this.carried(camera); this.avatar.update(dt, this.fx, this.straddle, this.ground); this.fx.end(); this.vm.update(dt, camera);
+    this.run(dt); this.carried(camera); this.avatar.update(dt, this.fx, this.straddle, this.ground); this.fx.end(); this.vm.update(dt, camera);
   }
   private free: Part[][] = [];
   onEvents(ev: SimEvent[]) {
@@ -347,6 +366,7 @@ class Props implements PropsWorld {
       else if (x.t === 'spawn') this.dropAt.get(x.id)?.();
       else if (x.t === 'shot') this.tracers.push({ a: x.from.clone(), b: x.to.clone(), t: .08 });
       else if (x.t === 'dissolve') this.burn(x.id, x.pos);
+      else if (x.t === 'signal' && x.on && this.world.time > .3) for (const b of this.works.get(x.id) ?? []) { const a = new Vector3(0, 0, x.type === 'pedestal' ? 1.1 : .25).applyQuaternion(this.world.entities.get(x.id)!.quat).add(x.pos), len = Math.max(.5, a.distanceTo(b)); if (this.runs.length < 12) this.runs.push({ a, b, len, t: 0, T: Math.min(.9, .3 + len / 70) }); }
     }
   }
   private burnPool = new PartSet(); private burnReady = false;

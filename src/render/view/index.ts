@@ -97,7 +97,7 @@ export class GameView implements View {
     for (const o of hidden) o.visible = false;
     if (stale()) return;
     this.render(0); this.warmUp(s); // uploads geometry and textures behind the loading screen
-    this.fadeIn = 1; this.deadT = -1; this.passT = this.turnT = 9; this.speed = this.trauma = 0;
+    this.fadeIn = 1; this.deadT = -1; this.passT = this.turnT = 9; this.speed = this.trauma = this.dip = this.dipV = 0;
     say(1, 'ready');
   }
 
@@ -140,6 +140,7 @@ export class GameView implements View {
     if (sh > 1e-5) { const a = time * 23; this.quat.multiply(this.shake.setFromAxisAngle(this.axis.set(Math.sin(a * 1.1), Math.sin(a * 1.31 + 2), Math.sin(a * 0.93 + 4) * 0.7), sh)); }
     const fov = Math.min(120, this.fov + 8 * this.speed * this.motion);
     if (Math.abs(this.camera.fov - fov) > 1e-3) { this.camera.fov = fov; this.camera.updateProjectionMatrix(); }
+    if (this.dip || this.dipV) { for (let t = dt; t > 0; t -= 0.01) { const h = Math.min(t, 0.01); this.dipV -= (196 * this.dip + 16.8 * this.dipV) * h; this.dip += this.dipV * h; } if (Math.abs(this.dip) + Math.abs(this.dipV) < 1e-4) this.dip = this.dipV = 0; this.quat.multiply(this.shake.setFromAxisAngle(this.axis.set(1, 0, 0), -this.dip * this.motion)); }
     this.place(this.eye, this.quat);
 
     s.stat.update(time, world.rifts); s.props.update(dt, this.camera); s.rifts.update(dt, time, world.rifts); s.parts.update();
@@ -170,6 +171,8 @@ export class GameView implements View {
     f.fade = Math.max(this.fadeIn * this.fadeIn * (3 - 2 * this.fadeIn), dead ? Math.min(1, Math.max(0, this.deadT - 0.15) / 0.55) : 0);
   }
 
+  /** nod of the head after a hard landing: a spring on the pitch, radians. Rotation only */
+  private dip = 0; private dipV = 0;
   private tip = new Vector3(); private sunAt = new Vector3();
   /** The tool is drawn with its own field of view: find the point of the world that covers its muzzle on screen. */
   private muzzle(s: Stage): Vector3 | null {
@@ -184,8 +187,8 @@ export class GameView implements View {
     for (const e of ev) {
       if (e.t === 'riftPass' && e.who === 'player') this.passT = 0;
       else if (e.t === 'gravity') this.turnT = 0;
-      else if (e.t === 'respawn') { this.fadeIn = 1; this.trauma = 0; }
-      else if (e.t === 'land') this.trauma = Math.max(this.trauma, Math.min(0.8, (e.speed - 7) / 24));
+      else if (e.t === 'respawn') { this.fadeIn = 1; this.trauma = this.dip = this.dipV = 0; }
+      else if (e.t === 'land') { if (e.speed > 12) this.dipV = (3 + Math.min(2, (e.speed - 12) / 6)) * Math.PI / 180 * 28; this.trauma = Math.max(this.trauma, Math.min(0.8, (e.speed - 7) / 24)); }
       else if (e.t === 'launch' && e.who === 'player') this.trauma = Math.max(this.trauma, 0.55);
       else if (e.t === 'bounce' && e.who === 'player') this.trauma = Math.max(this.trauma, 0.4);
       else if (e.t === 'hurt') this.trauma = Math.max(this.trauma, 0.5);
