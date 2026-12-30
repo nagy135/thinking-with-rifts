@@ -860,7 +860,7 @@ export class World implements WorldView {
 
 const HOLE = 1.2, q1 = new Quaternion(), q2 = new Quaternion(), q3 = new Quaternion();
 const AXES = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]].map((a) => v3(a));
-const OFFSETS: [number, number][] = []; for (let i = -10; i <= 10; i++) for (let j = -10; j <= 10; j++) OFFSETS.push([i / 10, j / 10]); OFFSETS.sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
+const OFFSETS: [number, number][] = []; for (let i = -12; i <= 12; i++) for (let j = -12; j <= 12; j++) OFFSETS.push([i / 10, j / 10]); OFFSETS.sort((a, b) => Math.hypot(...a) - Math.hypot(...b));
 const inBox = (b: Box, p: Vector3, g: number) => p.x > b.min[0] - g && p.x < b.max[0] + g && p.y > b.min[1] - g && p.y < b.max[1] + g && p.z > b.min[2] - g && p.z < b.max[2] + g;
 function distSeg(p: Vector3, a: Vector3, b: Vector3) { const d = b.clone().sub(a), L = d.lengthSq(), t = L ? clamp(p.clone().sub(a).dot(d) / L, 0, 1) : 0; return a.clone().addScaledVector(d, t).distanceTo(p); }
 function segSeg(p1: Vector3, q1: Vector3, p2: Vector3, q2: Vector3) {

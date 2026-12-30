@@ -18,7 +18,7 @@ function sittingRoom(b: LevelBuilder, at: (h: number, a: number, d: number) => V
 
 const def: LevelDef = {
   id: 'l15', index: 15, title: 'Keepsake', tagline: 'Rifts do not have feelings. They do, regrettably, have memories.',
-  theme: ACT4, size: [96, 42, 46], riftGravity: true, spawn: { pos: [4.5, 16, 14.5], yaw: 257 }, par: { time: 100, rifts: 5 },
+  theme: ACT4, size: [96, 42, 46], riftGravity: true, spawn: { pos: [4.5, 16, 14.5], yaw: 257 }, par: { time: 100, rifts: 4 },
   hints: [
     'Put a rift on the same framed patch twice, once standing on the ground and once standing on a wall. Compare what it does to you.',
     'A rift on a wall gives you back the Down you had when you fired it. The exit is over the sitting room that hangs on the far wall. Which Down makes that wall a floor, and where can you stand to have it?',
@@ -44,7 +44,11 @@ const def: LevelDef = {
     b.paint('+x', [86, 31, 26], [87, 32, 36], 'glow').paint('-x', [91, 31, 26], [92, 32, 36], 'glow').paint('-y', [88, 31, 27], [90, 32, 35], 'glow').paint('-z', [86, 26, 35], [92, 32, 36], 'brass').paint('-x', [91, 26, 20], [92, 27, 26], 'glow').paint('-x', [91, 31, 20], [92, 32, 26], 'glow');
 
     // rifts: one patch in the floor, one in each wall. The white south walls stand behind the plumb curtains and are ordinary doors.
-    b.paint('+y', [3, 10, 21], [7, 11, 26], 'brass').paint('+y', [4, 10, 22], [6, 11, 25], 'ceramic');
+    // the one in the floor is a square of 2.7 m: a rift fits from every side, a second one next to it (2.8 m) does not
+    // (laid flush into the floor: a raised frame is a ledge to stand on for whoever comes out of it sideways)
+    b.carve([2, 9, 21], [8, 10, 26]); b.box([3.65, 9, 22.15], [6.35, 10, 24.85], 'ceramic');
+    for (const [x0, z0, x1, z1] of [[2.5, 21, 7.5, 22.15], [2.5, 24.85, 7.5, 26], [2.5, 22.15, 3.65, 24.85], [6.35, 22.15, 7.5, 24.85]]) b.box([x0, 9, z0], [x1, 10, z1], 'brass');
+    for (const x of [2, 7.5]) b.box([x, 9, 21], [x + 0.5, 10, 26], 'graphite');
     b.paint('+x', [2, 10, 28], [3, 14, 32], 'brass').paint('+x', [2, 10, 29], [3, 13, 31], 'ceramic');
     b.paint('+z', [51, 22, 10], [56, 27, 11], 'brass').paint('+z', [52, 23, 10], [55, 26, 11], 'ceramic').paint('+z', [52, 25, 10], [53, 26, 11], 'brass');
     // framed like every other patch here, and no taller than a wall in a room
