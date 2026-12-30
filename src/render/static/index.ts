@@ -74,6 +74,16 @@ function windowVolume(L: LevelBuilder, mesh: StaticMesh): Data3DTexture {
   return volume(d, nx, ny, nz, {});
 }
 
+/** A pane or grating that ends in the same plane as the post holding it ends inside the post instead: two faces in one plane flicker */
+function tucked(o: Obb, all: Obb[]): Obb {
+  const lo = [...o.aabb[0]], hi = [...o.aabb[1]]; if (!o.axis) return o;
+  for (const p of all) if (p.kind === 'box') for (let a = 0; a < 3; a++) {
+    const u = (a + 1) % 3, v = (a + 2) % 3, laps = (k: number) => Math.min(o.aabb[1][k], p.aabb[1][k]) - Math.max(o.aabb[0][k], p.aabb[0][k]) > 0.004; if (!laps(u) || !laps(v)) continue;
+    const by = Math.min(0.02, o.half[a] * 0.4);
+    if (Math.abs(p.aabb[1][a] - o.aabb[1][a]) < 0.015) hi[a] = Math.min(hi[a], p.aabb[1][a] - by); if (Math.abs(p.aabb[0][a] - o.aabb[0][a]) < 0.015) lo[a] = Math.max(lo[a], p.aabb[0][a] + by);
+  }
+  return { ...o, c: lo.map((x, i) => (x + hi[i]) / 2) as Vec3, half: lo.map((x, i) => (hi[i] - x) / 2) as Vec3 };
+}
 function boxGeometry(list: Obb[]): BufferGeometry {
   const pos: number[] = [], nor: number[] = [], rect: number[] = [], idx: number[] = [];
   for (const o of list) for (let f = 0; f < 6; f++) {
@@ -144,14 +154,16 @@ export const createStatic: CreateStatic = async (level, def, quality) => {
   const bob = def.id === 'l18' ? (o: Obb) => o.kind === 'panel' && o.c[1] > 11.9 && o.c[1] < 51.3 && Math.hypot(o.c[0] - 34, o.c[2] - 34) < 11.6 : undefined;
   for (const [mat, g] of buildGroups(mesh, current.look === 'meridian', bob)) {
     if (mat === 'void') continue;
-    const geo = new BufferGeometry(), a = (n: string, v: number[], s: number) => geo.setAttribute(n, new BufferAttribute(new Float32Array(v), s));
-    a('position', g.pos, 3); a('normal', g.nor, 3); a('aTan', g.tan, 3); a('aPat', g.uv, 2); a('aLm', g.lm, 2); geo.setIndex(g.idx);
-    const m = surfaceMaterial(mat, quality), o = new Mesh(geo, m); o.name = 'static-' + mat; o.matrixAutoUpdate = false; lit.push(m); group.add(o);
+    const attrs = Object.entries({ position: [g.pos, 3], normal: [g.nor, 3], aTan: [g.tan, 3], aPat: [g.uv, 2], aLm: [g.lm, 2], aBack: [g.back, 1] } as const).map(([n, [v, s]]) => [n, new BufferAttribute(new Float32Array(v), s)] as const);
+    const add = (idx: number[], dull: boolean) => { if (!idx.length) return; const geo = new BufferGeometry(); for (const [n, a] of attrs) geo.setAttribute(n, a); geo.setIndex(idx); const m = surfaceMaterial(mat, quality, undefined, dull), o = new Mesh(geo, m); o.name = 'static-' + mat; o.matrixAutoUpdate = false; lit.push(m); group.add(o); };
+    // in the station only floors, brass and glass are polished enough to mirror the room
+    if (current.look !== 'meridian' || mat === 'brass' || mat === 'trim') add(g.idx, false); else if (mat === 'plate' || mat === 'bob' || mat === 'glow') add(g.idx, true);
+    else { const floor: number[] = [], rest: number[] = []; for (let i = 0; i < g.idx.length; i += 3) (g.nor[g.idx[i] * 3 + 1] > 0.5 ? floor : rest).push(g.idx[i], g.idx[i + 1], g.idx[i + 2]); add(floor, false); add(rest, true); }
   }
   if (quality !== 'low') { const o = createShafts(mesh, level, def); if (o) group.add(o); }
   for (const kind of ['grate', 'glass'] as const) {
     const list = mesh.obbs.filter((o) => o.kind === kind); if (!list.length) continue;
-    const o = new Mesh(boxGeometry(list), kind === 'glass' ? glassMaterial(quality) : grateMaterial()); o.name = 'static-' + kind; o.renderOrder = kind === 'glass' ? 2 : 3; /* neither writes depth: a bar in front of glass must win, one behind it only loses a faint tint */ o.matrixAutoUpdate = false; group.add(o);
+    const o = new Mesh(boxGeometry(list.map((o) => tucked(o, mesh.obbs))), kind === 'glass' ? glassMaterial(quality) : grateMaterial()); o.name = 'static-' + kind; o.renderOrder = kind === 'glass' ? 2 : 3; /* neither writes depth: a bar in front of glass must win, one behind it only loses a faint tint */ o.matrixAutoUpdate = false; group.add(o);
   }
   // the first camera of a frame is the player's, all others look through rifts: there reflections reach less far
   let main: object | null = null; if (current.look === 'meridian') for (const o of group.children) o.onBeforeRender = (_r, _s, cam) => { main ??= cam; U.uSteps.value = cam === main ? 32 : 14; };

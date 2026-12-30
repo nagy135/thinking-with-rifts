@@ -220,12 +220,27 @@ export const isPlate = (q: Pick<Quad, 'mat' | 'w' | 'h'>) => q.mat === 'brass' &
 export const plateFields = (l: number) => Math.max(1, Math.round(l / 5));
 /** drawn as an opening to the outside instead of as a surface */
 export const isOpening = (q: Quad) => q.mat === 'void' || !!q.sky;
-export interface GroupData { pos: number[]; nor: number[]; tan: number[]; uv: number[]; lm: number[]; idx: number[] }
-const group = (): GroupData => ({ pos: [], nor: [], tan: [], uv: [], lm: [], idx: [] });
+export interface GroupData { pos: number[]; nor: number[]; tan: number[]; uv: number[]; lm: number[]; /** see BACK */ back: number[]; idx: number[] }
+const group = (): GroupData => ({ pos: [], nor: [], tan: [], uv: [], lm: [], back: [], idx: [] });
+/** Who wins where two surfaces share a plane: each step lies a hair further back in depth (never in place), or they flicker through each other from afar */
+export const BACK = { /* things: 0 to 1.5, see props/material.ts */ glow: 2, brass: 3, other: 4, grid: 5 } as const;
+const backOf = (q: Quad) => q.brush < 0 ? BACK.grid - (q.mat === 'glow' ? 0.5 : 0) : q.mat === 'glow' ? BACK.glow : q.mat === 'brass' ? BACK.brass : BACK.other;
+/** pieces of one kind that overlap in one plane take turns: each lies 2.5 mm and 0.4 of a step in front of the one before */
+function turns(quads: Quad[]): Map<Quad, number> {
+  const out = new Map<Quad, number>(), rows = new Map<string, { q: Quad; lo: Vec3; hi: Vec3 }[]>();
+  for (const q of quads) {
+    if (q.brush < 0) continue; const far = mad(mad(q.o, q.u, q.w), q.v, q.h), c = [q.o, far, mad(q.o, q.u, q.w), mad(q.o, q.v, q.h)], lo = [0, 1, 2].map((i) => Math.min(...c.map((p) => p[i]))) as Vec3, hi = [0, 1, 2].map((i) => Math.max(...c.map((p) => p[i]))) as Vec3;
+    const plane = Math.round(dot(q.o, q.n) * 200), id = (d: number) => `${backOf(q)} ${q.n.map((x) => Math.round(x * 500)).join()} ${plane + d}`, used = new Set<number>();
+    for (const d of [-1, 0, 1]) for (const o of rows.get(id(d)) ?? []) if ([0, 1, 2].every((i) => Math.min(hi[i], o.hi[i]) - Math.max(lo[i], o.lo[i]) > (Math.abs(q.n[i]) > 0.999 ? -0.01 : 0.004))) used.add(out.get(o.q) ?? 0);
+    let turn = 0; while (used.has(turn) && turn < 2) turn++; if (turn) out.set(q, turn);
+    const k = id(0); let row = rows.get(k); if (!row) rows.set(k, row = []); row.push({ q, lo, hi });
+  }
+  return out;
+}
 
-function pushQuad(g: GroupData, c: Vec3[], n: Vec3, t: Vec3, uv: [number, number][], lm: [number, number][]) {
+function pushQuad(g: GroupData, c: Vec3[], n: Vec3, t: Vec3, uv: [number, number][], lm: [number, number][], back: number) {
   const b = g.pos.length / 3;
-  for (let i = 0; i < 4; i++) { g.pos.push(...c[i]); g.nor.push(...n); g.tan.push(...t); g.uv.push(...uv[i]); g.lm.push(...lm[i]); }
+  for (let i = 0; i < 4; i++) { g.pos.push(...c[i]); g.nor.push(...n); g.tan.push(...t); g.uv.push(...uv[i]); g.lm.push(...lm[i]); g.back.push(back); }
   g.idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
 }
 
@@ -252,7 +267,7 @@ export function buildGroups(m: StaticMesh, plates = false, bob?: (o: Obb) => boo
     if (q.brush !== f.brush || isPlate(q)) continue; const s = dot(q.n, c.level === 'u' ? f.v : f.u); if (Math.abs(s) < 0.99) continue;
     const H = f[c.level], W = c.level === 'u' ? f.w : f.h, e = s > 0 ? 1 : 0, level = Math.abs(dot(q.u, H)) > 0.99 ? 'u' : 'v', [a, b] = dot(q[level], H) > 0 ? [c.at[e], c.at[2 + e]] : [W - c.at[2 + e], W - c.at[e]]; cuts.set(q, { level, at: [a, a, b, b], cut: [false, false] });
   }
-  const ofBob = m.obbs.map((o) => !!bob?.(o));
+  const turn = turns(m.quads), ofBob = m.obbs.map((o) => !!bob?.(o));
   const hidden = (q: Quad) => faces.some((f) => { const c = f.brush === q.brush && cuts.get(f); if (!c) return false; const s = dot(q.n, f[c.level]); return s > 0.99 ? c.cut[1] : s < -0.99 && c.cut[0]; }); // the side a cut plate turned to its neighbour
   for (const q of m.quads) {
     if (isOpening(q)) continue;
@@ -264,10 +279,10 @@ export function buildGroups(m: StaticMesh, plates = false, bob?: (o: Obb) => boo
     const c: Vec3[] = [], uv: [number, number][] = [], lm: [number, number][] = [];
     for (const [a, b] of [[0, 0], [1, 0], [1, 1], [0, 1]]) {
       let x = a ? q.w + E : -E, y = b ? q.h + E : -E; if (cut) { if (cut.level === 'u') x = cut.at[a * 2 + b] + (a ? E : -E); else y = cut.at[b * 2 + a] + (b ? E : -E); }
-      c.push(mad(mad(q.o, q.u, x), q.v, y)); uv.push(edge ? [0.5, 0.5] : plate ? [x * su, y * sv] : lamp ? [q.w < 0.7 ? 0.6 : q.pu + x, q.h < 0.7 ? 0.6 : q.pv + y] : [q.pu + x, q.pv + y]);
+      c.push(mad(mad(mad(q.o, q.u, x), q.v, y), q.n, 0.0025 * (turn.get(q) ?? 0))); uv.push(edge ? [0.5, 0.5] : plate ? [x * su, y * sv] : lamp ? [q.w < 0.7 ? 0.6 : q.pu + x, q.h < 0.7 ? 0.6 : q.pv + y] : [q.pu + x, q.pv + y]);
       lm.push(q.mat === 'glow' ? [x / q.w, y / q.h] : [(q.lx + x / q.w * q.lw) / m.atlasW, (q.ly + y / q.h * q.lh) / m.atlasH]);
     }
-    pushQuad(get(q.brush >= 0 && ofBob[q.brush] && (q.mat === 'brass' || q.mat === 'graphite') ? 'bob' : plate || edge ? 'plate' : q.mat), c, q.n, q.u, uv, lm);
+    pushQuad(get(q.brush >= 0 && ofBob[q.brush] && (q.mat === 'brass' || q.mat === 'graphite') ? 'bob' : plate || edge ? 'plate' : q.mat), c, q.n, q.u, uv, lm, backOf(q) - 0.4 * (turn.get(q) ?? 0));
   }
   const W = 0.055, H = 0.014, S = 0.01;
   for (const t of m.trims) {
@@ -282,7 +297,7 @@ export function buildGroups(m: StaticMesh, plates = false, bob?: (o: Obb) => boo
       const c = [p(0, s0, h0), p(len, s0, h0), p(len, s1, h1), p(0, s1, h1)];
       const l = Math.hypot(s1 - s0, h1 - h0), n = mad([t.n[0] * (s1 - s0) / l, t.n[1] * (s1 - s0) / l, t.n[2] * (s1 - s0) / l], t.side, -(h1 - h0) / l);
       const o = dot(a, dir);
-      pushQuad(get('trim'), c, n, dir, [[o, s0], [o + len, s0], [o + len, s1], [o, s1]], c.map((x) => lmAt(mad(x, t.side, 0.06))));
+      pushQuad(get('trim'), c, n, dir, [[o, s0], [o + len, s0], [o + len, s1], [o, s1]], c.map((x) => lmAt(mad(x, t.side, 0.06))), BACK.other);
     };
     strip(-0.001, 0, S, H); strip(S, H, W - S, H); strip(W - S, H, W, 0);
   }

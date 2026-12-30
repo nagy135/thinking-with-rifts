@@ -18,7 +18,7 @@ import { RIFT_H, RIFT_W, type RiftState } from '../../sim/state';
 import { LAYER_AVATAR } from '../contracts';
 import { writeCode } from './ink';
 
-export const NEAR = 0.04, FAR = 600;
+export const NEAR = 0.07, FAR = 600; // the hull keeps walls 0.3 m away; closer than needed costs depth precision far away
 const RX = RIFT_W / 2, RY = RIFT_H / 2, MAX_LEVELS = 9, SEG = 72;
 
 /** Pixel rectangle, origin bottom left. */

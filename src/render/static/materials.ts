@@ -5,7 +5,7 @@ import { RIFTABLE, type Look, type Mat } from '../../level/types';
 import { RIFT_H, RIFT_W } from '../../sim/state';
 import type { Quality } from '../contracts';
 import { detailTexture } from './noise';
-import { FOG_PARS, SH_IRR, SH_SPEC, SWING_PARS, fogUniforms } from './probe';
+import { BACK_STEP, FOG_PARS, SH_IRR, SH_SPEC, SWING_PARS, fogUniforms } from './probe';
 import { INK_TONE } from './looks/ink.glsl';
 import { SURFACES, SURFACE_PARS } from './surface.glsl';
 
@@ -168,21 +168,22 @@ const PLATE_SIZE = /* glsl */`
 vec2 plateSize(vec2 q) { vec3 T = normalize(vTw), B = cross(normalize(vNw), T); vec2 a = vec2(dFdx(q.x), dFdy(q.x)), b = vec2(dFdx(q.y), dFdy(q.y)), c = vec2(dot(dFdx(vW), T), dot(dFdy(vW), T)), d = vec2(dot(dFdx(vW), B), dot(dFdy(vW), B)); return floor(vec2(length(c) / max(length(a), 1e-7), length(d) / max(length(b), 1e-7)) * 20.0 + 0.5) / 20.0; }`;
 
 export type SurfaceKey = Exclude<Mat, 'void'> | 'trim' | 'plate' | 'bob';
-/** sh given = movable object: pattern in object space, lit by per-object SH instead of the lightmap */
-export function surfaceMaterial(key: SurfaceKey, quality: Quality, sh?: { value: Vector3[] }): MeshStandardMaterial {
+/** sh given = movable object: pattern in object space, lit by per-object SH instead of the lightmap. dull = too rough to mirror anything: leaves the traced reflections out, the most expensive part of a pixel */
+export function surfaceMaterial(key: SurfaceKey, quality: Quality, sh?: { value: Vector3[] }, dull = false): MeshStandardMaterial {
   const look = current.look;
   levelUniforms.uDetail.value = detailTexture();
-  const m = new MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 }), emissive = key === 'glow' || key === 'spring', trace = quality !== 'low' && look !== 'ink';
+  const m = new MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0 }), emissive = key === 'glow' || key === 'spring', trace = quality !== 'low' && look !== 'ink' && !dull;
   m.name = 'static-' + key; m.fog = false;
-  m.defines = { ...m.defines, ...(trace ? { TRACE: '', STEPS: quality === 'medium' ? 16 : look === 'meridian' ? 32 : 26 } : {}), ...(quality !== 'low' ? { BICUBIC: '' } : {}), ...(sh ? { OBJ_SH: '' } : emissive ? { SELF_LIT: '' } : look !== 'ink' ? { SUN: '' } : {}), ...(look === 'ink' ? { INK: '' } : look === 'meridian' ? { STATION: '', ...(key === 'brass' || key === 'trim' ? { METAL: '' } : {}) } : {}), ...(key !== 'trim' && key !== 'plate' && key !== 'bob' && RIFTABLE[key] ? { RIFTABLE_SURFACE: '' } : {}) };
+  m.defines = { ...m.defines, ...(trace ? { TRACE: '', STEPS: quality === 'medium' ? 16 : look === 'meridian' ? 32 : 26 } : {}), ...(dull ? { DULL: '' } : {}), ...(quality !== 'low' ? { BICUBIC: '' } : {}), ...(sh ? { OBJ_SH: '' } : emissive ? { SELF_LIT: '' } : look !== 'ink' ? { SUN: '' } : {}), ...(look === 'ink' ? { INK: '' } : look === 'meridian' ? { STATION: '', ...(key === 'brass' || key === 'trim' ? { METAL: '' } : {}) } : {}), ...(key !== 'trim' && key !== 'plate' && key !== 'bob' && RIFTABLE[key] ? { RIFTABLE_SURFACE: '' } : {}) };
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, levelUniforms, sh ? { uSH: sh } : {});
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
       ${SWING_PARS}
-      attribute vec3 aTan; attribute vec2 aPat; attribute vec2 aLm; centroid varying vec3 vW; varying vec2 vPat; centroid varying vec2 vLm; varying vec3 vNw; varying vec3 vTw; flat varying float vSeed;`)
+      attribute vec3 aTan; attribute vec2 aPat; attribute vec2 aLm; ${sh ? '' : 'attribute float aBack; '}centroid varying vec3 vW; varying vec2 vPat; centroid varying vec2 vLm; varying vec3 vNw; varying vec3 vTw; flat varying float vSeed;`)
       .replace('#include <project_vertex>', `#include <project_vertex>
       vW = (modelMatrix * vec4(position, 1.0)).xyz; vPat = aPat; vLm = aLm; vNw = mat3(modelMatrix) * normal; vTw = mat3(modelMatrix) * aTan;
-      if (uSwing.z != 0.0) gl_Position = projectionMatrix * viewMatrix * vec4(swung(vW), 1.0);
+      if (uSwing.z != 0.0) gl_Position = projectionMatrix * viewMatrix * vec4(swung(vW), 1.0);${sh ? '' : `
+      gl_Position.z += aBack * ${BACK_STEP} * gl_Position.w;`}
       vSeed = floor(dot(normal, vec3(3.1, 7.3, 11.7)) + dot(position, normal) * 2.0 + 0.5) * 0.37;`);
     s.fragmentShader = s.fragmentShader.replace('#include <clipping_planes_pars_fragment>', `#include <clipping_planes_pars_fragment>
       centroid varying vec3 vW; varying vec2 vPat; centroid varying vec2 vLm; varying vec3 vNw; varying vec3 vTw; flat varying float vSeed;
@@ -239,7 +240,7 @@ export function surfaceMaterial(key: SurfaceKey, quality: Quality, sh?: { value:
       #ifdef TRACE
         if (rr < ${look === 'meridian' ? '0.34 && dot(Rw, Nw) > 0.020' : '0.44'}) mirror = ${look === 'meridian' ? `mix(far, traceRoom(vW + Nw * 0.01, inCone(dot(Rw, Nw) < 0.02 ? normalize(Rw + Nw * (0.03 - dot(Rw, Nw))) : Rw, Nw, rr * rr * 1.1), rr * rr * 1.1), traceLeft * (1.0 - smoothstep(0.18, 0.34, rr)) * smoothstep(0.020, 0.070, dot(Rw, Nw)))` : `mix(traceRoom(vW + Nw * 0.01, dot(Rw, Nw) < 0.02 ? normalize(Rw + Nw * (0.03 - dot(Rw, Nw))) : Rw, rr * rr * 1.1), far, smoothstep(0.18, 0.44, rr))`};
         ${look === 'meridian' ? 'mirror = max(quad(mirror), 0.0);' : ''}
-      #elif defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )
+      #elif defined( USE_ENVMAP ) && defined( RE_IndirectSpecular ) && !defined( DULL )
         mirror = getIBLRadiance(geometryViewDir, geometryNormal, rr) * clamp(le / max(uMeanLight, 1e-3), 0.0, 1.6);
       #endif
       #ifndef RIFTABLE_SURFACE

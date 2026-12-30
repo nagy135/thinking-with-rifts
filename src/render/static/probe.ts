@@ -14,6 +14,9 @@ export const fogUniforms = {
   uSwing: { value: new Vector3() }, uSwingMin: { value: new Vector3() }, uSwingMax: { value: new Vector3() }, uSwingPivot: { value: new Vector3() },
 };
 
+/** one step back in depth, see BACK in mesher.ts: about six of the smallest steps the depth buffer knows */
+export const BACK_STEP = '7.0e-7';
+
 /** vertex shader: where a world point is drawn while the weight swings. Lighting keeps using the point at rest */
 export const SWING_PARS = /* glsl */`
 uniform vec3 uSwing, uSwingMin, uSwingMax, uSwingPivot;

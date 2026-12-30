@@ -5,8 +5,8 @@ import type { LevelDef } from '../../level/types';
 import { windowsOf } from './looks/openings';
 import { domeShader } from '../view/sky';
 import { levelUniforms } from './materials';
-import { isOpening, type StaticMesh } from './mesher';
-import { FOG_PARS } from './probe';
+import { BACK, isOpening, type StaticMesh } from './mesher';
+import { BACK_STEP, FOG_PARS } from './probe';
 import { SURFACE_PARS } from './surface.glsl';
 
 export function openingGeometry(m: StaticMesh): BufferGeometry {
@@ -28,7 +28,7 @@ export function openingMaterial(def: LevelDef): ShaderMaterial {
   return new ShaderMaterial({
     name: 'static-void', uniforms: { ...levelUniforms, ...dome.uniforms }, defines: ink ? { INK: '' } : station ? { STATION: '' } : {}, vertexShader: /* glsl */`
     attribute vec3 aTan; attribute vec4 aRect; attribute vec2 aSky; varying vec3 vW; varying vec3 vN; varying vec3 vT; varying vec4 vR; flat varying vec2 vSky;
-    void main() { vW = (modelMatrix * vec4(position, 1.0)).xyz; vN = normal; vT = aTan; vR = aRect; vSky = aSky; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0); }`,
+    void main() { vW = (modelMatrix * vec4(position, 1.0)).xyz; vN = normal; vT = aTan; vR = aRect; vSky = aSky; gl_Position = projectionMatrix * viewMatrix * vec4(vW, 1.0); gl_Position.z += ${BACK.grid.toFixed(1)} * ${BACK_STEP} * gl_Position.w; }`,
     fragmentShader: /* glsl */`${SURFACE_PARS}${FOG_PARS}${frag}${station ? '\n    uniform vec3 uSkyT, uSkyB;' : ''}
     varying vec3 vW; varying vec3 vN; varying vec3 vT; varying vec4 vR; flat varying vec2 vSky;
     void main() {

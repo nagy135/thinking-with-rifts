@@ -1,7 +1,7 @@
 // One material for every solid prop. All parts live in a BatchedMesh; per-part data (ambient light, signal glow, clip plane,
 // dissolve, highlight) sits in a small float texture, so a whole level of props is a single draw call per view.
 import { FrontSide, Matrix3, MeshStandardMaterial, Vector4, type DataTexture, type IUniform, type Side } from 'three';
-import { FOG_PARS, SWING_PARS, fogUniforms } from '../static/probe';
+import { BACK_STEP, FOG_PARS, SWING_PARS, fogUniforms } from '../static/probe';
 
 /** texels per part in the data texture */
 export const STRIDE = 16;
@@ -29,7 +29,7 @@ export function propMaterial(data: IUniform<DataTexture | null>, o: PropMaterial
         varying vec4 vCol; varying vec4 vMat; flat varying int vPid; varying vec3 vWp; varying vec3 vOp;${o.viewSpace ? '' : ' uniform vec4 uHeld; flat varying float vHeld;'}`)
       .replace('#include <project_vertex>', `#include <project_vertex>
         vCol = aCol; vMat = aMat; vPid = int(getIndirectIndex(gl_DrawID)); vOp = position;
-        vWp = (modelMatrix * (batchingMatrix * vec4(position, 1.0))).xyz;${o.viewSpace ? '' : '\n        vHeld = uHeld.w > 0. && distance((modelViewMatrix * (batchingMatrix * vec4(0., 0., 0., 1.))).xyz, uHeld.xyz) < .12 ? 1. : 0.;\n        if (uSwing.z != 0.0) gl_Position = projectionMatrix * viewMatrix * vec4(swung(vWp), 1.0);'}`);
+        vWp = (modelMatrix * (batchingMatrix * vec4(position, 1.0))).xyz;${o.viewSpace ? '' : '\n        vHeld = uHeld.w > 0. && distance((modelViewMatrix * (batchingMatrix * vec4(0., 0., 0., 1.))).xyz, uHeld.xyz) < .12 ? 1. : 0.;\n        if (uSwing.z != 0.0) gl_Position = projectionMatrix * viewMatrix * vec4(swung(vWp), 1.0);\n        // trim laid flush into a darker part must win: the darker, the further back in depth\n        { float hi = max(aCol.r, max(aCol.g, aCol.b)); gl_Position.z += (hi < .075 ? 1.5 : hi < .2 ? 1. : hi < .5 ? .5 : 0.) * ' + BACK_STEP + ' * gl_Position.w; }'}`);
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
         uniform highp sampler2D uPart; uniform float uClock; uniform float uPeek;
