@@ -157,7 +157,7 @@ export class GameView implements View {
     s.rec.render(this.camera, this.post.w, this.post.h);
     if (!this.hideTool && s.props.viewmodel.visible && !p.dead) {
       writeCode(this.renderer, true); this.renderer.clearDepth(); this.vmCamera.aspect = this.camera.aspect; this.vmCamera.updateProjectionMatrix();
-      this.renderer.render(s.vmScene, this.vmCamera);
+      this.renderer.render(s.vmScene, this.vmCamera); this.post.markTool();
     }
     this.post.end(); this.post.finish(time); this.scaler.end();
   }

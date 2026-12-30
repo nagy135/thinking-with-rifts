@@ -1,6 +1,6 @@
 // HDR target, bloom and the final grade: `bureau` late sun on film, `meridian` black and gold with a warm bloom, `tidal` teal shadows and warm lamps, `ink` a print on paper.
 import {
-  BufferAttribute, BufferGeometry, HalfFloatType, LinearFilter, Mesh, NoBlending, NoToneMapping, OrthographicCamera, RGBAFormat, Scene, ShaderMaterial,
+  BufferAttribute, BufferGeometry, GreaterDepth, HalfFloatType, LinearFilter, Mesh, NoBlending, NoToneMapping, OrthographicCamera, RGBAFormat, Scene, ShaderMaterial,
   RGFormat, Vector2, Vector3, Vector4, WebGLRenderTarget, type IUniform, type WebGLRenderer,
 } from 'three';
 import type { Look } from '../../level/types';
@@ -61,7 +61,17 @@ const FINAL = /* glsl */`
   uniform float uBloom, uTime, uSpeed, uPass, uTurn, uFade, uHurt, uAspect, uVignette, uSharp;
   uniform vec3 uFadeColor, uShade, uLight, uHalo, uLift; uniform vec3 uFill; uniform sampler2D tRays; uniform float uRays; uniform float uSat, uContrast, uWarm;
   varying vec2 vUv;
-  vec3 S(vec2 uv) { return texture2D(tSrc, clamp(uv * uScale, uTexel * 0.5, uMax)).rgb; }
+  vec4 S4(vec2 uv) { return texture2D(tSrc, clamp(uv * uScale, uTexel * 0.5, uMax)); }
+  vec3 S(vec2 uv) { return S4(uv).rgb; }
+  uniform float uTool;
+  /** how much of a pixel is the tool in the hand: marked with alpha 8000, far above every edge code (see markTool); a print needs its edge code there, so it takes a soft corner of the picture */
+  float toolAt(vec2 uv, float a) {
+    #ifdef INK
+      return uTool * smoothstep(1.0, 0.75, length((uv - vec2(0.80, 0.20)) * vec2(3.4, 2.9)));
+    #else
+      return uTool * clamp(a / 8000.0 - 0.02, 0.0, 1.0);
+    #endif
+  }
   #ifdef INK
     uniform sampler2D tEdge; uniform vec2 uOut;
     float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
@@ -79,9 +89,9 @@ const FINAL = /* glsl */`
     vec3 col;
     float sp = uSpeed * smoothstep(0.04, 0.55, r2) + uPass * 0.35 * smoothstep(0.1, 0.7, r2);
     if (sp > 0.004) {
-      float j = ign(gl_FragCoord.xy); vec3 acc = vec3(0.0); vec2 d = (uv - 0.5) * sp * 0.10;
-      for (int i = 0; i < 8; i++) { float t = (float(i) + j) / 8.0; vec2 p = uv - d * t; acc += vec3(S(p + d * 0.05).r, S(p).g, S(p - d * 0.05).b); }
-      col = acc / 8.0;
+      float j = ign(gl_FragCoord.xy), sum = 1e-4; vec4 here = S4(uv); float mine = toolAt(uv, here.a); vec3 acc = here.rgb * 1e-4; vec2 d = (uv - 0.5) * sp * 0.10;
+      for (int i = 0; i < 8; i++) { float t = (float(i) + j) / 8.0; vec2 p = uv - d * t; vec4 s = S4(p); float w = 1.0 - toolAt(p, s.a); acc += w * vec3(S(p + d * 0.05).r, s.g, S(p - d * 0.05).b); sum += w; }
+      col = mix(acc / sum, here.rgb, mine); // the tool moves with the eye: it stays sharp and leaves no streaks on the world
     } else {
       col = S(uv);
       if (uSharp > 0.0) { // light contrast-aware sharpening when the picture is upscaled
@@ -181,7 +191,7 @@ export class Post {
   exposure = 1; bloomAmount = 1;
   private mips: WebGLRenderTarget[] = []; private ups: WebGLRenderTarget[] = [];
   private scene = new Scene(); private cam = new OrthographicCamera(-1, 1, 1, -1, 0, 1); private tri: Mesh;
-  private pre: ShaderMaterial; private down: ShaderMaterial; private up: ShaderMaterial; private final: ShaderMaterial; private print: ShaderMaterial; private edge: ShaderMaterial; private rays: ShaderMaterial; private fill: ShaderMaterial; private steps: WebGLRenderTarget | null = null; private beams: WebGLRenderTarget | null = null; private lines: WebGLRenderTarget | null = null;
+  private pre: ShaderMaterial; private down: ShaderMaterial; private up: ShaderMaterial; private final: ShaderMaterial; private print: ShaderMaterial; private edge: ShaderMaterial; private mark: ShaderMaterial; private rays: ShaderMaterial; private fill: ShaderMaterial; private steps: WebGLRenderTarget | null = null; private beams: WebGLRenderTarget | null = null; private lines: WebGLRenderTarget | null = null;
   private look: Look = 'bureau'; private act: 1 | 2 | 3 | 4 | 0 = 0; private samples = 4; private W = 0; private H = 0; private vp = new Vector4();
 
   constructor(private gl: WebGLRenderer) {
@@ -192,11 +202,12 @@ export class Post {
     this.down = mk(DOWN, { tSrc: t(), uTexel: v2() });
     this.up = mk(UP, { tSrc: t(), tLow: t(), uTexel: v2(), uMix: f(1) });
     this.final = mk(FINAL, {
-      tSrc: t(), tBloom: t(), uScale: v2(), uMax: v2(), uTexel: v2(), uBloom: f(), uTime: f(), uSpeed: f(), uPass: f(), uTurn: f(), uFade: f(), uHurt: f(),
+      tSrc: t(), tBloom: t(), uScale: v2(), uMax: v2(), uTexel: v2(), uBloom: f(), uTime: f(), uSpeed: f(), uPass: f(), uTool: f(), uTurn: f(), uFade: f(), uHurt: f(),
       uAspect: f(1), uVignette: f(), uSharp: f(), uFadeColor: { value: this.fadeColor }, uShade: v3(), uLight: v3(), uHalo: v3(), uLift: v3(), uFill: v3(), tRays: t(), uRays: f(), uSat: f(1), uContrast: f(), uWarm: f(), tEdge: t(), uOut: v2(), toneMappingExposure: f(1),
     });
     this.print = mk(FINAL, this.final.uniforms); this.print.defines = { INK: '' }; this.print.uniforms = this.final.uniforms;
     this.rays = mk(RAYS, { tSrc: t(), uSunAt: { value: this.sun }, uAspect: f(1) }); this.fill = mk(RAYS, { tSrc: t(), uSunAt: { value: this.sun }, uAspect: f(1) }); this.fill.defines.FILL = '';
+    this.mark = new ShaderMaterial({ vertexShader: 'void main() { gl_Position = vec4(position.xy, 1.0, 1.0); }', fragmentShader: 'void main() { gl_FragColor = vec4(8000.0); }', depthTest: true, depthFunc: GreaterDepth, depthWrite: false, blending: NoBlending, toneMapped: false });
     this.edge = mk(EDGE, { tSrc: t(), uLast: v2() });
     this.tri = new Mesh(g, this.pre); this.tri.frustumCulled = false; this.tri.matrixAutoUpdate = false; this.scene.add(this.tri); this.scene.matrixWorldAutoUpdate = false;
   }
@@ -218,13 +229,18 @@ export class Post {
     }
   }
 
-  private real = 0;
+  private real = 0; private tool = false;
   /** Bind and clear the HDR target for a picture of scale*size. Between begin and end every renderer.render call draws into it without resolving. */
   begin(scale: number) {
-    scale = Math.min(1, scale); // the target has no room for more
+    this.tool = false; scale = Math.min(1, scale); // the target has no room for more
     this.w = Math.max(2, Math.round(this.W * scale)); this.h = Math.max(2, Math.round(this.H * scale));
     writeCode(this.gl, true); this.gl.setRenderTarget(this.target); this.gl.clear(true, true, true);
     this.real = this.target.samples; this.target.samples = 0; // keeps three from resolving after each nested render
+  }
+  /** Call right after the tool was drawn over a cleared depth buffer: where something lies in it now is the tool, and the speed blur leaves that alone. Without the call nothing is masked. */
+  markTool() {
+    this.tool = true; if (this.look === 'ink') return;
+    const g = this.gl.getContext(); this.tri.material = this.mark; this.gl.state.buffers.color.setMask(true); g.colorMask(false, false, false, true); this.gl.render(this.scene, this.cam); writeCode(this.gl, true);
   }
   end() {
     this.target.samples = this.real; writeCode(this.gl, true);
@@ -266,12 +282,12 @@ export class Post {
     }
     const u = this.final.uniforms, fx = this.fx; u.tRays.value = this.beams?.texture ?? null; u.uRays.value = beams; if (look.fill) u.uFill.value.fromArray(look.fill); else u.uFill.value.set(0, 1, 0); if (look.lift) u.uLift.value.fromArray(look.lift); else u.uLift.value.set(0, 0, 0); u.tEdge.value = this.lines?.texture ?? null; u.uOut.value.set(this.W, this.H);
     u.tSrc.value = this.target.texture; u.tBloom.value = low.texture; u.uScale.value.set(sx, sy); u.uMax.value.set(sx - tx * 0.5, sy - ty * 0.5); u.uTexel.value.set(tx, ty);
-    u.uBloom.value = look.bloom * this.bloomAmount; u.uTime.value = time; u.uSpeed.value = fx.speed; u.uPass.value = fx.pass; u.uTurn.value = fx.turn; u.uFade.value = fx.fade; u.uHurt.value = fx.hurt;
+    u.uBloom.value = look.bloom * this.bloomAmount; u.uTime.value = time; u.uSpeed.value = fx.speed; u.uTool.value = this.tool ? 1 : 0; u.uPass.value = fx.pass; u.uTurn.value = fx.turn; u.uFade.value = fx.fade; u.uHurt.value = fx.hurt;
     u.uAspect.value = this.W / this.H; u.uVignette.value = look.vignette; u.uSharp.value = sx < 0.98 ? 0.12 : 0; u.toneMappingExposure.value = this.exposure;
     u.uShade.value.fromArray(look.shade); u.uLight.value.fromArray(look.light); u.uWarm.value = look.warm; if (look.halo) u.uHalo.value.fromArray(look.halo); else u.uHalo.value.set(1, 1, 1); u.uSat.value = look.sat; u.uContrast.value = look.contrast;
     this.pass(ink ? this.print : this.final, out);
   }
 
   private free() { this.target?.dispose(); for (const t of [...this.mips, ...this.ups]) t.dispose(); this.mips = []; this.ups = []; this.lines?.dispose(); this.lines = null; this.steps?.dispose(); this.beams?.dispose(); this.steps = this.beams = null; }
-  dispose() { this.free(); this.W = 0; this.tri.geometry.dispose(); for (const m of [this.pre, this.down, this.up, this.final, this.print, this.edge, this.rays, this.fill]) m.dispose(); }
+  dispose() { this.free(); this.W = 0; this.tri.geometry.dispose(); for (const m of [this.pre, this.down, this.up, this.final, this.print, this.edge, this.rays, this.fill, this.mark]) m.dispose(); }
 }

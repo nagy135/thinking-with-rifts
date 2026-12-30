@@ -46,6 +46,13 @@ vec3 outside(vec3 rd, float spread) { vec3 c = textureLod(uSpace, uFrame * rd, 3
 /** only polished floors and glass mirror space, satin walls hardly do */
 float keepSky(float spread) { return 1.0 - 0.94 * smoothstep(0.035, 0.115, spread); }
 #endif
+#ifdef STATION
+/** one line inside the cone, another one per pixel: what stands in front of a lamp gets a soft edge in the floor */
+vec3 inCone(vec3 rd, vec3 n, float spread) {
+  vec2 q = gl_FragCoord.xy; float a = 6.2832 * fract(52.9829189 * fract(dot(q, vec2(0.06711056, 0.00583715)))), r = sqrt(fract(52.9829189 * fract(dot(q + 47.0, vec2(0.00583715, 0.06711056))))) * spread * 0.15;
+  vec3 x = normalize(cross(rd, abs(rd.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0))), b = rd + (x * cos(a) + cross(rd, x) * sin(a)) * r; return normalize(b + n * max(0.0, 0.012 - dot(b, n)));
+}
+#endif
 /** walks the level grid (empty-space skipping) and returns what a cone of the given width sees */
 vec3 traceRoom(vec3 ro, vec3 rd, float spread) { float bars = 1.0, through = 0.0; vec3 last = vec3(0.0); float glowKeep = mix(1.0, 0.22, smoothstep(0.02, 0.26, spread));
   vec3 inv = 1.0 / (abs(rd) + 1e-6) * mix(vec3(-1.0), vec3(1.0), step(0.0, rd)), sg = mix(vec3(-1.0), vec3(1.0), step(0.0, rd)), up = step(0.0, rd); ivec3 c = ivec3(floor(ro)), N = ivec3(uGrid); float t = 0.0;
@@ -62,7 +69,7 @@ vec3 traceRoom(vec3 ro, vec3 rd, float spread) { float bars = 1.0, through = 0.0
     if (v.a > 0.5) {
       ivec3 e = q; e[a] -= int(sg[a]); vec4 w = texelFetch(uVox, e, 0); int f = a * 2 + (sg[a] > 0.0 ? 1 : 0); if (((int(w.a * 255.0 + 0.5) >> f) & 1) == 1) {
       #ifdef STATION
-        through = 1.0; last[a] = sg[a]; int wi = winAt(e, a); if (wi >= 0) { vec2 bw = vec2(0.03 + t * spread * 1.5), wq = a == 0 ? p.zy : a == 1 ? p.xz : p.xy; bars = winPass(wq, bw, wi) * above(winEdge(wq, wi) - 0.14, bw.x); }
+        through = 1.0; last[a] = sg[a]; int wi = winAt(e, a); if (wi >= 0) { vec2 bw = vec2(0.03 + t * spread * 1.5), wq = a == 0 ? p.zy : a == 1 ? p.xz : p.xy; bars = mix(winPass(wq, bw, wi) * above(winEdge(wq, wi) - 0.14, bw.x), 1.0, smoothstep(2.0, 9.0, t)); }
       #endif
         break; } int bits = f < 4 ? int(w.g * 255.0 + 0.5) >> (f * 2) : int(w.b * 255.0 + 0.5) >> ((f - 4) * 2), k = bits & 3;
       vec3 n = vec3(0.0); n[a] = -sg[a]; float r = t * spread, blur = smoothstep(0.08, 0.6, r), lod = log2(max(2.0 * r, 1.0));
@@ -73,10 +80,11 @@ vec3 traceRoom(vec3 ro, vec3 rd, float spread) { float bars = 1.0, through = 0.0
     #endif
     #ifdef STATION
       // levels are built of cubes: far away their steps melt into one slope, a mirror never shows blocks
-      float melt = smoothstep(1.5, 9.0, t), ll = max(lod, 0.8); g = 0.45 * smoothstep(0.05, 1.0, textureLod(uGlowVox, (p + n * 0.5) / uGrid, ll).r * exp2(ll) * 0.8); // a lamp is a soft streak, not the whole cell it sits in
+      float melt = smoothstep(0.0, 7.0, t), ll = max(lod, 0.8); vec3 soft = textureLod(uGlowVox, (p + n * 0.5) / uGrid, ll).rgb * exp2(ll); g = 0.45 * smoothstep(0.05, 1.0, soft.r * 0.8); // a lamp is a soft streak, not the whole cell it sits in
+      if (k < 2 && n.y < 0.5) al = mix(uRoom[0], uRoom[1], smoothstep(0.1, 1.1, soft.b)); // marble fades into dark wall over a metre: its edge would lie on the floor as a hard seam
       vec3 pn = normalize(mix(n, -rd, melt * 0.85)); al = mix(al, (uRoom[0] + uRoom[1]) * 0.42, melt * 0.35);
       // windows have soft edges: walls next to one take some of the sky, see below for the other side
-      float win = near2.g * exp2(lod) * keepSky(spread); vec3 c0 = mix(al * 0.3183 * probeIrr(p + mix(n * 0.7, -rd * 1.6, melt), pn), uGlow, g * glowKeep); win = min(win, 1.0);
+      float win = smoothstep(0.0, 0.9, near2.g * exp2(lod)) * keepSky(spread); vec3 c0 = mix(al * 0.3183 * probeIrr(p + mix(n * 0.7, -rd * 1.6, melt), pn), uGlow, g * glowKeep); 
       // fades by distance, never by the number of steps (that jumps from cell to cell): walls first, lamps and windows carry further
       float reach = min(1.0, uSteps / 22.0); traceLeft = 1.0 - mix(mix(0.25, 1.0, smoothstep(0.5, 12.0 * reach, t)), smoothstep(16.0, 60.0, t), max(win, min(1.0, g * 2.2))); return mix(c0, outside(rd, spread), win);
     #else
@@ -87,9 +95,10 @@ vec3 traceRoom(vec3 ro, vec3 rd, float spread) { float bars = 1.0, through = 0.0
   }
 #ifdef STATION
   // out of steps: whatever is there, it is not a window
-  vec3 pe = ro + rd * t; if (through < 0.5) { traceLeft = 0.0; return vec3(0.0); } traceLeft = 1.0 - smoothstep(16.0, 60.0, t); vec3 dim = uRoom[0] * 0.3183 * probeIrr(pe - rd * 0.7, -rd);
-  float cov = through > 1.5 ? 1.0 : smoothstep(0.0, 0.9, textureLod(uGlowVox, (pe - last * 0.5) / uGrid, max(log2(max(2.0 * t * spread, 1.0)), 0.0)).g);
-  return mix(dim, outside(rd, spread) * bars, cov * keepSky(spread));
+  vec3 pe = ro + rd * t; if (through < 0.5) { traceLeft = 1.0 - mix(mix(0.25, 1.0, smoothstep(0.5, 12.0 * min(1.0, uSteps / 22.0), t)), 1.0, 0.5); return (uRoom[0] + uRoom[1]) * 0.21 * 0.3183 * probeIrr(pe - rd * 1.6, -rd); } vec3 dim = (uRoom[0] + uRoom[1]) * 0.21 * 0.3183 * probeIrr(pe - rd * 1.6, -rd);
+  float cov = through > 1.5 ? 1.0 : smoothstep(0.0, 0.9, textureLod(uGlowVox, (pe - last * 0.5) / uGrid, log2(max(2.0 * t * spread, 1.0))).g * max(2.0 * t * spread, 1.0)) * bars * keepSky(spread);
+  // the same weights as on the wall beside it: a window with cut corners is made of cubes, and any jump here draws their stairs on the floor
+  traceLeft = 1.0 - mix(mix(0.25, 1.0, smoothstep(0.5, 12.0 * min(1.0, uSteps / 22.0), t)), smoothstep(16.0, 60.0, t), cov); return mix(dim, outside(rd, spread), cov);
 #else
   return mix(uSkyB, uSkyT, rd.y * 0.5 + 0.5);
 #endif
@@ -226,7 +235,7 @@ export function surfaceMaterial(key: SurfaceKey, quality: Quality, sh?: { value:
         float le = lum3(E), occ = clamp(le / max(irrL(pl, Nw), 1e-4), 0.0, 1.15) * mix(lm.a * lm.a, 1.0, 0.25);
         vec3 far = probeIrr(Pp + Rw * 0.8, Rw) * 0.3183; float rr = material.roughness;${look === 'meridian' ? ' far *= mix(0.17, 1.0, smoothstep(0.20, 0.50, rr)); /* the mean light is mostly lamps, a polished floor mostly mirrors dark walls */' : ''} vec3 mirror = far;
       #ifdef TRACE
-        if (rr < ${look === 'meridian' ? '0.34 && dot(Rw, Nw) > 0.020' : '0.44'}) mirror = ${look === 'meridian' ? `mix(far, traceRoom(vW + Nw * 0.01, dot(Rw, Nw) < 0.02 ? normalize(Rw + Nw * (0.03 - dot(Rw, Nw))) : Rw, rr * rr * 1.1), traceLeft * (1.0 - smoothstep(0.18, 0.34, rr)) * smoothstep(0.020, 0.070, dot(Rw, Nw)))` : `mix(traceRoom(vW + Nw * 0.01, dot(Rw, Nw) < 0.02 ? normalize(Rw + Nw * (0.03 - dot(Rw, Nw))) : Rw, rr * rr * 1.1), far, smoothstep(0.18, 0.44, rr))`};
+        if (rr < ${look === 'meridian' ? '0.34 && dot(Rw, Nw) > 0.020' : '0.44'}) mirror = ${look === 'meridian' ? `mix(far, traceRoom(vW + Nw * 0.01, inCone(dot(Rw, Nw) < 0.02 ? normalize(Rw + Nw * (0.03 - dot(Rw, Nw))) : Rw, Nw, rr * rr * 1.1), rr * rr * 1.1), traceLeft * (1.0 - smoothstep(0.18, 0.34, rr)) * smoothstep(0.020, 0.070, dot(Rw, Nw)))` : `mix(traceRoom(vW + Nw * 0.01, dot(Rw, Nw) < 0.02 ? normalize(Rw + Nw * (0.03 - dot(Rw, Nw))) : Rw, rr * rr * 1.1), far, smoothstep(0.18, 0.44, rr))`};
       #elif defined( USE_ENVMAP ) && defined( RE_IndirectSpecular )
         mirror = getIBLRadiance(geometryViewDir, geometryNormal, rr) * clamp(le / max(uMeanLight, 1e-3), 0.0, 1.6);
       #endif

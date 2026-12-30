@@ -235,15 +235,34 @@ export function buildGroups(m: StaticMesh, plates = false): Map<GroupKey, GroupD
   const get = (k: GroupKey) => { let g = out.get(k); if (!g) out.set(k, g = group()); return g; };
   // Leaning plates that close a cone overlap at their narrow end. Their edges take the steel of the plate, or every overlap shows as a brass or black triangle
   const leaning = m.obbs.map((o) => plates && !o.axis && o.quads.some((i) => { const q = m.quads[i]; return !!q && isPlate(q) && Math.abs(q.n[1]) > 0.02 && Math.abs(q.n[1]) < 0.98; }));
+  // ... and where such a plate meets the next one it is cut along the ridge between them: [x at the foot, x at the head] for the left and the right side
+  const cuts = new Map<Quad, { level: 'u' | 'v'; at: [number, number, number, number]; cut: [boolean, boolean] }>(), faces = m.quads.filter((q) => q.brush >= 0 && leaning[q.brush] && isPlate(q));
+  for (const q of faces) {
+    const level = Math.abs(q.u[1]) < 0.01 ? 'u' : 'v', H = q[level], S = level === 'u' ? q.v : q.u, W = level === 'u' ? q.w : q.h, L = level === 'u' ? q.h : q.w, best = [-1e9, -1e9, -1e9, -1e9], cut: [boolean, boolean] = [false, false]; // best: how far the ridge lies inside each corner (negative: outside, there the plate is made a little wider)
+    for (const o of faces) {
+      const turn = dot(o.n, q.n); if (o === q || turn < 0.8 || turn > 0.9995 || Math.abs(o.n[1] - q.n[1]) > 0.02) continue; // the neighbours in the same ring
+      const side = dot(H, o.n) > 0 ? 1 : 0, mid = mad(mad(q.o, H, W / 2), S, L / 2), far = mad(mad(o.o, o.u, o.w / 2), o.v, o.h / 2), d = [mid[0] - far[0], mid[1] - far[1], mid[2] - far[2]] as Vec3; if (Math.hypot(...d) > W * 1.05 || dot(d, q.n) < 0) continue; // far away, or the hollow inside, where the overlap is hidden
+      for (const e of [0, 1]) { const P = mad(mad(q.o, H, side ? W : 0), S, e ? L : 0), x = dot([P[0] - o.o[0], P[1] - o.o[1], P[2] - o.o[2]], o.n) / Math.abs(dot(H, o.n)); best[side * 2 + e] = Math.max(best[side * 2 + e], x); if (x > 0.05) cut[side] = true; }
+    }
+    const at = best.map((x, i) => { const k = cut[i >> 1] ? Math.min(W / 2, Math.max(-0.15, x)) : 0; return i > 1 ? W - k : k; }) as [number, number, number, number];
+    if (cut[0] || cut[1]) cuts.set(q, { level, at, cut });
+  }
+  // the end faces of a cut plate are as wide as the plate is there
+  for (const [f, c] of [...cuts]) for (const q of m.quads) {
+    if (q.brush !== f.brush || isPlate(q)) continue; const s = dot(q.n, c.level === 'u' ? f.v : f.u); if (Math.abs(s) < 0.99) continue;
+    const H = f[c.level], W = c.level === 'u' ? f.w : f.h, e = s > 0 ? 1 : 0, level = Math.abs(dot(q.u, H)) > 0.99 ? 'u' : 'v', [a, b] = dot(q[level], H) > 0 ? [c.at[e], c.at[2 + e]] : [W - c.at[2 + e], W - c.at[e]]; cuts.set(q, { level, at: [a, a, b, b], cut: [false, false] });
+  }
+  const hidden = (q: Quad) => faces.some((f) => { const c = f.brush === q.brush && cuts.get(f); if (!c) return false; const s = dot(q.n, f[c.level]); return s > 0.99 ? c.cut[1] : s < -0.99 && c.cut[0]; }); // the side a cut plate turned to its neighbour
   for (const q of m.quads) {
     if (isOpening(q)) continue;
-    const edge = q.brush >= 0 && q.mat === 'brass' && leaning[q.brush] && !isPlate(q);
+    const edge = q.brush >= 0 && q.mat === 'brass' && leaning[q.brush] && !isPlate(q); if (edge && hidden(q)) continue;
+    const cut = cuts.get(q);
     const lamp = q.mat === 'glow' && q.brush >= 0; // strips narrower than a lamp get a spot next to its middle, where no look has a bar
     const E = q.brush >= 0 ? FLUSH + 0.0005 : 0.0008; // tiny overlap hides T-junction cracks
     const plate = plates && isPlate(q), su = plateFields(q.w) / q.w, sv = plateFields(q.h) / q.h; // plates: 0..1 per field, fields start and end at the edges of the face
     const c: Vec3[] = [], uv: [number, number][] = [], lm: [number, number][] = [];
     for (const [a, b] of [[0, 0], [1, 0], [1, 1], [0, 1]]) {
-      const x = a ? q.w + E : -E, y = b ? q.h + E : -E;
+      let x = a ? q.w + E : -E, y = b ? q.h + E : -E; if (cut) { if (cut.level === 'u') x = cut.at[a * 2 + b] + (a ? E : -E); else y = cut.at[b * 2 + a] + (b ? E : -E); }
       c.push(mad(mad(q.o, q.u, x), q.v, y)); uv.push(edge ? [0.5, 0.5] : plate ? [x * su, y * sv] : lamp ? [q.w < 0.7 ? 0.6 : q.pu + x, q.h < 0.7 ? 0.6 : q.pv + y] : [q.pu + x, q.pv + y]);
       lm.push(q.mat === 'glow' ? [x / q.w, y / q.h] : [(q.lx + x / q.w * q.lw) / m.atlasW, (q.ly + y / q.h * q.lh) / m.atlasH]);
     }

@@ -1,5 +1,5 @@
 // Static world: grid surfaces and brushes with baked light. See docs/SPEC.md (LIGHT).
-import { BoxGeometry, BufferAttribute, BufferGeometry, type Color, Data3DTexture, DataTexture, Group, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, Mesh, NearestFilter, RGBAFormat, RGFormat, UnsignedByteType, Vector3, DataUtils, type CubeTexture, type Matrix3, type MeshStandardMaterial } from 'three';
+import { BoxGeometry, BufferAttribute, BufferGeometry, type Color, Data3DTexture, DataTexture, Group, HalfFloatType, LinearFilter, LinearMipmapLinearFilter, Mesh, NearestFilter, RGBAFormat, UnsignedByteType, Vector3, DataUtils, type CubeTexture, type Matrix3, type MeshStandardMaterial } from 'three';
 import { DIRS, type LevelBuilder } from '../../level/builder';
 import { RIFTABLE, type LevelDef, type Mat, type ThemeDef, type Vec3 } from '../../level/types';
 import type { CreateStatic, Quality } from '../contracts';
@@ -39,8 +39,8 @@ function lightTexture(r: BakeResult): DataTexture {
   const t = new DataTexture(d, r.W, r.H, RGBAFormat, HalfFloatType); t.magFilter = t.minFilter = LinearFilter; t.needsUpdate = true; return t;
 }
 function sunTexture(r: BakeResult): DataTexture { const t = new DataTexture(r.sun as Uint8Array<ArrayBuffer>, r.W, r.H, RGBAFormat, UnsignedByteType); t.magFilter = t.minFilter = LinearFilter; t.needsUpdate = true; return t; }
-function volume(d: Uint8Array | Uint16Array, x: number, y: number, z: number, o: { half?: boolean; linear?: boolean; mips?: boolean; rg?: boolean }): Data3DTexture {
-  const t = new Data3DTexture(d as Uint8Array<ArrayBuffer>, x, y, z); t.format = o.rg ? RGFormat : RGBAFormat; t.type = o.half ? HalfFloatType : UnsignedByteType; t.unpackAlignment = 1;
+function volume(d: Uint8Array | Uint16Array, x: number, y: number, z: number, o: { half?: boolean; linear?: boolean; mips?: boolean }): Data3DTexture {
+  const t = new Data3DTexture(d as Uint8Array<ArrayBuffer>, x, y, z); t.format = RGBAFormat; t.type = o.half ? HalfFloatType : UnsignedByteType; t.unpackAlignment = 1;
   t.magFilter = o.linear ? LinearFilter : NearestFilter; t.minFilter = o.mips ? LinearMipmapLinearFilter : o.linear ? LinearFilter : NearestFilter; t.generateMipmaps = !!o.mips; t.needsUpdate = true; return t;
 }
 function probeTextures(r: BakeResult): [Data3DTexture, Data3DTexture] {
@@ -48,13 +48,13 @@ function probeTextures(r: BakeResult): [Data3DTexture, Data3DTexture] {
   for (let y = 0; y < ny; y++) for (let z = 0; z < nz; z++) for (let x = 0; x < nx; x++) { const s = (x + nx * (z + nz * y)) * 27, o = (x + nx * (y + ny * z)) * 4; a[o] = cap(l(s + 3)); a[o + 1] = cap(l(s + 6)); a[o + 2] = cap(l(s + 9)); a[o + 3] = cap(l(s)); for (let k = 0; k < 3; k++) b[o + k] = cap(p[s + k]); b[o + 3] = half(1); }
   return [volume(a, nx, ny, nz, { half: true, linear: true }), volume(b, nx, ny, nz, { half: true, linear: true })];
 }
-/** second volume: r = cells in front of lamps, g = in front of windows. first: r = cells to the next rock, a = rock, gb = 2 bits per face: 0 dark, 1 bright, 2 light panel, 3 warm; a below 64 = void faces */
+/** second volume: r = cells in front of lamps, g = in front of windows, b = in front of stone that takes a rift. first: r = cells to the next rock, a = rock, gb = 2 bits per face: 0 dark, 1 bright, 2 light panel, 3 warm; a below 64 = void faces */
 function roomVolumes(L: LevelBuilder, mesh: StaticMesh): [Data3DTexture, Data3DTexture] {
-  const { nx, ny, nz } = L, n = nx * ny * nz, d = new Uint8Array(n * 4), g = new Uint8Array(n * 2), at = (x: number, y: number, z: number) => x + nx * (y + ny * z), dist = new Uint8Array(n);
+  const { nx, ny, nz } = L, n = nx * ny * nz, d = new Uint8Array(n * 4), g = new Uint8Array(n * 4), at = (x: number, y: number, z: number) => x + nx * (y + ny * z), dist = new Uint8Array(n);
   const cls = (m: Mat): number => m === 'glow' ? 2 : m === 'spring' || m === 'brass' ? 3 : RIFTABLE[m] ? 1 : 0, open = !!L.def.openWorld, dark = current.look === 'meridian'; // skylights of the station show space, not light
   for (let y = 0; y < ny; y++) for (let z = 0; z < nz; z++) for (let x = 0; x < nx; x++) {
     const i = at(x, y, z), s = L.solid[L.idx(x, y, z)]; dist[i] = s ? 0 : 120; if (s) { d[i * 4 + 3] = 255; continue; } let bits = 0, sky = 0;
-    for (let f = 0; f < 6; f++) { const v = L.faceMat[L.idx(x, y, z) * 6 + f]; if (!v) continue; const M = L.matAt(x, y, z, DIRS[f]), out = M === 'void' || (dark && M === 'glow' && !!mesh.quads[mesh.cellQuad[L.idx(x, y, z) * 6 + f]]?.sky), k = out ? 0 : cls(M), a = f >> 1, e = f & 1 ? 1 : -1; bits |= k << (f * 2); const X = x + (a === 0 ? e : 0), Y = y + (a === 1 ? e : 0), Z = z + (a === 2 ? e : 0); if (out) { sky |= 1 << f; g[i * 2 + 1] = 255; } if (k === 2 && L.isSolid(X, Y, Z)) g[i * 2] = 255; }
+    for (let f = 0; f < 6; f++) { const v = L.faceMat[L.idx(x, y, z) * 6 + f]; if (!v) continue; const M = L.matAt(x, y, z, DIRS[f]), out = M === 'void' || (dark && M === 'glow' && !!mesh.quads[mesh.cellQuad[L.idx(x, y, z) * 6 + f]]?.sky), k = out ? 0 : cls(M), a = f >> 1, e = f & 1 ? 1 : -1; bits |= k << (f * 2); const X = x + (a === 0 ? e : 0), Y = y + (a === 1 ? e : 0), Z = z + (a === 2 ? e : 0); if (out) { sky |= 1 << f; g[i * 4 + 1] = 255; } if (k === 1) g[i * 4 + 2] = 255; if (k === 2 && L.isSolid(X, Y, Z)) g[i * 4] = 255; }
     d[i * 4 + 1] = bits & 255; d[i * 4 + 2] = bits >> 8; d[i * 4 + 3] = sky;
   }
   // chessboard distance transform, two sweeps
@@ -63,7 +63,7 @@ function roomVolumes(L: LevelBuilder, mesh: StaticMesh): [Data3DTexture, Data3DT
     for (let k = 0; k < 13; k++) { const a = k < 9 ? (k % 3) - 1 : k < 12 ? k - 10 : -1, b = k < 9 ? ((k / 3) | 0) - 1 : k < 12 ? -1 : 0, c = k < 9 ? -1 : 0, X = x + a * s, Y = y + b * s, Z = z + c * s; const v = X < 0 || Y < 0 || Z < 0 || X >= nx || Y >= ny || Z >= nz ? (open ? 120 : 0) : dist[at(X, Y, Z)]; if (v + 1 < m) m = v + 1; }
     dist[i] = m;
   }
-  for (let i = 0; i < n; i++) d[i * 4] = dist[i]; return [volume(d, nx, ny, nz, {}), volume(g, nx, ny, nz, { linear: true, mips: true, rg: true })];
+  for (let i = 0; i < n; i++) d[i * 4] = dist[i]; return [volume(d, nx, ny, nz, {}), volume(g, nx, ny, nz, { linear: true, mips: true })];
 }
 
 /** station: tells the shaders which window lies next to a cell (xyz = axis, 0 = none), and what the frames look like */
