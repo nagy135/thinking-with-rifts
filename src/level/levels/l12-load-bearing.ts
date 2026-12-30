@@ -9,8 +9,8 @@ const def: LevelDef = {
   theme: THEME, size: [84, 40, 62], spawn: { pos: [12.5, 8, 17], yaw: 262 }, par: { time: 120, rifts: 3 },
   hints: [
     'Two things leave the wall side by side here. What does each of them do for you, and what could one of them do for the lens?',
-    'Bridge and beam pass a rift together. The lens on the round plate unlocks the upper white plate for good. After that the lens is wanted upstairs, between the four posts, where there is no floor. It needs something beneath it. It need not be a floor.',
-    'Rifts: far end of the bridge, and the low plate behind the first deck. Cross, put the lens on the round plate, take it back and go upstairs. Move the second rift to the upper plate. Set the lens on the bridge between the four posts, facing the ring behind the glass. Walk on over the bridge and stand on the plate at the lift.',
+    'Bridge and beam pass a rift together. The lens on the round plate unlocks the upper panel for good. After that the lens is wanted upstairs, between the four posts, where there is no floor. It needs something beneath it. It need not be a floor.',
+    'Rifts: far end of the bridge, and the low panel behind the first deck. Cross, put the lens on the round plate, take it back and go upstairs. Move the second rift to the upper panel. Set the lens on the bridge between the four posts, facing the ring behind the glass. Walk on over the bridge and stand on the plate at the lift.',
   ],
   build(b) {
     b.defaults = { floor: 'concrete', ceil: 'concrete', walls: 'concrete' };
@@ -21,7 +21,7 @@ const def: LevelDef = {
     for (const [x0, x1, z0, z1] of [[7, 19, 9, 27], [26, 47, 9, 27], [26, 47, 37, 47], [66, 75, 24, 46]]) b.carve([x0, TOP, z0], [x1, TOP + 4, z1], { walls: 'concrete', ceil: z0 === 37 || x0 === 7 ? 'glow' : 'void' });
     // the great window: the whole end of the hall behind the lift
     greatWindow(b, '-x', 75, 14, 55, 3, 18, 28);
-    b.box([74.7, 12, 36], [74.9, 15.2, 38.8], 'graphite'); // stand for the sign beside the lift
+    b.box([69.2, 12, 27.2], [69.35, 14.1, 29.2], 'graphite').box([69.19, 14.1, 27.2], [69.36, 14.16, 29.2], 'glow'); // the board stands beside its plate
     // west window over the high mouth, clerestories north and south
     for (const [i, h] of [6, 9, 11, 11, 9, 6].entries()) { const z = 16 + i * 5; b.carve([2, 18, z], [4, 18 + h, z + 3], { '+x': 'glow', walls: 'concrete', ceil: 'concrete' }); }
     for (const x of [7, 12, 17, 27, 32, 37, 42, 54, 67, 71]) b.carve([x, 22, 2], [x + 3, 29, 4], { '+z': 'glow', walls: 'concrete', ceil: 'concrete' }).carve([x, 22, 56], [x + 3, 29, 58], { '-z': 'glow', walls: 'concrete', ceil: 'concrete' });
@@ -51,6 +51,17 @@ const def: LevelDef = {
     b.box([39.85, 12, 29.5], [40.15, 12.03, 33], 'brass').box([39.4, 12, 32.4], [40.6, 12.03, 32.6], 'brass');
     // the glass behind it gets an iron frame: its bare edges used to look like a beam
     b.box([35.85, 2, 35.1], [36.15, 28.2, 35.5], 'graphite').box([43.85, 2, 35.1], [44.15, 28.2, 35.5], 'graphite').box([36.15, 27.9, 35.1], [43.85, 28.2, 35.5], 'graphite').box([36.15, 9.8, 35.1], [43.85, 10.1, 35.5], 'graphite').box([36.15, 17, 35.1], [43.85, 17.3, 35.5], 'graphite');
+    // nothing rolls away: a kerb round the plate, a rim round the upper deck, and a low sill above the bridge between the posts
+    const kerb = (x0: number, z0: number, x1: number, z1: number, y: number, h: number) => b.box([x0, y, z0], [x1, y + h, z1], 'brass');
+    kerb(36.5, 17.5, 39.5, 17.65, 8, 0.2); kerb(36.5, 20.35, 39.5, 20.5, 8, 0.2); kerb(36.5, 17.65, 36.65, 20.35, 8, 0.2); kerb(39.35, 17.65, 39.5, 20.35, 8, 0.2);
+    kerb(34, 32.85, 39.2, 33, 12, 0.4); kerb(40.8, 32.85, 48, 33, 12, 0.4); kerb(34, 28, 43, 28.1, 12, 0.4); kerb(47, 28, 48, 28.15, 12, 0.4); kerb(34, 29.75, 34.15, 32.85, 12, 0.4); kerb(47.85, 28.15, 48, 32.85, 12, 0.4);
+    kerb(39.35, 34.85, 40.65, 35, 12.16, 0.14); kerb(39.2, 33.2, 39.35, 34.85, 12.16, 0.14); kerb(40.65, 33.2, 40.8, 34.85, 12.16, 0.14);
+    // the long walls: a framed field over every bay, with a line of light at its foot
+    for (const x of [6, 13, 33, 40, 53.5, 66]) for (const [z, d] of [[4, 1], [56, -1]]) {
+      const at = (x0: number, y0: number, x1: number, y1: number, t: number, m: 'graphite' | 'brass' | 'glow') => b.box([x0, y0, d > 0 ? z : z - t], [x1, y1, d > 0 ? z + t : z], m);
+      at(x, 15.2, x + 5, 20.4, 0.08, 'graphite'); at(x, 20.4, x + 5, 20.5, 0.14, 'brass'); at(x - 0.1, 15.1, x, 20.5, 0.14, 'brass'); at(x + 5, 15.1, x + 5.1, 20.5, 0.14, 'brass'); at(x, 15.1, x + 5, 15.18, 0.14, 'glow'); at(x + 2.46, 15.8, x + 2.54, 19.8, 0.12, 'glow');
+    }
+    for (const z of [6, 11, 44.5, 49.5]) b.box([4, 5, z], [4.08, 16, z + 4], 'graphite').box([4, 16, z], [4.14, 16.1, z + 4], 'brass').box([4, 4.9, z], [4.14, 4.98, z + 4], 'glow').box([4, 6, z + 1.96], [4.12, 15, z + 2.04], 'glow');
     // a low board beside the test pedestal
     b.box([34.02, 12, 28.1], [34.2, 13.3, 29.7], 'graphite');
     b.light({ kind: 'spot', pos: [40, 30, 20], dir: [0, -1, 0.25], angle: 35, color: '#fff1d2', intensity: 500, radius: 0.6 }).light({ kind: 'spot', pos: [71, 30, 34], dir: [0, -1, 0], angle: 30, color: '#fff1d2', intensity: 400, radius: 0.6 }).light({ kind: 'spot', pos: [14, 30, 17], dir: [0, -1, 0], angle: 32, color: '#fff1d2', intensity: 400, radius: 0.6 })
@@ -64,16 +75,16 @@ const def: LevelDef = {
       { type: 'sign', id: 'num', pos: [34, 10, 30.5], dir: '-x', icon: 'number', size: 3 },
       { type: 'sign', id: 's_read', pos: [40, 14.9, 42], dir: '-z', icon: 'receiver', size: 1.8 },
       { type: 'sign', id: 's_lens', pos: [40, 12.02, 30.6], dir: '+y', icon: 'lens', size: 1.6 },
-      { type: 'sign', id: 's_fire', pos: [74.7, 13.7, 37.4], dir: '-x', icon: 'laser', text: 'stand to fire', size: 2.6 },
+      { type: 'sign', id: 's_fire', pos: [69.2, 13.1, 28.2], dir: '-x', icon: 'laser', text: 'stand to fire', size: 1.7 },
       { type: 'sign', id: 's_test', pos: [34.2, 12.66, 28.9], dir: '+x', icon: 'laser', text: 'test pulse', size: 1.2 },
       { type: 'sign', id: 's_emit', pos: [28, 18.6, 56], dir: '-z', icon: 'laser', size: 1.8 },
       { type: 'sign', id: 's_low', pos: [4, 11.4, 25], dir: '+x', icon: 'bridge', size: 1.8 },
       { type: 'sign', id: 's_seal', pos: [4, 15.8, 34], dir: '+x', icon: 'button', text: 'unlocks', size: 2.2 },
-      { type: 'sign', id: 's_stamp', pos: [38, 10.1, 28], dir: '-z', icon: 'button', text: 'unlocks the upper plate', size: 3 },
+      { type: 'sign', id: 's_stamp', pos: [38, 10.1, 28], dir: '-z', icon: 'button', text: 'unlocks the upper panel', size: 3 },
       { type: 'sign', id: 's_new', pos: [41.2, 8.02, 21.2], dir: '+y', icon: 'lens', text: 'new lens', size: 1.4 },
       { type: 'checkpoint', id: 'cp_mid', box: { min: [34, 8, 10], max: [48, 11, 28] }, pos: [36, 8, 13], yaw: 180 },
       { type: 'checkpoint', id: 'cp_top', box: { min: [34, 12, 28], max: [48, 14, 33] }, pos: [46, 12, 30.5], yaw: 90 },
-      { type: 'trigger', id: 't_mid', when: 'stamped', say: 'l12_mid', toast: 'Upper plate unlocked. It stays unlocked.' },
+      { type: 'trigger', id: 't_mid', when: 'stamped', say: 'l12_mid', toast: 'Upper panel unlocked. It stays unlocked.' },
       { type: 'trigger', id: 't_mid2', when: 'straight & turn & read', say: 'l12_mid2' },
     );
     let n = 0; const prop = (model: string, pos: [number, number, number], yaw = 0, dir?: '+x' | '-x' | '+z' | '-z' | '-y', scale = 1) => b.add({ type: 'prop', id: `d${n++}`, model, pos, yaw, scale, ...(dir ? { dir } : {}) });

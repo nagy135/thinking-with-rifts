@@ -13,6 +13,7 @@ const def: LevelDef = {
   build(b) {
     b.carve([4, 2, 4], [76, 26, 44], { floor: 'concrete', walls: 'concrete', ceil: 'concrete' });
     b.fill([8, 2, 8], [22, 8, 22], 'concrete').fill([22, 2, 17], [50, 8, 22], 'concrete').fill([68, 2, 17], [76, 8, 27], 'concrete');
+    b.fill([8, 2, 22], [24, 8, 23], 'concrete'); // the deck reaches the wall: a slot here swallowed people who looked up at the ribbon
     b.fill([4, 2, 23], [24, 26, 25], 'concrete');
     // the great wall over the maintenance gallery
     b.fill([22, 8, 16], [46, 26, 17], 'concrete').fill([22, 11, 17], [46, 26, 23], 'concrete').box([22, 10.15, 17], [46, 11, 23], 'graphite').box([21.9, 10.15, 17], [22, 10.3, 23], 'brass');
@@ -31,8 +32,12 @@ const def: LevelDef = {
     b.box([14.1, 8, 20.2], [47, 8.02, 20.4], 'brass');
     for (const [x0, z0, x1, z1] of [[11.9, 11.9, 15.1, 12.15], [11.9, 14.85, 15.1, 15.1], [11.9, 12.15, 12.15, 14.85], [14.85, 12.15, 15.1, 14.85]]) b.box([x0, 8, z0], [x1, 8.02, z1], 'brass');
     // broad edging, so that no edge drowns in the reflections below
-    b.box([22, 7.6, 21.88], [50.1, 8.02, 22.1], 'brass').box([49.7, 7.6, 17], [50.1, 8.02, 21.7], 'brass');
-    b.box([7.9, 7.6, 7.9], [22.1, 8.02, 8.12], 'brass').box([21.7, 7.6, 8.3], [22.1, 8.02, 16], 'brass').box([7.9, 7.6, 8.3], [8.3, 8.02, 22], 'brass').box([8.3, 7.6, 21.7], [22, 8.02, 22.1], 'brass');
+    b.box([24.1, 7.6, 21.88], [50.1, 8.02, 22.1], 'brass').box([23.9, 7.6, 21.88], [24.1, 8.02, 23], 'brass').box([49.7, 7.6, 17], [50.1, 8.02, 21.7], 'brass');
+    b.box([7.9, 7.6, 7.9], [22.1, 8.02, 8.12], 'brass').box([21.7, 7.6, 8.3], [22.1, 8.02, 16], 'brass').box([7.9, 7.6, 8.3], [8.3, 8.02, 23], 'brass').box([7.86, 7.3, 8.3], [7.9, 7.4, 23], 'glow');
+    // a step up to the ribbon where it leaves the wall
+    b.box([16.6, 8, 19.7], [19.4, 8.42, 20.3], 'graphite').box([16.6, 8, 20.3], [19.4, 8.8, 20.95], 'graphite').box([16.6, 8.36, 19.66], [19.4, 8.42, 19.7], 'brass').box([16.6, 8.74, 20.26], [19.4, 8.8, 20.3], 'brass');
+    // the pad below belongs to this deck: a line runs from it to the foot of the deck and up
+    b.box([50, 2, 18.94], [52.9, 2.02, 19.06], 'glow').box([50, 2.02, 18.94], [50.03, 3.9, 19.06], 'glow').box([50, 6.1, 18.94], [50.03, 7.6, 19.06], 'glow');
     // the far side: a painted sill, a lit face under it, and two posts where the walkway comes in. Between them it is safe to step off
     b.box([68.1, 8, 17], [68.25, 8.02, 27], 'brass').box([67.88, 7.6, 17], [68, 8.02, 27], 'brass').box([67.9, 6.9, 17.2], [68, 7.4, 26.8], 'glow');
     for (const z of [20.85, 22.95]) b.box([68.1, 8, z], [68.35, 10.8, z + 0.25], 'brass');
@@ -66,10 +71,12 @@ const def: LevelDef = {
       { type: 'sentry', id: 'first', pos: [30, 10, 32], yaw: 0 }, { type: 'sentry', id: 'second', pos: [40, 8, 32], yaw: 0 },
       { type: 'pedestal', id: 'blind', pos: [48.4, 8, 18], dir: '+y' },
       { type: 'mover', id: 'shutter', size: [33, 9, 0.3], from: [20, 16.8, 28], to: [20, 7, 28], speed: 4.5, mat: 'brass', when: 'blind' },
-      { type: 'pad', id: 'again', pos: [63.5, 2, 18.6], dir: '+y', target: [48.4, 8, 19.6], apex: 1.1, when: 'blind' }, // for those who step off early
-      { type: 'sign', id: 's_again', pos: [68, 4.8, 18.6], dir: '-x', icon: 'pad', size: 1.8 }, { type: 'sign', id: 's_exit', pos: [74.3, 12.5, 19.4], dir: '-x', icon: 'exit', size: 1.7 },
+      { type: 'pad', id: 'again', pos: [54, 2, 19], dir: '+y', target: [48.4, 8, 19], apex: 1.6, when: 'blind' }, // for those who step off early
+      { type: 'sign', id: 's_again', pos: [50, 5, 19], dir: '+x', icon: 'arrow_up', size: 1.8 }, { type: 'sign', id: 's_exit', pos: [74.3, 12.5, 19.4], dir: '-x', icon: 'exit', size: 1.7 },
       { type: 'exit', id: 'lift', pos: [73, 8, 19.4], dir: '-x', when: 'blind' },
-      { type: 'trigger', id: 'v_mid', box: { min: [23, 8, 17], max: [27, 10, 22] }, say: 'l10_mid' }, { type: 'trigger', id: 'v_mid2', when: 'blind', say: 'l10_mid2' },
+      { type: 'trigger', id: 'v_mid', box: { min: [23, 8, 17], max: [27, 10, 22] }, say: 'l10_mid' }, { type: 'trigger', id: 'v_mid2', when: 'blind', say: 'l10_mid2' }, { type: 'trigger', id: 'shut', when: 'shutter', toast: 'Sentries shuttered.' },
+      // where you stand decides what the ribbon becomes: one place for each
+      { type: 'sign', id: 's_wall', pos: [9.5, 8.03, 11.9], dir: '+y', icon: 'field', size: 1.6 }, { type: 'sign', id: 's_floor', pos: [11.9, 8.03, 20], dir: '+y', icon: 'bridge', size: 1.6 },
       { type: 'sign', id: 's_num', pos: [15, 13, 23], dir: '-z', icon: 'number', size: 5 },
       { type: 'sign', id: 's_sentry', pos: [21, 10.4, 23], dir: '-z', icon: 'sentry', size: 1.5 }, { type: 'sign', id: 's_bridge', pos: [22, 12.6, 19.5], dir: '-x', icon: 'bridge', size: 1.6 },
       { type: 'prop', id: 'p_v1', model: 'vine', pos: [36, 14, 4], dir: '+z', scale: 2.2 }, { type: 'prop', id: 'p_v2', model: 'vine', pos: [47, 20, 4], dir: '+z', scale: 2.2 }, { type: 'prop', id: 'p_v3', model: 'vine', pos: [60, 12, 4], dir: '+z', scale: 2.2 }, { type: 'prop', id: 'p_v4', model: 'vine', pos: [34, 18, 44], dir: '-z', scale: 2.2 }, { type: 'prop', id: 'p_v5', model: 'vine', pos: [52, 13, 44], dir: '-z', scale: 2.2 },
