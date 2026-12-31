@@ -4,6 +4,7 @@ import type { CoopState, LevelBest } from '../render/contracts';
 import type { World } from '../sim/world';
 import type { ToMate } from './protocol';
 import { Session } from './session';
+import { Voice } from './voice';
 
 /** where this player stood last, in case the page is loaded again in the middle of a chamber */
 const HOME = 'twr.home'; interface Kept { code: string; e: number; id: string; home: World['home'] }
@@ -16,6 +17,7 @@ const BUILD = import.meta.url.split('/').pop()!.split('?')[0];
 
 export class Together {
   build = BUILD;
+  readonly voice = new Voice((m) => this.line.say(m), () => { if (!this.shut) this.host.show(this.state()); }, () => this.line.ice);
   private line: Session; private e = 0; private def: CoopDef | null = null; private world: World | null = null; private ready = [false, false]; private worker: Worker | null = null; private shut = false;
   /** this world and the other one's, by name; and whether both have agreed on the run since the line stands */
   private id = ''; private theirs = ''; private agreed = false;
@@ -34,13 +36,14 @@ export class Together {
   get inChamber() { return !!this.def; }
   state(): CoopState {
     const l = this.line, code = l.place?.code ?? (l.phase === 'invited' ? this.code! : ''), holding = !this.def || l.phase === 'lost' ? undefined : !l.mate ? 'away' : !this.agreed || !this.ready[0] || !this.ready[1] ? 'loading' : undefined;
-    return { phase: l.phase, left: l.left, slot: this.slot, code, link: code ? `${location.origin}${location.pathname}?join=${code}` : '', mate: l.mate, ping: Math.round(l.ping), why: l.why, levels: this.levels, done: done(), holding };
+    return { phase: l.phase, left: l.left, slot: this.slot, code, link: code ? `${location.origin}${location.pathname}?join=${code}` : '', mate: l.mate, ping: Math.round(l.ping), why: l.why, levels: this.levels, done: done(), holding, voice: this.voice.state() };
   }
   private changed() {
     if (this.shut) return; const out = this.line.phase === 'failed' && !!this.def; if (out) this.def = this.world = null;
     // somebody new, or somebody who had said goodbye: what the last two have finished is not theirs
     if (!this.line.mate) this.gone ||= this.line.left; else if (this.gone) { this.gone = false; if (this.world?.complete) { if (this.slot === 0) this.toLobby(); else this.out(); } }
     if (!this.line.mate) { this.agreed = false; if (this.world?.mate) this.world.mate.here = false; if (this.line.left) this.ready[1 - this.slot] = false; }
+    if (this.line.phase === 'failed') this.voice.close(); else { if (this.line.place) this.voice.open(this.line.place.code); this.voice.line(this.line.mate, this.line.left, this.slot); }
     this.greet(); this.host.show(this.state()); if (out) this.host.lobby();
   }
 
@@ -72,6 +75,7 @@ export class Together {
         if (m.e !== this.e || typeof m.w !== 'string') break; this.agreed = this.ready[1 - this.slot] = true;
         if (m.w !== this.theirs) { this.theirs = m.w; this.world?.coop?.renewed(); } else this.world?.coop?.resync(); this.host.show(this.state()); break;
       case 'lobby': if (this.slot === 1) { if (!Number.isFinite(m.e)) break; this.e = m.e; this.out(); } else if (m.e === this.e) this.toLobby(); break;
+      case 'voice': case 'call': this.voice.heard(m); break;
       case 'w': if (m.e === this.e && m.w === this.theirs) this.world?.coop!.receive(m.f); break;
     }
   }
@@ -106,5 +110,5 @@ export class Together {
   // ---- a tab nobody looks at gets no pictures, but the other player still needs its world: a worker's clock goes on
   onBeat: (() => void) | null = null;
   private beat() { if (this.worker) return; try { const url = URL.createObjectURL(new Blob(['setInterval(() => postMessage(0), 33)'], { type: 'text/javascript' })); this.worker = new Worker(url); URL.revokeObjectURL(url); this.worker.onmessage = () => this.onBeat?.(); } catch { /* the chamber waits while the tab is hidden */ } }
-  leave() { this.shut = true; this.line.leave(); this.worker?.terminate(); this.worker = null; this.def = this.world = null; this.host.show(null); }
+  leave() { this.shut = true; this.voice.close(); this.line.leave(); this.worker?.terminate(); this.worker = null; this.def = this.world = null; this.host.show(null); }
 }

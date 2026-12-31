@@ -1,11 +1,12 @@
 // Two players: the room and its invite link, the chambers for two, and the pause menu while a chamber goes on.
 import './coop.css';
-import type { CoopState } from '../render/contracts';
+import type { CoopState, Settings } from '../render/contracts';
 import type { Gun, LevelDef, Slot } from '../level/types';
 import type { WorldView } from '../sim/state';
 import { clock, h, sound, svg, two } from './dom';
 import { logo } from './logo';
 import { menu, needBoth, sheet, type Screen } from './screens';
+import { voiceRow, type Switch } from './voice';
 
 /** a round trip slower than this is worth a word, ms */
 export const SLOW = 180;
@@ -88,6 +89,7 @@ export interface RoomActs {
   play(id: string): void; open(): void; join(code: string): void; leave(): void; sub(what: 'settings' | 'controls'): void;
   /** a phone or a tablet: no keyboard, no mouse */ hand: boolean; /** came by a link or a code */ guest(): boolean; /** of this room, or of the one that did not open */ code(): string;
   /** the invited player says yes */ enter(): void;
+  /** microphone or partner's voice, on or off */ voice(what: Switch): void; conf: Settings;
   /** the screen was built anew: hand the keyboard to it */ took(focus: HTMLElement | null): void;
 }
 type Face = 'door' | 'connecting' | 'failed' | 'waiting' | 'together';
@@ -116,7 +118,7 @@ export function lobby(first: CoopState, o: RoomActs): Lobby {
       paint = null; const go = o.hand ? menu([{ label: 'Join', note: 'here, all the same', act: () => o.enter() }]) : menu([{ label: 'Join', note: 'on the machine you want to play on', major: true, act: () => o.enter() }]);
       if (o.hand) go.prepend(copyLine(() => s.link, 'for the computer', true));
       const e = sheet('s-title s-door', 'Invitation', null, 'D/1', o.hand ? '' : 'Enter to join', h('h1', { class: 'logo-wrap' }, logo({ animated: true, line: 300 })),
-        h('div', { class: 'door-t' }, h('p', { class: 'door-h' }, 'You are invited to play.'), h('p', null, what()), h('p', { class: 'door-y' }, rift(0), rift(1), 'It takes a keyboard, a mouse and both of you.'), o.hand ? h('p', { class: 'door-c' }, 'Open this link on a computer, or choose Play together there and type ', h('b', null, s.code), '.') : null), h('div', { class: 'door-b' }, go));
+        h('div', { class: 'door-t' }, h('p', { class: 'door-h' }, 'You are invited to play.'), h('p', null, what()), h('p', { class: 'door-y' }, rift(0), rift(1), 'It takes a keyboard, a mouse and both of you.'), s.voice && !o.hand ? h('p', { class: 'door-v' }, 'You will hear each other. After Join your browser asks for the microphone.') : null, o.hand ? h('p', { class: 'door-c' }, 'Open this link on a computer, or choose Play together there and type ', h('b', null, s.code), '.') : null), h('div', { class: 'door-b' }, go));
       focus = go.firstElementChild as HTMLElement; return e;
     },
     connecting() {
@@ -132,17 +134,17 @@ export function lobby(first: CoopState, o: RoomActs): Lobby {
       return page('s-mid', 'Arrows and Enter, Esc to go back', h('p', { class: 'lead' }, what()), h('div', { class: 'big' }, h('p', { class: 'big-h', role: 'alert' }, a), h('p', { class: 'big-p' }, b)), m, why === 'version' || why === 'replaced' ? null : codeRow('Another code', c => o.join(c), () => ''));
     },
     waiting() {
-      const p = places(s.slot), link = h('p', { class: 'invite' }), code = h('p', { class: 'code' }), cp = copyLine(() => s.link, 'and send it to one person', true);
-      paint = () => { p.set(s); if (link.textContent !== s.link) link.textContent = s.link; if (code.textContent !== s.code) code.textContent = s.code; };
+      const p = places(s.slot), link = h('p', { class: 'invite' }), code = h('p', { class: 'code' }), cp = copyLine(() => s.link, 'and send it to one person', true), v = voiceRow(o.conf, o.voice);
+      paint = () => { p.set(s); v.set(s); if (link.textContent !== s.link) link.textContent = s.link; if (code.textContent !== s.code) code.textContent = s.code; };
       focus = cp;
-      return page('s-mid', 'Enter to copy the link, Esc to leave', lead('One rift is a mark on a wall. Two are a door.'), p.el,
+      return page('s-mid', 'Enter to copy the link, Esc to leave', lead('One rift is a mark on a wall. Two are a door.'), p.el, v.el,
         h('div', { class: 'row r-link' }, h('span', { class: 'rl' }, 'Invite link'), h('div', { class: 'ctl' }, link)), h('nav', { class: 'menu' }, cp),
         h('div', { class: 'row r-code' }, h('span', { class: 'rl' }, 'Or only the code'), h('div', { class: 'ctl' }, code, h('span', { class: 'hint' }, 'They open the game, choose Play together and type it in.'))),
         codeRow('Join another room', c => o.join(c), () => s.code));
     },
     together() {
-      const p = places(s.slot), g = grid(s, o.play); paint = () => { p.set(s); g.set(s); }; focus = g.focus;
-      return page('s-wide', 'Arrows to choose, Enter to go in, Esc to leave', lead('Either of you may choose a chamber. Both of you go.'), p.el,
+      const p = places(s.slot), v = voiceRow(o.conf, o.voice), g = grid(s, o.play); paint = () => { p.set(s); v.set(s); g.set(s); }; focus = g.focus;
+      return page('s-wide', 'Arrows to choose, Enter to go in, Esc to leave', lead('Either of you may choose a chamber. Both of you go.'), p.el, v.el,
         h('section', { class: 'act', 'aria-label': 'Chambers for two' }, h('div', { class: 'act-name' }, h('h2', null, 'Chambers for two'), h('p', null, 'All of them are open.')), g.el));
     },
   };
@@ -173,17 +175,17 @@ export function chambers(first: CoopState, play: (id: string) => void, back: () 
   room(first); return { el, back, focus: first.mate ? g.focus : b, room };
 }
 
-export function pause(world: WorldView | null, first: CoopState, act: { resume(): void; restart(): void; open(s: 'chambers' | 'settings' | 'controls'): void; leave(): void }): Screen {
-  let s = first, el: HTMLElement | null = null; const d = world?.def, state = h('p', { class: 'pstat', role: 'status' });
-  const set = (n: CoopState) => { s = n; const t = s.phase === 'lost' ? 'Reconnecting…' : s.holding === 'loading' ? 'Your partner is still loading.' : s.left ? 'Your partner has left. The invite link still works.' : s.holding === 'away' || !s.mate ? 'Your partner lost the connection.' : s.ping > SLOW ? `Your partner is on a slow line, ${ms(s.ping)}.` : 'Your partner is here.'; if (state.textContent !== t) state.textContent = t; if (el) needBoth(el, n); };
+export function pause(world: WorldView | null, first: CoopState, act: { resume(): void; restart(): void; open(s: 'chambers' | 'settings' | 'controls'): void; leave(): void; voice(what: Switch): void; conf: Settings }): Screen {
+  let s = first, el: HTMLElement | null = null; const d = world?.def, v = voiceRow(act.conf, act.voice), state = h('p', { class: 'pstat', role: 'status' });
+  const set = (n: CoopState) => { s = n; v.set(n); const t = s.phase === 'lost' ? 'Reconnecting…' : s.holding === 'loading' ? 'Your partner is still loading.' : s.left ? 'Your partner has left. The invite link still works.' : s.holding === 'away' || !s.mate ? 'Your partner lost the connection.' : s.ping > SLOW ? `Your partner is on a slow line, ${ms(s.ping)}.` : 'Your partner is here.'; if (state.textContent !== t) state.textContent = t; if (el) needBoth(el, n); };
   const m = menu([
     { label: 'Resume', act: act.resume, major: true }, { label: 'Chambers for two', note: 'both of you go', both: true, act: () => act.open('chambers') }, { label: 'Restart chamber', note: 'for both of you', both: true, act: act.restart },
     { label: 'Settings', act: () => act.open('settings') }, { label: 'Controls', act: () => act.open('controls') }, { label: 'Leave', note: 'your partner stays behind', act: act.leave },
   ]);
   m.insertBefore(copyLine(() => s.link, 'if your partner lost it'), m.children[3]);
   el = sheet('s-narrow s-pause s-cpause', 'Menu', null, 'P/6', 'Esc to resume', h('div', { class: 'gut' }, d ? h('span', { class: 'bignum' }, two(d.index)) : null),
-    h('header', { class: 'ptitle' }, h('h1', null, 'Not paused'), h('p', null, 'The chamber goes on while this is open.'), d && world ? h('p', { class: 'pstat' }, `${d.title}, ${clock(world.stats.time)} on the clock`) : null, state), m);
-  set(s); return { el, back: act.resume, room: set };
+    h('header', { class: 'ptitle' }, h('h1', null, 'Not paused'), h('p', null, 'The chamber goes on while this is open.'), d && world ? h('p', { class: 'pstat' }, `${d.title}, ${clock(world.stats.time)} on the clock`) : null, state), v.el, m);
+  set(s); return { el, back: act.resume, focus: m.firstElementChild as HTMLElement, room: set };
 }
 
 /** loading screen: first who holds what, then the rules that are new with two */

@@ -12,6 +12,7 @@ npm run test:coop      # the chambers for two: simulation, relay, sessions
 npm run test:relay
 npx tsx scripts/duo.ts m01                      # two real browsers, headless, needs Chrome; no names = all ten, about 7.5 min
 npx tsx scripts/duo.ts --lines                  # broken lines and reloads
+npx tsx scripts/duo.ts --voice                  # the two hear each other, mute, reload, refuse the microphone
 npx vite build && npx tsx scripts/flow.ts       # menus and chambers for one
 ```
 
@@ -26,6 +27,7 @@ Run `npm run test:drift` as well after a change in `src/sim/` or `src/net/`.
 | Host | `hetzner` (NixOS), `infiniter@91.99.204.136`; `root@` only to ask for and restart the relay's unit |
 | Checkout there | `/home/infiniter/services/thinking-with-rifts`, branch `master`, pulled from GitHub over HTTPS |
 | Releases | `/var/www/portal/releases/<commit>-<time>-<random>`, served through the link `/var/www/portal/current` |
+| Voices | coturn on the same host (`modules/services/wow-browser.nix` in `nagy135/nix-hosts`). The relay's unit needs `TURN_URLS` and `TURN_SECRET_FILE`; without them voices work only where the browsers find a direct way |
 | nginx, certificates, DNS, unit | `modules/services/thinking-with-rifts.nix` in `nagy135/nix-hosts`; deploy changes there by that repository's `AGENTS.md` |
 
 1. Commit on `master`. The script refuses other branches and uncommitted changes to tracked files; it does not mind untracked ones.

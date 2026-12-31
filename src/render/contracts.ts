@@ -84,6 +84,18 @@ export interface UiCallbacks {
   onCoopOpen(): void; onCoopJoin(code: string): void; onCoopPlay(id: string): void; onCoopLeave(): void;
   /** co-op: the invited player has read the invitation and comes in */
   onCoopEnter(): void;
+  /** co-op: this player's microphone, or the partner's voice, on or off */
+  onVoice(what: 'mic' | 'ears'): void;
+}
+/** co-op: the two talk to each other, see src/net/voice.ts */
+export interface VoiceState {
+  /** this player's microphone. asking = the browser waits for an answer; blocked = the answer was no; missing = there is none */
+  mic: 'on' | 'off' | 'asking' | 'blocked' | 'missing';
+  /** the partner's voice is on */ ears: boolean;
+  /** failed = still trying, but it takes long */ line: 'connecting' | 'on' | 'failed';
+  /** can the partner be heard, and do they listen; null = nothing known */ mate: { mic: boolean; ears: boolean } | null;
+  /** the partner is speaking */ talks: boolean;
+  /** the browser makes no sound before the first click */ silent: boolean;
 }
 /** co-op: what the lobby and the HUD show. The glue hands over a new object whenever something changes */
 export interface CoopState {
@@ -95,14 +107,15 @@ export interface CoopState {
   levels: CoopDef[]; /** ids of chambers finished together, on this machine */ done: string[];
   /** the other one left for good */ left?: boolean;
   /** the other one is still loading, or has not come back: the chamber waits */ holding?: 'loading' | 'away';
+  /** missing = this browser cannot do it */ voice?: VoiceState;
 }
 export interface Settings {
   /** what the Institute looks like, see level/style.ts */
   style: 'station' | 'acts';
   sensitivity: number; invertY: boolean; fov: number; motion: number; comfort: number; quality: Quality;
-  master: number; music: number; sfx: number; voice: number; subtitles: boolean; hintsAuto: boolean;
+  master: number; music: number; sfx: number; /** PLUMB */ voice: number; /** the partner */ mate: number; subtitles: boolean; hintsAuto: boolean;
   /** keyboard layout independent codes, remappable */
-  keys: Record<'forward' | 'back' | 'left' | 'right' | 'jump' | 'sprint' | 'use' | 'clear' | 'hint' | 'restart' | 'mark', string>;
+  keys: Record<'forward' | 'back' | 'left' | 'right' | 'jump' | 'sprint' | 'use' | 'clear' | 'hint' | 'restart' | 'mark' | 'mic' | 'ears', string>;
 }
 export interface UiApi {
   readonly settings: Settings;
@@ -123,6 +136,8 @@ export interface UiApi {
   toast(text: string, /** without waiting for the chamber's card */ now?: boolean): void;
   /** co-op: how long the restart key has been held, 0..1 of what it takes */
   restartHold(part: number): void;
+  /** co-op: the key for the microphone or for the partner's voice was pressed in the chamber */
+  voice(what: 'mic' | 'ears'): void;
   /** co-op: null = playing alone. Outside a chamber this shows the lobby; inside one it only updates HUD and pause menu */
   coop(state: CoopState | null): void;
   readonly visible: 'menu' | 'loading' | 'game' | 'pause' | 'results' | 'ending';

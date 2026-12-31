@@ -33,6 +33,7 @@ This builds the game and opens it at http://localhost:4173. If it is already run
 | `E` | pick up, let go, press |
 | `R` | close both rifts |
 | `Q` | with two players: point at something |
+| `M` / `N` | with two players: your microphone / your partner's voice, off and on |
 | `H` | hint: a nudge, then the method, then nearly everything. After the last one the game can show you a solution, and you can take over at any moment |
 | `Backspace` | restart the chamber; with two players hold it for a moment |
 | `Esc` | pause, and travel to any chamber you have unlocked |
@@ -48,6 +49,8 @@ Keys, mouse speed, field of view, picture quality, camera motion, turning comfor
 *Play together* in the menu opens a room and gives you a link. Send it to one person. When they have joined, either of you chooses one of ten chambers made for two, and both of you go.
 
 There is still only one pair of rifts, and you share it: one of you fires mint, the other coral, with either mouse button. The lift leaves when both of you stand in it. `Q` or the middle mouse button points at something, so your partner sees where. A lost connection or a reloaded page brings you back to your place.
+
+You hear each other while you play. The browser asks for the microphone when you open a room or join one; whoever says no still hears the other. Everything is on at first, `M` switches your microphone off and `N` your partner's voice. The sound goes straight from one browser to the other, encrypted, and is stored nowhere. Where no direct way exists, a TURN server passes it on.
 
 ## How it is made
 

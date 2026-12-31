@@ -14,6 +14,7 @@ import { Lessons } from './lessons';
 import { Nav } from './nav';
 import * as S from './screens';
 import { keyName, load, save } from './settings';
+import { answer } from './voice';
 
 /** What createUi returns on top of the shared contract. All of it is optional for the glue. */
 export interface UiExtras {
@@ -97,7 +98,7 @@ export const createUi = ((root: HTMLElement, cb: UiCallbacks): UiApi & UiExtras 
   const toLobby = (enter = false) => {
     if (!room) return;
     lobby = C.lobby(room, {
-      play: id => cb.onCoopPlay(id), open: openRoom, join: code => { asked = code; cb.onCoopJoin(code); }, leave: () => cb.onCoopLeave(), enter: () => cb.onCoopEnter(), hand: touch, guest: () => !!asked || room?.slot === 1, code: () => room?.code || asked,
+      play: id => cb.onCoopPlay(id), open: openRoom, join: code => { asked = code; cb.onCoopJoin(code); }, leave: () => cb.onCoopLeave(), enter: () => cb.onCoopEnter(), voice: w => cb.onVoice(w), conf, hand: touch, guest: () => !!asked || room?.slot === 1, code: () => room?.code || asked,
       sub: s => sub(s, () => { if (!lobby || !room) return; lobby.room(room); show(lobby); [...stage.querySelectorAll<HTMLElement>('.plain')].find(b => b.textContent === NAMES[s])?.focus(); }),
       took: f => { if (lobby && shown === lobby) nav.set(lobby.el, lobby.back ?? null, f); },
     });
@@ -105,7 +106,7 @@ export const createUi = ((root: HTMLElement, cb: UiCallbacks): UiApi & UiExtras 
   };
   const home = (enter = false) => show(S.title(levels, progress, { play: i => cb.onPlay(i), open: s => sub(s, () => { home(); focusItem(NAMES[s]); }), together: openRoom }), enter);
   const paused = (enter = false) => show(room ? C.pause(world, room, {
-    resume: () => cb.onResume(), restart: () => cb.onRestart(), leave: () => cb.onCoopLeave(),
+    resume: () => cb.onResume(), restart: () => cb.onRestart(), leave: () => cb.onCoopLeave(), voice: w => cb.onVoice(w), conf,
     open: s => { const back = () => { paused(); focusItem(s === 'chambers' ? 'Chambers' : NAMES[s]); }; if (s === 'chambers') { if (room) show(C.chambers(room, id => cb.onCoopPlay(id), back, world?.def.id)); } else sub(s, back); },
   }) : S.pause(world, {
     resume: () => cb.onResume(), restart: () => cb.onRestart(), quit: () => cb.onQuitToMenu(),
@@ -166,6 +167,7 @@ export const createUi = ((root: HTMLElement, cb: UiCallbacks): UiApi & UiExtras 
       end(true);
     },
     toast(t, now) { hud.toast(t, now); },
+    voice(what) { if (!room?.voice) return; cb.onVoice(what); lessons.did('voice'); hud.toast(answer(room.voice, what), true); },
     restartHold(part) { hud.restart(part); },
     coop(state) {
       const was = room; room = state; const hand = touch && state?.phase === 'invited'; if (hand !== root.classList.contains('hand')) { root.classList.toggle('hand', hand); scale(); } hud.coop(state); hints.coop = !!state; loose.textContent = `The mouse is loose. The chamber ${state ? 'goes on' : 'is waiting'}.`;

@@ -43,5 +43,13 @@ The chamber runs only while both are in it and the line stands. A reloaded page,
 link; a place whose player merely vanished is kept for a minute (slot 0) or until somebody joins by the link (slot 1).
 The link only shows the invitation. The place is taken when somebody presses Join, so the link can be opened on a phone first and passed on to a computer. Nothing can be started while one of the two is away.
 
+## Voices
+`src/net/voice.ts`, owned by `Together`. Sound goes from browser to browser (WebRTC); the relay only carries the words that set the call up (`voice`, `call` in `src/net/protocol.ts`). Slot 0 calls, slot 1 answers. A call is never renegotiated: after a reload, a dead call or a new partner
+there is a new one with the next number. It does not need the relay once it stands, so voices go on while the game reconnects. A microphone that is allowed, unplugged or found later only replaces the track.
+- The microphone is asked for once a place in the room is taken, never for an invitation that is only read. No is an answer: that player still hears the other one. Leaving gives the microphone back.
+- A new room starts with everything on. What was switched off stays off when the page is loaded again in the same room (`twr.voice` in sessionStorage), so nobody is heard by surprise.
+- The chambers must still be solvable without a word: somebody may have no microphone.
+- With each place the relay hands out the STUN and TURN servers (`ice`), with a pass for 12 hours made from the secret it shares with coturn: `TURN_URLS` (a list with commas) and `TURN_SECRET_FILE`. Without them, as on a developer's machine, voices need a direct way.
+
 Tests: `scripts/test-relay.ts` (the relay alone), `scripts/test-together.ts` (both pages without a browser, over a real relay), `scripts/test-pair.ts` and `scripts/test-coop.ts` (two worlds over a slow line), `scripts/test-drift.ts` (random play over breaking lines, then both worlds must tell the same story),
-`scripts/duo.ts` (two real browsers; `--url=https://portal.infiniter.tech/` for the real thing).
+`scripts/duo.ts` (two real browsers, `--voice` for the voices; `--url=https://portal.infiniter.tech/` for the real thing).

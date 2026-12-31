@@ -8,7 +8,7 @@ import { keyName } from './settings';
 const KEY = 'twr.known', SAVE = 'twr.progress';
 /** seconds a line stays, seconds of silence after one, seconds before one that was not followed comes back, once */
 const STAY = 7.5, GAP = 3.5, AGAIN = 40;
-type Skill = 'walk' | 'look' | 'fire' | 'both' | 'none' | 'mark' | 'hint' | 'take' | 'put' | 'sprint' | 'jump' | 'ride' | 'out';
+type Skill = 'walk' | 'look' | 'fire' | 'both' | 'none' | 'mark' | 'voice' | 'hint' | 'take' | 'put' | 'sprint' | 'jump' | 'ride' | 'out';
 interface Lesson {
   /** what it teaches: known when all of it is */ of: Skill[];
   /** is this the moment */ when(w: WorldView): boolean;
@@ -39,6 +39,7 @@ export class Lessons {
       { of: ['put'], once: true, polite: 4, when: () => this.held > 1.5, while: w => !!w.player.holding, text: () => `${k('use')} again puts it down.` },
       { of: ['sprint', 'jump'], once: true, polite: 8, when: () => this.walked > 15, text: () => has('jump') ? `Hold ${k('sprint')} to sprint.` : has('sprint') ? `${k('jump')} to jump.` : `Hold ${k('sprint')} to sprint, ${k('jump')} to jump.` },
       { of: ['mark'], polite: 8, when: w => this.t > 22 && !!w.mate?.here, text: () => `${k('mark')} points at something. Your partner sees where.` },
+      { of: ['voice'], once: true, polite: 8, when: w => this.t > 30 && !!w.mate?.here, text: () => `${k('mic')} switches your microphone off, ${k('ears')} your partner’s voice.` },
       { of: ['hint'], polite: 8, when: () => this.t > 38, text: () => `Stuck? ${k('hint')} opens a hint.` },
     ];
     try { for (const x of (localStorage.getItem(KEY) ?? '').split(' ')) if (x) this.known.add(x); if (Object.keys(JSON.parse(localStorage.getItem(SAVE) ?? '{}').best ?? {}).length) for (const x of ['walk', 'look', 'fire', 'both', 'take', 'put'] as Skill[]) this.known.add(x); } catch { /* private mode, or an unreadable save */ }

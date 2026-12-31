@@ -1,11 +1,12 @@
 // The relay: hands frames between the two players of a room. It knows the control frames of src/net/protocol.ts and nothing of the game.
 // Rooms live in memory only. After a restart the players bring them back themselves (`back`). The log holds counts and reasons, never codes, keys, addresses or content.
-import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { createServer, type IncomingMessage } from 'node:http';
 import type { Duplex } from 'node:stream';
 import { WebSocketServer, type WebSocket } from 'ws';
 import type { Slot } from '../src/level/types';
-import { PROTOCOL, RELAYED, type FromRelay, type ToRelay } from '../src/net/protocol';
+import { PROTOCOL, RELAYED, type FromRelay, type IceServer, type ToRelay } from '../src/net/protocol';
 
 export interface Health { ok: true; rooms: number; players: number; protocol: number }
 
@@ -22,6 +23,13 @@ const MAX_ROOMS = num('MAX_ROOMS', 2000), MAX_SOCKETS = num('MAX_SOCKETS', 2000)
 const MAX_BACKLOG = num('MAX_BACKLOG', 1 << 20), MAX_FRAME = 32 * 1024, MAX_CONTROL = 512;
 /** sustained per second, and what may come at once: a line that stalled for some seconds delivers everything in one go */
 const FRAMES = { rate: 150, burst: 600 }, BYTES = { rate: 256 * 1024, burst: 1 << 20 };
+/** servers that help two browsers to hear each other (coturn). It knows the same secret and lets in whoever shows a name with a time in the future and the fitting digest */
+const ICE_URLS = (process.env.TURN_URLS ?? '').split(',').map((s) => s.trim()).filter(Boolean), ICE_SECONDS = 12 * 3600;
+const ICE_SECRET = (() => { const f = process.env.TURN_SECRET_FILE; if (!f) return ''; try { return readFileSync(f, 'utf8').trim(); } catch { console.error('TURN_SECRET_FILE cannot be read: voices only where a direct way exists'); return ''; } })();
+function ice(): IceServer[] | undefined {
+  const stun = ICE_URLS.filter((u) => u.startsWith('stun:')), turn = ICE_SECRET ? ICE_URLS.filter((u) => /^turns?:/.test(u)) : [], username = `${Math.floor(Date.now() / 1000) + ICE_SECONDS}:${randomBytes(6).toString('hex')}`;
+  const all: IceServer[] = [...(stun.length ? [{ urls: stun }] : []), ...(turn.length ? [{ urls: turn, username, credential: createHmac('sha1', ICE_SECRET).update(username).digest('base64') }] : [])]; return all.length ? all : undefined;
+}
 const FAILS_PER_MINUTE = 10, OPENS_PER_MINUTE = 20;
 /** no 0 O 1 I L */
 const ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ', CODE = new RegExp(`^[${ALPHABET}]{6}$`), KEY = /^[\w-]{16,64}$/;
@@ -79,7 +87,7 @@ function enter(line: Line, room: Room, slot: Slot, key: string) {
   }
   place.key = digest(key); place.claim = false; place.line = line; line.room = room; line.slot = slot;
   const mate = mateOf(line);
-  tell(line, { t: 'room', code: room.code, slot, key }); tell(line, { t: 'peer', on: !!mate });
+  tell(line, { t: 'room', code: room.code, slot, key, ice: ice() }); tell(line, { t: 'peer', on: !!mate });
   if (mate && !stale) tell(mate, { t: 'peer', on: true });
 }
 /** null = too many rooms, here or from this address */

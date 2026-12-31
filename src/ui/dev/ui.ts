@@ -1,6 +1,6 @@
 // UI bench: a fake world and buttons for every screen. ?s=<step>&clean for screenshots.
 import { Quaternion, Vector3, Euler } from 'three';
-import type { CoopState, Progress } from '../../render/contracts';
+import type { CoopState, Progress, VoiceState } from '../../render/contracts';
 import type { CoopDef, Gun, LevelDef } from '../../level/types';
 import type { WorldView } from '../../sim/state';
 import { createUi } from '../index';
@@ -23,7 +23,8 @@ const TWO: [string, string, Gun, Gun][] = [
   ['Interchange', 'Mind the gap between the two of you.', 'a', 'b'], ['Counterpart', 'A room and its opposite.', 'none', 'both'], ['Long Distance', 'Speak up.', 'a', 'b'], ['Two Downs', 'You will not agree on this.', 'a', 'b'], ['Common Ground', 'There is some. You have to bring it.', 'a', 'b'],
 ];
 const pairs = TWO.map(([title, tagline, a, b], i) => ({ ...levels[0], id: `m${String(i + 1).padStart(2, '0')}`, index: i + 1, title, tagline, theme: { act: 1, look: 'meridian' }, coop: { guns: [a, b] } })) as unknown as CoopDef[];
-const room = (o: Partial<CoopState> = {}): CoopState => ({ phase: 'together', slot: 0, code: 'K7M2QX', link: 'https://portal.infiniter.tech/?join=K7M2QX', mate: true, ping: 48, levels: pairs, done: ['m01', 'm02'], ...o });
+const talk = (o: Partial<VoiceState> = {}): VoiceState => ({ mic: 'on', ears: true, line: 'on', mate: { mic: true, ears: true }, talks: false, silent: false, ...o });
+const room = (o: Partial<CoopState> = {}): CoopState => ({ voice: talk(), phase: 'together', slot: 0, code: 'K7M2QX', link: 'https://portal.infiniter.tech/?join=K7M2QX', mate: true, ping: 48, levels: pairs, done: ['m01', 'm02'], ...o });
 
 const q = new URLSearchParams(location.search), step = q.get('s'), dark = q.has('dark');
 if (q.has('clean')) document.body.classList.add('clean');
@@ -46,7 +47,7 @@ const ui = createUi(document.getElementById('ui')!, {
   onResume: () => { log('resume')(); ui.setLocked(true); ui.pause(false); }, onRestart: () => { log('restart')(); ui.startLevel(v()); },
   onQuitToMenu: () => { log('quit')(); ui.showMenu(levels, progress); }, onNext: () => { log('next')(); ui.ending(progress); }, onSettings: log('settings'), onDemo: log('demo'),
   onCoopOpen: () => { log('coopOpen')(); ui.coop(room({ phase: 'connecting', code: '', link: '', mate: false })); setTimeout(() => ui.coop(room({ phase: 'waiting', mate: false })), 700); }, onCoopJoin: code => { log('coopJoin')(code); ui.coop(room({ phase: 'connecting', code, slot: 1, mate: false })); setTimeout(() => ui.coop(room({ slot: 1, code })), 900); },
-  onCoopPlay: id => { log('coopPlay')(id); duo(+id.slice(1)); }, onCoopEnter: log('coopEnter'), onCoopLeave: () => { log('coopLeave')(); ui.coop(null); ui.showMenu(levels, progress); },
+  onCoopPlay: id => { log('coopPlay')(id); duo(+id.slice(1)); }, onCoopEnter: log('coopEnter'), onVoice: log('voice'), onCoopLeave: () => { log('coopLeave')(); ui.coop(null); ui.showMenu(levels, progress); },
 });
 if (q.has('acts')) ui.settings.style = 'acts';
 ui.setLocked(true);
@@ -72,6 +73,7 @@ const steps: Record<string, () => void> = {
   'c-intro': () => { duo(1); ui.mateSpot({ x: 1.6, y: 0.2, behind: false, dist: 14 }); }, 'c-coral': () => { duo(1, { slot: 1, ping: 230 }); w.rifts.a.open = w.rifts.b.open = true; ui.mateSpot({ x: -0.9, y: 0.1, behind: true, dist: 7 }); ui.toast('{mark} points at something. {fire} fires your rift.'); }, 'c-none': () => { duo(4, { slot: 1 }); w.rifts.a.open = true; ui.hint(); }, 'c-both': () => { duo(4); w.rifts.a.open = true; ui.mateSpot({ x: -2, y: -0.3, behind: false, dist: 31 }); },
   'c-hold': () => duo(2, { holding: 'loading' }), 'c-away': () => duo(2, { holding: 'away', mate: false }), 'c-gone': () => duo(2, { phase: 'lost' }), 'c-lift': () => { duo(2); w.player.pos.set(0.3, 0.9, 0.2); }, 'c-hints': () => { duo(5); for (let i = 0; i < 5; i++) ui.hint(); }, 'c-lock': () => { duo(5); ui.setLocked(false); },
   'c-pause': () => { duo(3, { ping: 220 }); ui.pause(true); }, 'c-grid': () => { steps['c-pause'](); click('Chambers'); }, 'c-keys': () => { steps['c-pause'](); click('Controls'); }, 'c-settings': () => { steps['c-pause'](); click('Settings'); },
+  'c-ask': () => lobby({ phase: 'waiting', mate: false, voice: talk({ mic: 'asking', line: 'connecting', mate: null }) }), 'c-blocked': () => lobby({ slot: 1, voice: talk({ mic: 'blocked' }) }), 'c-muted': () => { duo(1, { voice: talk({ mic: 'off', ears: false }) }); ui.voice('mic'); }, 'c-talks': () => duo(1, { voice: talk({ talks: true }) }), 'c-pmuted': () => { duo(3, { voice: talk({ mic: 'off' }) }); ui.pause(true); },
   'c-results': () => { duo(3); w.stats = { time: 141, rifts: 9, deaths: 2 }; ui.results(v(), { time: 160, rifts: 8, hints: 0, deaths: 3 }, true); }, 'c-last': () => { duo(10); ui.results(v(), null, false); },
   title: () => ui.showMenu(levels, progress), fresh: () => ui.showMenu(levels, { unlocked: 1, best: {} }),
   chambers: () => { steps.title(); click('Chambers'); }, settings: () => { steps.title(); click('Settings'); }, controls: () => { steps.title(); click('Controls'); }, credits: () => { steps.title(); click('Credits'); },

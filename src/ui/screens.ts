@@ -96,7 +96,7 @@ function withBack(el: HTMLElement, back: () => void): HTMLElement {
 export function settings(s: Settings, changed: () => void, nav: Nav, back: () => void, duo = false): Screen {
   const row = (label: string, id: string, ctl: Node, val?: Node) => h('div', { class: 'row' }, h('label', { for: id, id: `${id}-l` }, label), h('div', { class: 'ctl' }, ctl, val ?? null));
   let n = 0;
-  const range = (label: string, k: 'sensitivity' | 'fov' | 'motion' | 'comfort' | 'master' | 'music' | 'sfx' | 'voice', min: number, max: number, step: number, show: (v: number) => string) => {
+  const range = (label: string, k: 'sensitivity' | 'fov' | 'motion' | 'comfort' | 'master' | 'music' | 'sfx' | 'voice' | 'mate', min: number, max: number, step: number, show: (v: number) => string) => {
     const id = `set${n++}`, out = h('output', { for: id }, show(s[k])), i = h('input', { type: 'range', id, min, max, step });
     i.value = String(s[k]);
     const paint = () => { i.style.setProperty('--f', String((s[k] - min) / (max - min))); i.setAttribute('aria-valuetext', show(s[k])); };
@@ -159,6 +159,7 @@ export function settings(s: Settings, changed: () => void, nav: Nav, back: () =>
     h('hr'),
     range('Volume', 'master', 0, 1, 0.05, pct), range('Music', 'music', 0, 1, 0.05, pct),
     range('Effects', 'sfx', 0, 1, 0.05, pct), range('PLUMB', 'voice', 0, 1, 0.05, pct),
+    range('Partner', 'mate', 0, 1, 0.05, pct),
     h('hr'),
     check('Subtitles', 'subtitles', 'Show what is said'),
     check('Offer hints', 'hintsAuto', 'A quiet reminder when you are stuck'),
@@ -186,6 +187,7 @@ export function controls(s: Settings, back: () => void, gun?: Gun): Screen {
     ...(gun === 'none' ? [] : [[one ? 'Close your rift' : 'Close both rifts', [cap(keyName(k.clear))], 'For tidy people.']] as [string, Node[], string][]),
     ['Hint', [cap(keyName(k.hint))], gun ? 'Three steps. Each step asks first.' : 'Three steps, then a demonstration. Each step asks first.'],
     ['Point at something', [cap(keyName(k.mark)), wheel()], gun ? 'Your partner sees where.' : 'Only when you play together. The other one sees where.'],
+    ...(gun ? [['Talk', [cap(keyName(k.mic)), cap(keyName(k.ears))], 'Your microphone, and your partner’s voice. Each key switches one off and on.']] as [string, Node[], string][] : []),
     ['Restart chamber', [cap(keyName(k.restart))], gun ? 'Hold it for a moment. Everything goes back where it was, including both of you.' : 'Everything goes back where it was, including you.'],
     gun ? ['Menu', [cap('Esc')], 'The chamber goes on. Your partner is still in it.'] : ['Pause', [cap('Esc')], 'The chamber waits. It is good at that.'],
   ];

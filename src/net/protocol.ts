@@ -13,9 +13,11 @@ export type ToRelay =
   /** for good: the place is free for whoever opens the link next */
   | { t: 'leave' }
   | { t: 'ping'; n: number };
+/** helps two browsers to find a way to each other for their voices, see src/net/voice.ts. Laid out like RTCIceServer */
+export interface IceServer { urls: string[]; username?: string; credential?: string }
 /** Relay to client: */
 export type FromRelay =
-  | { t: 'room'; code: string; slot: Slot; /** secret of this place, for `back` */ key: string }
+  | { t: 'room'; code: string; slot: Slot; /** secret of this place, for `back` */ key: string; /** missing where none are set up; good for some hours */ ice?: IceServer[] }
   | { t: 'no'; why: 'unknown' | 'full' | 'version' | 'busy' }
   /** the other place was taken or left; also sent right after `room` */
   | { t: 'peer'; on: boolean; /** it left for good */ left?: boolean }
@@ -36,6 +38,10 @@ export type ToMate =
   /** from slot 0: both are in the lobby, and this is the number to go on from. From slot 1: a wish */
   | { k: 'lobby'; e: number }
   | { k: 'echo'; n: number; back?: boolean }
+  /** voice: who can be heard and who listens. `id` = this page, another one after a reload. `hi` = first word after every (re)connection, `reply` = answers one. `lost` = this call broke down */
+  | { k: 'voice'; id: string; mic: boolean; ears: boolean; hi?: boolean; reply?: boolean; lost?: number }
+  /** sets up call number `n` between two pages */
+  | { k: 'call'; id: string; to: string; n: number; sdp?: { type: string; sdp: string }; ice?: { candidate?: string; sdpMid?: string | null; sdpMLineIndex?: number | null; usernameFragment?: string | null } }
   | { k: 'w'; e: number; w: string; f: Frame };
 
 /** One player's part of a chamber, about 30 times a second. Numbers are rounded, positions in metres. */

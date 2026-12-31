@@ -6,6 +6,7 @@ import { holds, SLOW } from './coop';
 import { clamp, h, reduced, svg, two } from './dom';
 import { keyName } from './settings';
 import { ACTS } from './text';
+import { icon, isOn } from './voice';
 
 const USE: Partial<Record<string, string>> = { cube: 'Pick up', sentry: 'Pick up', pedestal: 'Press', button: 'Press' };
 
@@ -47,6 +48,8 @@ export class Hud {
   // the other player: a dot at the edge, a card while the chamber waits for them, an arrow to where they are
   private room: CoopState | null = null; private spot: MateSpot | null = null;
   private mateText = h('span'); private mate = h('div', { class: 'mate', hidden: true }, h('i'), this.mateText);
+  /** a microphone that is on must be seen to be on */
+  private vmic = h('span', { class: 'v' }, icon('mic'), h('span')); private vears = h('span', { class: 'v' }, icon('ears'), h('span')); private voices = h('div', { class: 'voices', hidden: true }, this.vmic, this.vears);
   private cardB = h('b'); private cardS = h('span'); private hold = h('div', { class: 'hang demo hold', hidden: true }, h('div', { class: 'slip', role: 'status' }, this.cardB, this.cardS));
   private far = h('span'); private tip = svg('<svg viewBox="-12 -12 24 24" aria-hidden="true"><path d="M-5 -8L8 0L-5 8L-2 0Z"/></svg>'); private arrow = h('div', { class: 'matearrow', hidden: true }, this.tip, this.far);
   /** the way to what the partner points at */
@@ -63,7 +66,7 @@ export class Hud {
     let d = '';
     for (let a = 0; a < 360; a += 15) { const r = a * Math.PI / 180, i = a % 90 ? 41 : 37; d += `M${(44 * Math.sin(r)).toFixed(2)} ${(44 * Math.cos(r)).toFixed(2)}L${(i * Math.sin(r)).toFixed(2)} ${(i * Math.cos(r)).toFixed(2)}`; }
     this.plumb.querySelector('.p-ticks')!.setAttribute('d', d);
-    this.el = h('div', { class: 'hud' }, this.vig, this.from, this.cross, this.why, this.prompt, this.plumb, this.nudge, this.mate, this.arrow, this.look, this.banner, this.hold, this.again, this.toasts);
+    this.el = h('div', { class: 'hud' }, this.vig, this.from, this.cross, this.why, this.prompt, this.plumb, this.nudge, this.mate, this.voices, this.arrow, this.look, this.banner, this.hold, this.again, this.toasts);
   }
 
   start(w: WorldView): void {
@@ -84,7 +87,7 @@ export class Hud {
   get isDemo(): boolean { return this.demoOn; }
   private gun(w: WorldView): Gun { return (this.room ? w.gun : null) ?? w.def.gun ?? 'both'; }
   coop(s: CoopState | null): void {
-    this.room = s; this.el.classList.toggle('duo', !!s); this.mate.hidden = !s; if (!s) { this.hold.hidden = this.arrow.hidden = this.look.hidden = true; this.spot = this.mark = null; return; }
+    this.room = s; this.el.classList.toggle('duo', !!s); this.mate.hidden = !s; this.voices.hidden = !s?.voice; if (!s) { this.hold.hidden = this.arrow.hidden = this.look.hidden = true; this.spot = this.mark = null; return; }
     for (const e of [this.mate, this.arrow, this.look]) { e.classList.toggle('c0', s.slot === 1); e.classList.toggle('c1', s.slot === 0); }
   }
   private mark: MateSpot | null = null; mateSpot(s: MateSpot | null, mark: MateSpot | null): void { this.spot = s; this.mark = mark; }
@@ -96,8 +99,10 @@ export class Hud {
   }
   private duo(w: WorldView): void {
     const r = this.room; if (!r) return; const m = w.mate, lost = r.phase === 'lost', gone = !r.mate || r.holding === 'away', say = (e: Element, t: string) => { if (e.textContent !== t) e.textContent = t; };
-    say(this.mateText, lost ? 'Reconnecting…' : r.left ? 'Nobody here' : gone ? 'Partner, no connection' : m?.here && m.away ? 'Partner, in the menu' : r.ping > SLOW ? `Partner, ${Math.round(r.ping / 10) * 10} ms` : 'Partner');
+    say(this.mateText, lost ? 'Reconnecting…' : r.left ? 'Nobody here' : gone ? 'Partner, no connection' : m?.here && m.away ? 'Partner, in the menu' : r.voice?.mate && !r.voice.mate.mic && r.voice.line === 'on' ? 'Partner, microphone off' : r.voice?.silent ? 'Partner, click to hear them' : r.ping > SLOW ? `Partner, ${Math.round(r.ping / 10) * 10} ms` : 'Partner');
     this.mate.classList.toggle('gone', lost || gone); this.mate.classList.toggle('slow', !lost && !gone && r.ping > SLOW);
+    const v = r.voice; this.mate.classList.toggle('talks', !!v && v.talks && v.ears); if (v) for (const [e, what] of [[this.vmic, 'mic'], [this.vears, 'ears']] as const) {
+      const on = isOn(v, what), t = on ? '' : what === 'mic' && v.mic === 'missing' ? 'none' : keyName(this.s.keys[what]); e.classList.toggle('off', !on); say(e.lastElementChild!, t); }
     const card = lost ? ['Reconnecting…', 'The chamber waits.'] : r.left ? ['Your partner has left.', 'The invite link in the menu still works.'] : r.holding === 'away' ? ['Your partner lost the connection.', 'The chamber waits.'] : r.holding === 'loading' ? ['Your partner is still loading', '']
       : m?.here && !w.complete && w.inLift?.('me') && !w.inLift('mate') ? ['Waiting for your partner', 'The lift takes both of you or nobody.'] : null;
     if (this.hold.hidden === !!card) this.hold.hidden = !card; if (card) { say(this.cardB, card[0]); say(this.cardS, card[1]); this.cardS.hidden = !card[1]; }

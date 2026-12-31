@@ -1,5 +1,9 @@
 // Starts the relay as its own process on a free port and holds it to its contract. Usage: npx tsx scripts/test-relay.ts [dist-relay/server.mjs]
 import { spawn, type ChildProcess } from 'node:child_process';
+import { createHmac } from 'node:crypto';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { WebSocket } from 'ws';
 import type { Slot } from '../src/level/types';
 import { PROTOCOL as v, type FromRelay } from '../src/net/protocol';
@@ -65,6 +69,15 @@ const backTo = (r: Room, key = r.key) => ({ t: 'back', v, code: r.code, slot: r.
 
 const main = await new Relay().start(), small = await new Relay({ PING_MS: '150', ROOM_IDLE_MS: '400', LOBBY_MS: '700', MAX_ROOMS: '2', MAX_SOCKETS_PER_IP: '3', MAX_BACKLOG: '65536' }).start();
 const TESTS: Record<string, () => Promise<void>> = {
+  async 'voice: names the servers, with a pass that coturn accepts and that ends'() {
+    const { ra } = await pair(main); same('none set up, none named', ra.ice, undefined);
+    const dir = mkdtempSync(join(tmpdir(), 'relay-')), file = join(dir, 'secret'), secret = 'only-for-this-test'; writeFileSync(file, `${secret}\n`); secrets.add(secret);
+    const urls = ['stun:turn.example:3478', 'turn:turn.example:3478?transport=udp', 'turn:turn.example:3478?transport=tcp'], r = await new Relay({ TURN_URLS: urls.join(), TURN_SECRET_FILE: file }).start();
+    const { ra: a, rb: b } = await pair(r), [stun, turn] = a.ice ?? []; same('stun needs no pass', stun, { urls: [urls[0]] }); same('turn', turn.urls, urls.slice(1)); secrets.add(turn.credential!);
+    const hours = (Number(turn.username!.split(':')[0]) - Date.now() / 1000) / 3600; if (!(hours > 1 && hours < 24)) throw new Error(`good for ${hours} hours`);
+    same('pass', turn.credential, createHmac('sha1', secret).update(turn.username!).digest('base64')); if (b.ice?.[1].username === turn.username) throw new Error('both players share a name'); await r.stop();
+    const blind = await new Relay({ TURN_URLS: urls.join(), TURN_SECRET_FILE: join(dir, 'nothing') }).start(); same('no secret: the game goes on, with stun alone', (await pair(blind)).ra.ice, [{ urls: [urls[0]] }]); await blind.stop(); rmSync(dir, { recursive: true });
+  },
   async 'create, join, frames both ways, word for word and in order'() {
     const { a, b, ra, rb } = await pair(main); if (ra.key === rb.key) throw new Error('both places share a key');
     const words = (who: string) => Array.from({ length: 200 }, (_, i) => `~${who} ${i} {"not json, żółć 🌀 \\u0000"${i % 50 ? '' : 'x'.repeat(20_000)}`);

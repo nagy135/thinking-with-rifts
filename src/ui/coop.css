@@ -67,3 +67,12 @@
 /* one more line than there used to be */
 .s-title .item:not(.major) { padding-top: .15rem !important; padding-bottom: .15rem !important; }
 .s-controls .ctable :is(dt, dd) { padding-top: .3rem; padding-bottom: .3rem; min-height: 2.65rem; }
+
+/* voice: two switches in the lobby and the menu, two small signs in the chamber */
+.vicon { flex: none; width: 1.3rem; height: 1.3rem; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; } .vicon .sl { opacity: 0; stroke-width: 2; } .off .vicon .sl { opacity: 1; }
+.voicerow { margin: -.4rem 3.4rem 1.2rem calc(var(--ax) + var(--in)); display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 1.8rem; } .voicerow[hidden] { display: none; } .vbtns { display: flex; flex-wrap: wrap; gap: .4rem 1.8rem; } .door-v { padding-top: .7rem !important; }
+.vbtn { display: inline-flex !important; align-items: center; gap: .55rem; font-size: 1.1rem !important; padding: .2rem 0 !important; } .vstate { color: var(--brass-d); } .vbtn.off { color: var(--ink2) !important; } .vbtn.off .vstate { color: inherit; }
+.vbtn:hover span:first-of-type, .vbtn:focus span:first-of-type { text-decoration: underline; text-underline-offset: .25em; } .vbtn:focus-visible { outline: 2px solid var(--brass-d); outline-offset: 3px; } .vbtn.talks .vicon { color: var(--brass-d); }
+.s-cpause .voicerow { margin: 0 3rem 0 calc(var(--ax) + var(--in)); }
+.voices { position: absolute; right: 1.8rem; top: 2.5rem; display: flex; gap: .8rem; font-size: .85rem; line-height: 1; opacity: .7; } .voices[hidden] { display: none; } .voices .v { display: flex; align-items: center; gap: .3rem; } .voices .vicon { width: 1.1rem; height: 1.1rem; filter: drop-shadow(0 0 .15rem rgba(6, 7, 10, .95)); } .voices .off { color: var(--acc); } .voices:has(.off) { opacity: 1; }
+.mate.talks { opacity: 1; } .mate.talks i { box-shadow: 0 0 0 1.5px rgba(6, 7, 10, .6), 0 0 0 .28rem color-mix(in srgb, var(--c) 55%, #0000); }

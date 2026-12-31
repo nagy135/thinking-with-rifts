@@ -45,7 +45,7 @@ export class Game {
     this.view = new GameView(canvas);
     this.ui = createUi(uiRoot, {
       onPlay: (i) => this.enter(i), onArrival: () => void this.arrive(), onResume: () => this.resume(), onRestart: () => this.again(), onQuitToMenu: () => { if (this.pair) this.pair.toLobby(); else this.menu(); },
-      onCoopOpen: () => this.room(), onCoopJoin: (code) => this.room(code), onCoopPlay: (id) => { if (!this.pair?.both) return; void this.audio.unlock(); this.lock(); this.pair.play(id); }, onCoopLeave: () => this.alone(), onCoopEnter: () => this.pair?.come(),
+      onCoopOpen: () => this.room(), onCoopJoin: (code) => this.room(code), onCoopPlay: (id) => { if (!this.pair?.both) return; void this.audio.unlock(); this.lock(); this.pair.play(id); }, onCoopLeave: () => this.alone(), onCoopEnter: () => this.pair?.come(), onVoice: (what) => this.pair?.voice.toggle(what),
       onNext: () => { if (this.pair) this.pair.next(); else if (this.index < LEVELS.length) this.enter(this.index + 1); else void this.ending(); }, onSettings: (s) => this.settings(s), onDemo: () => void this.demo(),
     });
     uiRoot.addEventListener('twr:sound', (e) => { const n = (e as CustomEvent).detail; if (n !== 'results') { void this.audio.unlock(); this.audio.ui(n); } });
@@ -66,7 +66,7 @@ export class Game {
   private room(code?: string, back = false, ask = false) {
     this.pair?.leave(); const p: { it?: Together } = {}, mine = () => !p.it || this.pair === p.it;
     this.pair = p.it = new Together(COOP, { load: (def, slot, again) => { if (mine()) void this.play(def.index, undefined, { def, slot, again }); }, lobby: () => { if (mine()) this.menu(); }, show: (s) => { if (s?.why === 'version' && this.renew()) return; if (mine() || !s) this.ui.coop(s); if (s?.code && s.phase !== 'invited') this.unlink(); } }, code, back, ask);
-    this.pair.onBeat = () => this.unseen();
+    this.pair.onBeat = () => this.unseen(); { const s = this.ui.settings; this.pair.voice.volume(s.master * s.mate); }
   }
   /** the invitation has been used: loading the page again must bring back this place, not take a new one */
   private unlink() { if (!location.search.includes('join=')) return; const u = new URL(location.href); u.searchParams.delete('join'); history.replaceState(null, '', u); }
@@ -89,7 +89,7 @@ export class Game {
   private settings(s: Settings) {
     this.awake = 1;
     if (this.style && this.style !== s.style && this.mode === 'menu') { this.token++; this.view.unload(); this.world?.dispose(); this.world = null; void this.vista(); } this.style = s.style;
-    this.view.setQuality(s.quality); this.view.setFov(s.fov); this.view.setMotion(s.motion); this.view.setComfort(s.comfort); this.audio.setVolumes({ master: s.master, music: s.music, sfx: s.sfx, voice: s.voice }); }
+    this.view.setQuality(s.quality); this.view.setFov(s.fov); this.view.setMotion(s.motion); this.view.setComfort(s.comfort); this.audio.setVolumes({ master: s.master, music: s.music, sfx: s.sfx, voice: s.voice }); this.pair?.voice.volume(s.master * s.mate); }
 
   // ---------------------------------------------------------------- flow
   private menu() {
@@ -251,7 +251,7 @@ export class Game {
       if (this.mode === 'finale' && e.code === 'Escape') { this.menu(); return; }
       if (e.repeat) return; if (this.demoing && this.mode === 'play' && e.code !== 'Escape' && !e.metaKey) { this.takeOver(); return; } this.keys.add(e.code);
       if (this.mode === 'play') {
-        if (e.code === k.use) this.pulse.use = true; else if (e.code === k.clear) this.pulse.clear = true; else if (e.code === k.jump) this.pulse.jump = true; else if (e.code === k.hint) { this.ui.hint(); if (!this.demoing && this.quiet > 6) this.say(pick('hint')); } else if (e.code === k.mark && this.duo) this.pulse.mark = true; else if (e.code === k.restart) { if (!this.duo) this.again(); else if (this.duo.both) this.ui.restartHold(0.01); } else if (e.code === 'Escape' || e.code === 'KeyP') this.pause();
+        if (e.code === k.use) this.pulse.use = true; else if (e.code === k.clear) this.pulse.clear = true; else if (e.code === k.jump) this.pulse.jump = true; else if (e.code === k.hint) { this.ui.hint(); if (!this.demoing && this.quiet > 6) this.say(pick('hint')); } else if (e.code === k.mark && this.duo) this.pulse.mark = true; else if ((e.code === k.mic || e.code === k.ears) && this.duo) this.ui.voice(e.code === k.mic ? 'mic' : 'ears'); else if (e.code === k.restart) { if (!this.duo) this.again(); else if (this.duo.both) this.ui.restartHold(0.01); } else if (e.code === 'Escape' || e.code === 'KeyP') this.pause();
       }
     });
     addEventListener('keyup', (e) => { if (e.code.startsWith('Meta')) this.keys.clear(); else this.keys.delete(e.code); }); // macOS sends no keyup for keys let go while Cmd is down

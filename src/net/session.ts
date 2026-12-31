@@ -1,6 +1,6 @@
 // The line to the relay: opens a room or joins one, comes back by itself when the line breaks or the page is loaded again, and hands words to the other player.
 import type { Slot } from '../level/types';
-import { PROTOCOL, RELAYED, type FromRelay, type ToMate, type ToRelay } from './protocol';
+import { PROTOCOL, RELAYED, type FromRelay, type IceServer, type ToMate, type ToRelay } from './protocol';
 
 export type Why = 'unknown' | 'full' | 'version' | 'busy' | 'offline' | 'replaced';
 /** invited = came by a link and has not said yes: no place is taken yet */
@@ -15,7 +15,7 @@ const REPLACED = 4000;
 const kept = (): Place | null => { try { const p = JSON.parse(sessionStorage.getItem(KEEP) ?? ''); return typeof p.code === 'string' && typeof p.key === 'string' && (p.slot === 0 || p.slot === 1) ? p : null; } catch { return null; } };
 
 export class Session {
-  phase: Phase = 'connecting'; place: Place | null = null; mate = false; /** the other one went for good */ left = false; ping = 0; why?: Why;
+  phase: Phase = 'connecting'; place: Place | null = null; mate = false; /** the other one went for good */ left = false; ping = 0; why?: Why; ice: IceServer[] = [];
   private ws: WebSocket | null = null; private tries = 0; private timer = 0; private beat = 0; private heard = 0; private over = false; private n = 0; private sent = new Map<number, number>();
   /** change = something the lobby shows; hello = the other one's page is there (again) */
   constructor(private on: { change(): void; say(m: ToMate): void }) { globalThis.addEventListener?.('online', this.wake); }
@@ -49,7 +49,7 @@ export class Session {
   private word(s: string) {
     if (s[0] === RELAYED) { let m: ToMate; try { m = JSON.parse(s.slice(1)); } catch { return; } if (!m || typeof m !== 'object') return; if (m.k === 'echo') this.echo(m); else this.on.say(m); return; }
     let m: FromRelay; try { m = JSON.parse(s); } catch { return; }
-    if (m.t === 'room') { this.tries = 0; const was = this.place ?? kept(); this.place = { code: m.code, slot: m.slot, key: m.key, me: was?.key === m.key && was.me || Math.random().toString(36).slice(2, 10) }; try { sessionStorage.setItem(KEEP, JSON.stringify(this.place)); } catch { /* private mode */ } this.set('waiting'); }
+    if (m.t === 'room') { this.tries = 0; this.ice = m.ice ?? []; const was = this.place ?? kept(); this.place = { code: m.code, slot: m.slot, key: m.key, me: was?.key === m.key && was.me || Math.random().toString(36).slice(2, 10) }; try { sessionStorage.setItem(KEEP, JSON.stringify(this.place)); } catch { /* private mode */ } this.set('waiting'); }
     else if (m.t === 'peer') { this.mate = m.on; this.left = !m.on && !!m.left; if (!m.on) this.ping = 0; else this.pulse(); this.set(m.on ? 'together' : 'waiting'); }
     else if (m.t === 'no') this.fail(m.why);
   }
