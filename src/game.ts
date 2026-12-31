@@ -298,6 +298,8 @@ export class Game {
   onFrame: ((dt: number, w: World) => void) | null = null;
   /** test hook: let the level's scripted solution drive the player in the real game */
   autoplay() { const w = this.world!; const b = new Bot(w), it = (w.coop ? w.def.coop!.solutions[w.slot] : w.def.solution)(b); let err = ''; this.driver = () => { b.input.dyaw = b.input.dpitch = 0; if (!err) try { it.next(); } catch (e) { err = (e as Error).message; console.error('autoplay:', err); } return b.input; }; return b; }
+  /** test hook: the chambers for two */
+  coop() { return COOP; }
   /** debugging: where the player looks */
   dbg() { const w = this.world; if (!w) return this.mode; const f = new Vector3(0, 0, -1).applyQuaternion(w.player.view); return { mode: this.mode, pos: w.player.pos.toArray(), look: f.toArray(), t: w.time }; }
 }

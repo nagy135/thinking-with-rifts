@@ -43,7 +43,7 @@ const SUN: Record<string, [number, number, number]> = {
 };
 
 /** chambers whose picture needs more light. Not part of the bake */
-const EXPOSURE: Record<string, number> = { l01: 1.5, l09: 1.12, l10: 1.25, l11: 1.35, l12: 1.2, l13: 1.15, l15: 1.2, l17: 1.25, l20: 1.12, l21: 1.15 };
+const EXPOSURE: Record<string, number> = { l01: 1.5, l09: 1.12, l10: 1.25, l11: 1.35, l12: 1.2, l13: 1.15, l15: 1.2, l17: 1.25, l20: 1.12, l21: 1.15, m06: 1.2, m08: 1.2, m09: 1.4, m10: 1.25 };
 
 type RGB = [number, number, number];
 /** One station, four kinds of light: I bright and warm white, II rich gold with cool second lines, III greenhouse white, IV ice and violet, sparse.

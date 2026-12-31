@@ -54,17 +54,17 @@ export default coopLevel({
     // the beam's house, a line on the floor under it, a line under the ring
     b.box([4, F, 29.3], [4.35, 5.4, 30.7], 'brass').box([4, 5.4, 29.7], [4.2, 23, 30.3], 'graphite').box([4.2, 5.6, 29.94], [4.25, 22, 30.06], 'glow');
     b.box([4.4, F, 29.95], [34, F + 0.02, 30.05], 'brass').box([17.95, F, 4], [18.05, F + 0.02, 29.95], 'brass').box([17.4, F, 29.4], [18.6, F + 0.025, 29.5], 'brass').box([17.4, F, 30.5], [18.6, F + 0.025, 30.6], 'brass').box([17.4, F, 29.5], [17.5, F + 0.025, 30.5], 'brass').box([18.5, F, 29.5], [18.6, F + 0.025, 30.5], 'brass');
-    // a gate round the ring, so that it is found from across the room
-    for (const x of [16.85, 19]) b.box([x, F, 13.92], [x + 0.15, 5.6, 14.08], 'brass'); b.box([16.85, 5.6, 13.9], [19.15, 5.75, 14.1], 'brass').box([17, 5.54, 13.95], [19, 5.6, 14.05], 'glow');
+    // a gate round the ring, so that it is found from across the room. Near the beam: a lens put down lands a degree or two off
+    for (const x of [16.85, 19]) b.box([x, F, 22.92], [x + 0.15, 5.6, 23.08], 'brass'); b.box([16.85, 5.6, 22.9], [19.15, 5.75, 23.1], 'brass').box([17, 5.54, 22.95], [19, 5.6, 23.05], 'glow');
     gate(b, '+z', 7.1, 37, G, 1.2, 3.25, 0.9);
-    for (const [x, z, dx] of [[18, 14, 0], [12, 34, 0], [60, 34, 0]] as const) b.light({ kind: 'spot', pos: [x, 22, z], dir: [dx, -1, 0], angle: 34, color: '#ffe9c4', intensity: 210 });
+    for (const [x, z, dx] of [[18, 22, 0], [12, 34, 0], [60, 34, 0]] as const) b.light({ kind: 'spot', pos: [x, 22, z], dir: [dx, -1, 0], angle: 34, color: '#ffe9c4', intensity: 210 });
     b.light({ kind: 'spot', pos: [47, 20, 11], dir: [-0.5, -1, 0], angle: 34, color: '#ffe9c4', intensity: 230 }).light({ kind: 'spot', pos: [62, 20, 12], dir: [0, -0.9, -0.6], angle: 26, color: '#ffe9c4', intensity: 230 }).light({ kind: 'spot', pos: [19, 20, 12], dir: [0, -0.9, -0.6], angle: 30, color: '#ffe9c4', intensity: 230 });
     b.light({ kind: 'spot', pos: [37, 23, 14], dir: [0, -1, -0.4], angle: 22, color: '#ffe9c4', intensity: 200 });
     for (const [x, k] of [[27, 1], [47, -1]]) b.light({ kind: 'spot', pos: [x, 16, 30], dir: [k * 0.6, -0.9, 0], angle: 26, color: '#ffe9c4', intensity: 170 });
 
     b.add(
       { type: 'laser', id: 'line', pos: [4.35, F + 0.5, 30], dir: '+x' },
-      { type: 'relay', id: 'ring', pos: [18, Y, 14] },
+      { type: 'relay', id: 'ring', pos: [18, Y, 23] },
       { type: 'receiver', id: 'first', pos: [52, Y, 44], dir: '-z' }, { type: 'receiver', id: 'second', pos: [40, Y, 11], dir: '+x' },
       { type: 'latch', id: 'heard', set: 'first' }, { type: 'latch', id: 'joined', set: 'ring & second' },
       { type: 'dropper', id: 'tubeE', pos: [60, 24, 26], dir: '-y', kind: 'lens', cube: 'lensE', when: '!againE' }, { type: 'pedestal', id: 'againE', pos: [66, F, 25], dir: '+y', hold: 1 },
@@ -73,7 +73,7 @@ export default coopLevel({
       { type: 'sign', id: 'num', pos: [37, 15.6, 56], dir: '-z', icon: 'number', size: 5 },
       { type: 'sign', id: 's_line', pos: [4, 6.6, 28.2], dir: '+x', icon: 'laser', size: 1.5 },
       { type: 'sign', id: 's_first', pos: [54, 6.3, 44], dir: '-z', icon: 'receiver', text: 'I: a lens for the west', size: 2.2 }, { type: 'sign', id: 's_second', pos: [40, 6.6, 11], dir: '+x', icon: 'receiver', text: 'II: lift, with the ring', size: 2.2 },
-      { type: 'sign', id: 's_ring', pos: [18, F + 0.02, 16.4], dir: '+y', icon: 'relay', text: 'lift, with socket II', size: 1.8 },
+      { type: 'sign', id: 's_ring', pos: [18, F + 0.02, 25.2], dir: '+y', icon: 'relay', text: 'lift, with socket II', size: 1.8 },
       { type: 'sign', id: 's_nE', pos: [66, F + 0.02, 27], dir: '+y', icon: 'lens', text: 'new lens', size: 1.4 }, { type: 'sign', id: 's_nW', pos: [7, F + 0.02, 26], dir: '+y', icon: 'lens', text: 'new lens', size: 1.4 },
       { type: 'sign', id: 's_exit', pos: [37, G + 0.02, 12], dir: '+y', icon: 'exit', size: 1.8 },
       { type: 'trigger', id: 'told1', when: 'heard', toast: 'The west has a lens now.' }, { type: 'trigger', id: 'told2', when: 'joined', toast: 'The lift is open. It stays open.' },
