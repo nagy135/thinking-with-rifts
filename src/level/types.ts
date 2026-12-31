@@ -173,3 +173,17 @@ export interface LevelDef {
   /** par time in seconds, par rifts for the results card */
   par: { time: number; rifts: number };
 }
+
+/** what one of the two may fire in a co-op chamber: 'a' = mint only (both mouse buttons), 'b' = coral only, 'both' = the whole Bodkin, 'none' = nothing */
+export type Gun = 'none' | 'a' | 'b' | 'both';
+export type Slot = 0 | 1;
+type Spawn = LevelDef['spawn'];
+type Solution = (bot: import('../sim/bot').Bot) => Generator<void, void, void>;
+/** A chamber for two. Slot 0 made the room, slot 1 came by the link. See docs/COOP.md */
+export interface CoopDef extends LevelDef {
+  coop: { spawns: [Spawn, Spawn]; guns: [Gun, Gun]; /** one scripted playthrough each; they run at the same time in two worlds joined by a slow line */ solutions: [Solution, Solution] };
+}
+/** fills in what a chamber for two does not need to say twice */
+export function coopLevel(d: Omit<CoopDef, 'spawn' | 'solution' | 'gun'>): CoopDef {
+  return { ...d, spawn: d.coop.spawns[0], solution: (b) => d.coop.solutions[b.world.slot](b) };
+}

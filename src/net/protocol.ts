@@ -1,0 +1,53 @@
+// What goes over the wire. The relay (server/) knows only the control frames; everything between the two players is opaque to it.
+import type { RiftId, Slot, Vec3 } from '../level/types';
+
+/** raise it when old and new pages cannot play together any more */
+export const PROTOCOL = 1;
+
+/** Control frames are JSON text starting with "{". Client to relay: */
+export type ToRelay =
+  | { t: 'create'; v: number }
+  | { t: 'join'; v: number; code: string }
+  /** after a broken line, or after the relay was restarted: the same place in the same room. An unknown room is opened again under its old code */
+  | { t: 'back'; v: number; code: string; slot: Slot; key: string }
+  | { t: 'ping'; n: number };
+/** Relay to client: */
+export type FromRelay =
+  | { t: 'room'; code: string; slot: Slot; /** secret of this place, for `back` */ key: string }
+  | { t: 'no'; why: 'unknown' | 'full' | 'version' | 'busy' }
+  /** the other place was taken or left; also sent right after `room` */
+  | { t: 'peer'; on: boolean }
+  | { t: 'pong'; n: number };
+
+/** Frames that start with this character are handed to the other player as they are */
+export const RELAYED = '~';
+/** Player to player (JSON after RELAYED). `e` = number of the chamber's run: words from an older run are dropped */
+export type ToMate =
+  /** first word after every (re)connection: the run this page is in, 0 = none. `reply` = answers one */
+  | { k: 'hello'; e: number; level?: string; reply?: boolean }
+  | { k: 'start'; level: string; e: number }
+  /** in the chamber. `fresh` = its world has just been built */
+  | { k: 'ready'; e: number; fresh?: boolean }
+  /** slot 1 wants this chamber. `e` = the run it was in: slot 0 ignores a wish that a new run has overtaken */
+  | { k: 'ask'; level: string; e: number }
+  /** slot 0 went back to the lobby, or slot 1 wants to */
+  | { k: 'lobby'; e: number }
+  | { k: 'echo'; n: number; back?: boolean }
+  | { k: 'w'; e: number; f: Frame };
+
+/** One player's part of a chamber, about 30 times a second. Numbers are rounded, positions in metres. */
+export interface Frame {
+  /** sender's chamber time, seconds */ t: number;
+  p: [x: number, y: number, z: number, vx: number, vy: number, vz: number, down: number, yaw: number, pitch: number, qx: number, qy: number, qz: number, qw: number, flags: number, h: number, hops: number];
+  /** standing on this mover: p's position is relative to its centre */ on?: string;
+  hold?: string;
+  /** own rifts fired and deaths so far */ n: number[];
+  /** rifts whose state changed (all of them now and then): [id, seq, slot, open, pos, normal, up, host] */
+  r?: [RiftId, number, Slot, 0 | 1, Vec3, Vec3, Vec3, string | null][];
+  /** cubes this player answers for: [index, seq, alive, held, x, y, z, qx, qy, qz, qw, vx, vy, vz, down, hops] */
+  c?: number[][];
+  /** slot 0 only: every sensor and memory of the chamber, see SENSORS in src/sim/coop.ts, then position, direction and pause of every mover */ s?: number[];
+  /** slot 1 only: pedestals pressed and the like */ u?: string[];
+  /** things to see and hear */ v?: unknown[];
+  done?: 1;
+}
