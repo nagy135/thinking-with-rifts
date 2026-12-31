@@ -1,7 +1,9 @@
 // Machine-friendly queue: at most `n` processes hold a named slot at once. Stale slots of dead processes are reclaimed.
+import { cpus, loadavg } from 'node:os';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 const alive = (pid: number) => { try { process.kill(pid, 0); return true; } catch { return false; } };
 export async function slot(name: string, n: number): Promise<() => void> {
+  n = Math.max(1, Math.min(n, loadavg()[0] > cpus().length * 2 ? 1 : n)); // a machine that is busy already gets one at a time
   mkdirSync('.cache', { recursive: true }); let told = false;
   for (;;) {
     for (let i = 0; i < n; i++) {

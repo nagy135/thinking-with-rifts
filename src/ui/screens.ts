@@ -1,7 +1,7 @@
 // Every full screen is one sheet of drafting film. All of them hang on the same vertical plumb axis:
 // names stand left of it, what you can read or change stands right of it.
-import type { LevelBest, Progress, Quality, Settings } from '../render/contracts';
-import type { LevelDef } from '../level/types';
+import type { CoopState, LevelBest, Progress, Quality, Settings } from '../render/contracts';
+import type { Gun, LevelDef } from '../level/types';
 import type { WorldView } from '../sim/state';
 import { animate, clamp, clock, h, plural, reduced, sound, svg, two } from './dom';
 import { logo } from './logo';
@@ -10,7 +10,7 @@ import { ACTIONS, defaults, keyName, type Action } from './settings';
 import { ACTS, CREDITS, PLUMB, REMARKS, TIPS } from './text';
 import type { Nav } from './nav';
 
-export interface Screen { el: HTMLElement; back?: () => void; focus?: HTMLElement | null }
+export interface Screen { el: HTMLElement; back?: () => void; focus?: HTMLElement | null; /** co-op: something about the room changed */ room?(s: CoopState): void }
 
 /** Sheet of film. `cls` picks the width. */
 export function sheet(cls: string, name: string, title: string | null, form: string, keys: string, ...body: (Node | null)[]): HTMLElement {
@@ -32,12 +32,13 @@ export function menu(items: Item[], guard = 0): HTMLElement {
   }));
 }
 
-export function title(levels: LevelDef[], p: Progress, go: { play(i: number): void; open(s: 'chambers' | 'settings' | 'controls' | 'credits'): void }): Screen {
+export function title(levels: LevelDef[], p: Progress, go: { play(i: number): void; open(s: 'chambers' | 'settings' | 'controls' | 'credits'): void; together(): void }): Screen {
   const first = Object.keys(p.best).length === 0 && p.unlocked <= (levels[0]?.index ?? 1);
   const next = levels.find(l => l.index === clamp(p.unlocked, levels[0]?.index ?? 1, levels.at(-1)?.index ?? 1)) ?? levels[0];
   const items: Item[] = [];
   if (next) items.push({ label: first ? 'Begin' : 'Continue', note: `Chamber ${two(next.index)}, ${next.title}`, act: () => go.play(next.index), major: true });
   items.push(
+    { label: 'Play together', note: 'two players, one link', act: go.together },
     { label: 'Chambers', act: () => go.open('chambers') }, { label: 'Settings', act: () => go.open('settings') },
     { label: 'Controls', act: () => go.open('controls') }, { label: 'Credits', act: () => go.open('credits') });
   const el = sheet('s-title', 'Title', null, 'T/1', 'Arrows and Enter',
@@ -86,7 +87,7 @@ function withBack(el: HTMLElement, back: () => void): HTMLElement {
   return el;
 }
 
-export function settings(s: Settings, changed: () => void, nav: Nav, back: () => void): Screen {
+export function settings(s: Settings, changed: () => void, nav: Nav, back: () => void, duo = false): Screen {
   const row = (label: string, id: string, ctl: Node, val?: Node) => h('div', { class: 'row' }, h('label', { for: id, id: `${id}-l` }, label), h('div', { class: 'ctl' }, ctl, val ?? null));
   let n = 0;
   const range = (label: string, k: 'sensitivity' | 'fov' | 'motion' | 'comfort' | 'master' | 'music' | 'sfx' | 'voice', min: number, max: number, step: number, show: (v: number) => string) => {
@@ -118,7 +119,7 @@ export function settings(s: Settings, changed: () => void, nav: Nav, back: () =>
 
   const keyBtns = new Map<Action, HTMLButtonElement>();
   const paintKeys = () => keyBtns.forEach((b, a) => { b.textContent = keyName(s.keys[a]); b.classList.remove('wait'); });
-  const note = h('p', { class: 'hint knote', role: 'status' }, 'Choose a key to change it. Rifts stay on the mouse: left for A, right for B.');
+  const note = h('p', { class: 'hint knote', role: 'status' }, `Choose a key to change it. Rifts stay on the mouse${duo ? '.' : ': left for A, right for B.'}`);
   const keys = h('div', { class: 'keylist' }, h('h2', null, 'Keys'), ACTIONS.map(([a, label]) => {
     const b = h('button', { type: 'button', class: 'keycap', 'aria-label': `${label}, change key` });
     keyBtns.set(a, b);
@@ -157,24 +158,30 @@ export function settings(s: Settings, changed: () => void, nav: Nav, back: () =>
     check('Offer hints', 'hintsAuto', 'A quiet reminder when you are stuck'),
     h('div', { class: 'row' }, h('span', { class: 'rl' }), reset));
   const el = withBack(sheet('s-wide s-settings', 'Settings', 'Settings', 'S/4', 'Up and down to choose, left and right to adjust, Esc to go back', h('div', { class: 'cols' }, form, keys)), back);
-  reset.addEventListener('click', () => { Object.assign(s, defaults()); sound('click'); changed(); const f = settings(s, changed, nav, back); el.replaceWith(f.el); nav.set(f.el, back, f.focus); });
+  reset.addEventListener('click', () => { Object.assign(s, defaults()); sound('click'); changed(); const f = settings(s, changed, nav, back, duo); el.replaceWith(f.el); nav.set(f.el, back, f.focus); });
   return { el, back, focus: el.querySelector<HTMLElement>('input') };
 }
 
-export function controls(s: Settings, back: () => void): Screen {
-  const k = s.keys, cap = (t: string) => h('kbd', null, t);
+/** gun: in co-op, what this player fires */
+export function controls(s: Settings, back: () => void, gun?: Gun): Screen {
+  const k = s.keys, cap = (t: string) => h('kbd', null, t), one = gun === 'a' || gun === 'b';
+  const both = (side: 'a' | 'b') => svg(`<svg class="mouse" viewBox="0 0 24 32" role="img" aria-label="Either mouse button"><path class="m-${side}" d="M2 14V12A10 10 0 0 1 22 12V14Z"/><path d="M2 12A10 10 0 0 1 22 12V20A10 10 0 0 1 2 20ZM12 2V14M2 14H22" fill="none"/></svg>`);
+  const wheel = () => svg('<svg class="mouse" viewBox="0 0 24 32" role="img" aria-label="Middle mouse button"><path d="M2 12A10 10 0 0 1 22 12V20A10 10 0 0 1 2 20ZM12 2V5M12 13V14M2 14H22" fill="none"/><rect class="m-w" x="9.700" y="5" width="4.600" height="8" rx="2.300"/></svg>');
   const mouse = (side: 'a' | 'b') => svg(`<svg class="mouse" viewBox="0 0 24 32" role="img" aria-label="${side === 'a' ? 'Left' : 'Right'} mouse button"><path class="m-${side}" d="${side === 'a' ? 'M12 2A10 10 0 0 0 2 12V14H12Z' : 'M12 2A10 10 0 0 1 22 12V14H12Z'}"/><path d="M2 12A10 10 0 0 1 22 12V20A10 10 0 0 1 2 20ZM12 2V14M2 14H22" fill="none"/></svg>`);
   const rows: [string, Node[], string][] = [
-    ['Rift A', [mouse('a')], 'Mint, one notch in the rim. Sticks to bright surfaces only.'],
-    ['Rift B', [mouse('b')], 'Coral, two notches. What goes into one comes out of the other, at the same speed.'],
+    ...(gun === 'none' ? [['Your rift', [], 'None in this chamber. Your partner holds both.']] as [string, Node[], string][] : one ? [['Your rift', [both(gun)], gun === 'a' ? 'Mint, one notch in the rim. Either button. Sticks to bright surfaces only.' : 'Coral, two notches in the rim. Either button. Sticks to bright surfaces only.']] as [string, Node[], string][] : [
+      ['Rift A', [mouse('a')], 'Mint, one notch in the rim. Sticks to bright surfaces only.'],
+      ['Rift B', [mouse('b')], 'Coral, two notches. What goes into one comes out of the other, at the same speed.'],
+    ] as [string, Node[], string][]),
     ['Walk', [cap(keyName(k.forward)), cap(keyName(k.left)), cap(keyName(k.back)), cap(keyName(k.right))], 'Feet towards whatever is currently down.'],
     ['Sprint', [cap(keyName(k.sprint))], 'Hold it. Only on the ground: a jump gets no longer.'],
     ['Jump', [cap(keyName(k.jump))], 'About one metre. A cube is just below that.'],
     ['Pick up, press', [cap(keyName(k.use))], 'Cubes, pedestals and the occasional sentry. Press again to let go.'],
-    ['Close both rifts', [cap(keyName(k.clear))], 'For tidy people.'],
-    ['Hint', [cap(keyName(k.hint))], 'Three steps, then a demonstration. Each step asks first.'],
-    ['Restart chamber', [cap(keyName(k.restart))], 'Everything goes back where it was, including you.'],
-    ['Pause', [cap('Esc')], 'The chamber waits. It is good at that.'],
+    [one ? 'Close your rift' : 'Close both rifts', [cap(keyName(k.clear))], 'For tidy people.'],
+    ['Hint', [cap(keyName(k.hint))], gun ? 'Three steps. Each step asks first.' : 'Three steps, then a demonstration. Each step asks first.'],
+    ['Point at something', [cap(keyName(k.mark)), wheel()], gun ? 'Your partner sees where.' : 'Only when you play together. The other one sees where.'],
+    ['Restart chamber', [cap(keyName(k.restart))], gun ? 'Everything goes back where it was, including both of you.' : 'Everything goes back where it was, including you.'],
+    gun ? ['Menu', [cap('Esc')], 'The chamber goes on. Your partner is still in it.'] : ['Pause', [cap('Esc')], 'The chamber waits. It is good at that.'],
   ];
   const el = sheet('s-mid s-controls', 'Controls', 'Controls', 'K/3', 'Esc to go back',
     h('dl', { class: 'ctable' }, rows.flatMap(([a, b, c]) => [h('dt', null, a), h('dd', null, h('span', { class: 'caps' }, ...b), h('span', { class: 'desc' }, c))])),
@@ -189,7 +196,7 @@ export function credits(back: () => void): Screen {
 }
 
 export interface LoadingScreen { el: HTMLElement; set(def: LevelDef, f: number, what: string): void }
-export function loading(): LoadingScreen {
+export function loading(own?: string[]): LoadingScreen {
   const num = h('span', { class: 'bignum' }), ttl = h('h1'), what = h('p', { class: 'what' }), pc = h('span', { class: 'pc' }), tip = h('p', { class: 'tip' });
   const bob = h('div', { class: 'ld-bob' }, h('i'), svg('<svg viewBox="0 0 32 64" aria-hidden="true"><path d="M13 0h6v8h7v26L16 64 6 34V8h7z"/></svg>'), pc);
   const bar = h('div', { class: 'ld-line', role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-label': 'Loading' }, bob, h('div', { class: 'ld-floor' }));
@@ -206,8 +213,8 @@ export function loading(): LoadingScreen {
     arcs.innerHTML = `<path d="M${pt(-90, R)}A${R} ${R} 0 0 0 ${pt(90, R)}"/><path d="${d}"/>${t}<path d="M${pt(0, Q)}A${Q} ${Q} 0 0 0 ${pt(90, Q)}${e}"/>`;
   };
   drawArcs(); new ResizeObserver(drawArcs).observe(arcs);
-  let i = Math.floor(Math.random() * TIPS.length), t0 = 0;
-  const roll = () => { tip.textContent = TIPS[i++ % TIPS.length]; if (!reduced()) tip.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 500 }); };
+  const tips = own ?? TIPS; let i = own ? 0 : Math.floor(Math.random() * TIPS.length), t0 = 0;
+  const roll = () => { tip.textContent = tips[i++ % tips.length]; if (!reduced()) tip.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 500 }); };
   roll();
   animate(el, t => { if (t - t0 > 6.5) { t0 = t; roll(); } });
   return {
@@ -234,29 +241,34 @@ export function pause(world: WorldView | null, act: { resume(): void; restart():
   return { el, back: act.resume };
 }
 
-export function results(world: WorldView, hints: number, demo: boolean, best: LevelBest | null, next: LevelDef | null, hasNext: boolean, act: { next(): void; again(): void; quit(): void }): Screen {
+/** duo: one result for two, whose buttons move both of them */
+export function results(world: WorldView, hints: number, demo: boolean, best: LevelBest | null, next: LevelDef | null, hasNext: boolean, act: { next(): void; again(): void; quit(): void }, duo?: { lobby(): void; leave(): void }): Screen {
   const { def, stats } = world, par = def.par;
   const over = (v: number, p: number) => Math.log2(Math.max(1, v / Math.max(1, p)));
   const deg = Math.round(clamp(26 * over(stats.time, par.time) + 16 * over(stats.rifts, par.rifts) + hints * 2 + Math.min(6, stats.deaths), 0, 60));
   const tr = (name: string, you: string, p: string, b: string, v: number, pv: number, bv?: number) => h('tr', { class: v <= pv ? 'ok' : null }, h('th', { scope: 'row' }, name), h('td', { class: 'you' }, you), h('td', null, p),
     h('td', null, b, bv !== undefined && v < bv ? h('span', { class: 'beaten' }, 'beaten') : null));
   const table = h('table', { class: 'rtable' },
-    h('thead', null, h('tr', null, h('td'), h('th', { scope: 'col' }, 'This run'), h('th', { scope: 'col' }, 'Par'), h('th', { scope: 'col' }, 'Best'))),
+    h('thead', null, h('tr', null, h('td'), h('th', { scope: 'col' }, duo ? 'Together' : 'This run'), h('th', { scope: 'col' }, 'Par'), h('th', { scope: 'col' }, 'Best'))),
     h('tbody', null,
       tr('Time', clock(stats.time), clock(par.time), best ? clock(best.time) : 'first run', stats.time, par.time, best?.time),
       tr('Rifts', String(stats.rifts), String(par.rifts), best ? String(best.rifts) : '', stats.rifts, par.rifts, best?.rifts),
-      tr('Deaths', String(stats.deaths), '0', best ? String(best.deaths) : '', stats.deaths, 0, best?.deaths),
-      tr('Hints', demo ? `${hints}, with demonstration` : String(hints), '0', best ? String(best.hints) : '', hints, 0, best?.hints)));
+      tr(duo ? 'Falls' : 'Deaths', String(stats.deaths), '0', best ? String(best.deaths) : '', stats.deaths, 0, best?.deaths),
+      duo ? null : tr('Hints', demo ? `${hints}, with demonstration` : String(hints), '0', best ? String(best.hints) : '', hints, 0, best?.hints)));
   const remark = demo ? REMARKS.demo : stats.deaths > 4 ? REMARKS.deaths : deg === 0 ? PLUMB[def.id] ?? REMARKS.plumb : hints ? REMARKS.hints : stats.rifts > par.rifts * 2 ? REMARKS.rifts : deg < 20 ? REMARKS.near : REMARKS.far;
-  const el = sheet('s-res', 'Results', null, 'V/7', 'Enter for the next chamber',
+  const state = duo ? h('p', { class: 'pstat', role: 'status' }) : null;
+  const el = sheet('s-res', 'Results', null, 'V/7', duo ? hasNext ? 'Either of you may choose, both go' : 'Enter for the lobby' : 'Enter for the next chamber',
     h('div', { class: 'gut' }, h('span', { class: 'bignum' }, two(def.index))),
-    h('header', { class: 'ptitle' }, h('h1', { class: def.title.length > 20 ? 'long' : null }, def.title), h('p', null, remark)),
+    h('header', { class: 'ptitle' }, h('h1', { class: def.title.length > 20 ? 'long' : null }, def.title), h('p', null, remark), state),
     dial(deg), table,
-    menu([
+    menu(duo ? [
+      hasNext ? { label: 'Next chamber', note: next ? `${two(next.index)}, ${next.title}` : undefined, act: act.next, major: true } : { label: 'Back to the lobby', note: 'that was the last one', act: duo.lobby, major: true },
+      { label: 'Again', act: act.again }, { label: 'Leave', note: 'the room, not only the chamber', act: duo.leave },
+    ] : [
       hasNext ? { label: 'Next chamber', note: next ? `${two(next.index)}, ${next.title}` : undefined, act: act.next, major: true } : { label: 'Finish', act: act.next, major: true },
       { label: 'Run it again', act: act.again }, { label: 'Leave to menu', act: act.quit },
     ], 450));
-  return { el };
+  return { el, room: s => { if (state) state.textContent = s.phase === 'lost' ? 'Reconnecting…' : s.mate ? '' : 'Your partner lost the connection.'; } };
 }
 
 export function ending(levels: LevelDef[], p: Progress, quit: () => void, open: () => void): Screen {

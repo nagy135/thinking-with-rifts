@@ -7,6 +7,7 @@ export type Action = keyof Settings['keys'];
 export const ACTIONS: [Action, string][] = [
   ['forward', 'Walk forward'], ['back', 'Walk back'], ['left', 'Step left'], ['right', 'Step right'],
   ['jump', 'Jump'], ['sprint', 'Sprint'], ['use', 'Pick up, press'], ['clear', 'Close both rifts'], ['hint', 'Ask for a hint'], ['restart', 'Restart chamber'],
+  ['mark', 'Point at something (together)'],
 ];
 
 export function defaults(): Settings {
@@ -14,7 +15,7 @@ export function defaults(): Settings {
   return {
     style: 'station', sensitivity: 1, invertY: false, fov: 70, motion: calm ? 0 : 1, comfort: calm ? 1 : 0.5, quality: 'high',
     master: 0.8, music: 0.6, sfx: 0.9, voice: 1, subtitles: true, hintsAuto: true,
-    keys: { forward: 'KeyW', back: 'KeyS', left: 'KeyA', right: 'KeyD', jump: 'Space', sprint: 'ShiftLeft', use: 'KeyE', clear: 'KeyR', hint: 'KeyH', restart: 'Backspace' },
+    keys: { forward: 'KeyW', back: 'KeyS', left: 'KeyA', right: 'KeyD', jump: 'Space', sprint: 'ShiftLeft', use: 'KeyE', clear: 'KeyR', hint: 'KeyH', restart: 'Backspace', mark: 'KeyQ' },
   };
 }
 
@@ -32,6 +33,8 @@ export function load(): Settings {
     if (s.style === 'acts') d.style = 'acts';
     for (const [a] of ACTIONS) if (typeof s.keys?.[a] === 'string') d.keys[a] = s.keys[a];
     if (!s.keys?.sprint && ACTIONS.some(([a]) => a !== 'sprint' && d.keys[a] === 'ShiftLeft')) d.keys.sprint = 'ShiftRight'; // chosen for something else before there was sprinting
+    const taken = (c: string) => ACTIONS.some(([a]) => a !== 'mark' && d.keys[a] === c); // the same for pointing: a free key near WASD
+    if (!s.keys?.mark && taken(d.keys.mark)) d.keys.mark = ['KeyF', 'KeyC', 'KeyV', 'KeyG', 'KeyT', 'KeyX', 'KeyZ', 'KeyB', 'KeyY', 'KeyU', 'Tab'].find(c => !taken(c)) ?? 'KeyQ';
   } catch { /* unreadable settings: start from the defaults */ }
   return d;
 }

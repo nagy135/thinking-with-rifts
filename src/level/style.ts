@@ -10,6 +10,7 @@ export const OUTSIDE: Record<string, Outside> = {
   l05: 'saturn', l06: 'shipyard', l07: 'nebula', l08: 'pulsar', l19: 'dyson',
   l09: 'aurora', l10: 'ice', l20: 'belt', l11: 'protostar', l12: 'storm',
   l13: 'galaxy', l14: 'binary', l15: 'remnant', l16: 'collision', l21: 'wheel', l17: 'edge', l18: 'hole',
+  m01: 'ring', m02: 'saturn', m03: 'pulsar', m04: 'nebula', m05: 'aurora', m06: 'belt', m07: 'shipyard', m08: 'dyson', m09: 'galaxy', m10: 'wheel',
 };
 /** light that falls in from outside: colour of the key light, of the ambient dome (top, bottom) and of the air */
 export const LIGHT: Record<Outside, Pick<ThemeDef, 'sun' | 'sky' | 'fog'>> = {

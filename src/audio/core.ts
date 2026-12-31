@@ -38,6 +38,7 @@ export interface PlayOpts {
   /** distance at which it is at full level */ ref?: number; max?: number; /** reverb amount */ send?: number;
   /** 0..3, low ones get stolen first */ prio?: number; delay?: number; loop?: boolean; /** skip if the same sound started less than this many seconds ago */ gap?: number;
   /** follow a moving source */ follow?: Vector3; fadeIn?: number;
+  /** whose sound it is: `gap` counts for each on their own */ who?: string;
 }
 
 /** A sounding thing with a place in the world. */
@@ -148,12 +149,12 @@ export class Core {
   /** seconds since a sound last started */
   since(name: string) { return this.now - (this.last.get(name) ?? -1e9); }
   play(name: string, o: PlayOpts = {}): Emitter | null {
-    const now = this.now;
-    if (o.gap && now - (this.last.get(name) ?? -9) < o.gap) return null;
+    const now = this.now, key = o.who ? name + o.who : name;
+    if (o.gap && now - (this.last.get(key) ?? -9) < o.gap) return null;
     let file = this.file(name); const v = VARIANTS.get(file) ?? 1;
     if (v > 1) { let k = Math.floor(Math.random() * (v - 1)); if (k >= (this.pick.get(name) ?? v)) k++; this.pick.set(name, k); file += `.${k}`; } // never the same variant twice
     const buf = this.lib.get(file); if (!buf) return null;
-    this.last.set(name, now);
+    this.last.set(key, now);
     const e = new Emitter(this, name, buf, o);
     if (e.pos && !o.loop && e.loud < 0.004) { e.stop(0.01); return null; }
     this.pool.push(e);

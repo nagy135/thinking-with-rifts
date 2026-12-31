@@ -8,6 +8,7 @@ import { playEvents } from './effects';
 import { captureEnvironment, openSpot } from './env';
 import { shared } from './glsl';
 import { codeGate, dropEdgeCode, installEdgeCode, writeCode } from './ink';
+import { LAYER_EYE, MateSigns, mateOnScreen, type MateSpot } from './mate';
 import { Particles, sheetSpots } from './particles';
 import { Post } from './post';
 import { FAR, NEAR, RiftRecursion } from './recursion';
@@ -36,6 +37,7 @@ async function realDeps(): Promise<ViewDeps> {
 /** everything that belongs to one loaded level */
 interface Stage {
   world: WorldView; scene: Scene; vmScene: Scene; stat: StaticWorld; props: PropsWorld; sky: Sky; parts: Particles; rifts: RiftVisuals; rec: RiftRecursion; env: WebGLRenderTarget | null;
+  /** co-op only */ signs: MateSigns | null;
 }
 
 export class GameView implements View {
@@ -44,6 +46,8 @@ export class GameView implements View {
   readonly post: Post; readonly scaler: ResolutionScaler;
   /** no Bodkin on screen (title view) */
   hideTool = false;
+  /** co-op: where the other player is on the screen in this picture; null = alone, or not there. For the arrow at the edge */
+  mateSpot: MateSpot | null = null;
   private vmCamera = new PerspectiveCamera(58, 1, 0.01, 10);
   private stage: Stage | null = null; private quality: Quality = 'high';
   private fov = 75; private motion = 1; private token = 0; private lost = false;
@@ -58,7 +62,7 @@ export class GameView implements View {
     const r = this.renderer; r.autoClear = false; r.toneMapping = NoToneMapping; r.info.autoReset = false; r.setClearColor(0x000000, 1);
     this.gate = codeGate(r); this.post = new Post(r); this.scaler = new ResolutionScaler(r.getContext() as WebGL2RenderingContext);
     canvas.addEventListener('webglcontextlost', this.onLost); canvas.addEventListener('webglcontextrestored', this.onRestored);
-    this.camera.matrixAutoUpdate = false;
+    this.camera.matrixAutoUpdate = false; this.camera.layers.enable(LAYER_EYE);
     this.setQuality('high');
   }
 
@@ -78,7 +82,7 @@ export class GameView implements View {
     scene.add(stat.group, props.group); vmScene.add(props.viewmodel, this.gate);
     const s: Stage = {
       world, scene, vmScene, stat, props, sky: new Sky(scene, def, c, c.length()), parts: new Particles(scene, this.quality === 'low' ? 1024 : 3072, PRESET[this.quality].motes, t),
-      rifts: new RiftVisuals(this.renderer, scene, t.look, level), rec: new RiftRecursion(this.renderer, scene), env: null,
+      rifts: new RiftVisuals(this.renderer, scene, t.look, level), rec: new RiftRecursion(this.renderer, scene), env: null, signs: world.mate ? new MateSigns(scene) : null,
     };
     s.rec.setWorld(world.rifts, level); s.rec.drawLimit = s.rifts.drawLimit; s.rec.prime(s.rifts.limitObj);
     if (t.look === 'meridian') { dropEdgeCode(scene); dropEdgeCode(vmScene); }
@@ -106,7 +110,7 @@ export class GameView implements View {
     const c = this.camera, f = new Vector3(0, 0, -1).transformDirection(c.matrixWorld), up = new Vector3(0, 1, 0).transformDirection(c.matrixWorld);
     const fake = (id: 'a' | 'b', dist: number, dir: number): RiftState => { const normal = f.clone().multiplyScalar(dir); return { id, open: true, pos: c.getWorldPosition(new Vector3()).addScaledVector(f, dist), normal, up, right: new Vector3().crossVectors(up, normal), bornAt: 0 }; };
     const seen: { visible: boolean }[] = []; s.rifts.group.traverse((o) => { if (!o.visible) { o.visible = true; seen.push(o); } });
-    const dust = s.parts.mesh.visible; s.parts.mesh.visible = true;
+    const dust = s.parts.mesh.visible; s.parts.mesh.visible = true; s.signs?.warm(c);
     for (const d of [0.2, 3]) { s.rec.setWorld({ a: fake('a', d, -1), b: fake('b', -3, 1) }, null); this.post.begin(this.scaler.scale); s.rec.render(c, this.post.w, this.post.h); this.post.end(); }
     for (const o of seen) o.visible = false; s.parts.mesh.visible = dust;
     s.rec.setWorld(s.world.rifts, s.world.level); this.renderer.setRenderTarget(null);
@@ -144,6 +148,7 @@ export class GameView implements View {
     this.place(this.eye, this.quat); this.turning(dt);
 
     s.stat.update(time, world.rifts); s.props.update(dt, this.camera); s.rifts.update(dt, time, world.rifts); s.parts.update();
+    if (world.mate) { (s.signs ??= new MateSigns(s.scene)).update(dt, world, this.camera); this.mateSpot = mateOnScreen(this.camera, world); } else this.mateSpot = null;
     s.scene.updateMatrixWorld();
     this.screenFx(dt, p.health, p.dead);
 
@@ -192,7 +197,7 @@ export class GameView implements View {
 
   onEvents(ev: SimEvent[]): void {
     const s = this.stage; if (!s || !ev.length) return;
-    s.props.onEvents(ev); playEvents(ev, s.parts, s.world, this.muzzle(s));
+    s.props.onEvents(ev); playEvents(ev, s.parts, s.world, this.muzzle(s), (s.props.group.userData.mateTip as Vector3 | undefined) ?? null);
     for (const e of ev) {
       if (e.t === 'riftPass' && e.who === 'player') this.passT = 0;
       else if (e.t === 'gravity') this.turnT = 0;
@@ -201,6 +206,7 @@ export class GameView implements View {
       else if (e.t === 'launch' && e.who === 'player') this.trauma = Math.max(this.trauma, 0.55);
       else if (e.t === 'bounce' && e.who === 'player') this.trauma = Math.max(this.trauma, 0.4);
       else if (e.t === 'hurt') this.trauma = Math.max(this.trauma, 0.5);
+      else if (e.t === 'mark') s.signs?.mark(e.by, e.pos, e.normal);
     }
   }
 
@@ -223,8 +229,8 @@ export class GameView implements View {
   get particles(): Particles | null { return this.stage?.parts ?? null; }
 
   unload(): void {
-    this.token++; const s = this.stage; if (!s) return; this.stage = null;
-    s.rec.dispose(); s.rifts.dispose(); s.parts.dispose(); s.sky.dispose(); s.props.dispose(); s.stat.dispose(); s.env?.dispose(); s.scene.clear(); s.vmScene.clear();
+    this.token++; this.mateSpot = null; const s = this.stage; if (!s) return; this.stage = null;
+    s.signs?.dispose(); s.rec.dispose(); s.rifts.dispose(); s.parts.dispose(); s.sky.dispose(); s.props.dispose(); s.stat.dispose(); s.env?.dispose(); s.scene.clear(); s.vmScene.clear();
     this.renderer.renderLists.dispose(); this.renderer.setRenderTarget(null); this.renderer.clear();
   }
   dispose(): void { this.unload(); this.post.dispose(); this.canvas.removeEventListener('webglcontextlost', this.onLost); this.canvas.removeEventListener('webglcontextrestored', this.onRestored); this.renderer.dispose(); }

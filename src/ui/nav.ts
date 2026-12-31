@@ -19,7 +19,7 @@ export class Nav {
   private items(): HTMLElement[] {
     if (!this.el) return [];
     return [...this.el.querySelectorAll<HTMLElement>('button, input, a[href], [tabindex="0"]')]
-      .filter(n => !(n as HTMLButtonElement).disabled && n.offsetParent !== null && !(n instanceof HTMLInputElement && n.type === 'radio' && !n.checked));
+      .filter(n => !(n as HTMLButtonElement).disabled && n.offsetParent !== null && !n.closest('[inert]') && !(n instanceof HTMLInputElement && n.type === 'radio' && !n.checked));
   }
   private key(e: KeyboardEvent): void {
     if (this.grab) { e.preventDefault(); e.stopImmediatePropagation(); this.grab(e); return; }
@@ -29,7 +29,7 @@ export class Nav {
     if (e.code === 'Escape' && this.back) { e.preventDefault(); if (!e.repeat) { sound('back'); this.back(); } }
     else if (DIRS[e.code]) {
       const [dx, dy] = DIRS[e.code];
-      if (!(dx && (inp?.type === 'range' || inp?.type === 'radio'))) { e.preventDefault(); this.move(t, dx, dy); }
+      if (!(dx && (inp?.type === 'range' || inp?.type === 'radio' || inp?.type === 'text' && inp.value))) { e.preventDefault(); this.move(t, dx, dy); }
     } else if (e.code === 'Enter' && inp?.type === 'checkbox') { e.preventDefault(); inp.click(); }
     else if (e.code === 'Tab') this.wrap(e, t);
     e.stopPropagation(); // the game must not see keys while a screen is open

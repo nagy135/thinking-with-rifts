@@ -1,8 +1,7 @@
 // Seams between LIGHT (static/), PROPS (props/), VIEW (view/) and the game glue.
 import type { Object3D, PerspectiveCamera, SphericalHarmonics3, Texture, Vector3, WebGLRenderer } from 'three';
 import type { LevelBuilder } from '../level/builder';
-import type { LevelDef } from '../level/types';
-import type { RiftId, } from '../level/types';
+import type { CoopDef, LevelDef, RiftId, Slot } from '../level/types';
 import type { RiftState, SimEvent, WorldView } from '../sim/state';
 
 export type Quality = 'low' | 'medium' | 'high' | 'ultra';
@@ -81,6 +80,18 @@ export interface UiCallbacks {
   onArrival?(): void;
   /** plays the ghost demonstration of the solution inside the level */
   onDemo(): void;
+  /** co-op: open a room; join one by its code; play a chamber (both go there); leave the room */
+  onCoopOpen(): void; onCoopJoin(code: string): void; onCoopPlay(id: string): void; onCoopLeave(): void;
+}
+/** co-op: what the lobby and the HUD show. The glue hands over a new object whenever something changes */
+export interface CoopState {
+  phase: 'connecting' | 'waiting' | 'together' | 'lost' | 'failed';   // waiting = room open, nobody else yet; lost = we are reconnecting; failed = see `why`
+  slot: Slot; code: string; /** the invite link */ link: string;
+  /** is the other one connected */ mate: boolean;
+  /** round trip to the other one, ms; 0 = unknown */ ping: number;
+  /** replaced = this place was opened in another tab */ why?: 'unknown' | 'full' | 'version' | 'busy' | 'offline' | 'replaced';
+  levels: CoopDef[]; /** ids of chambers finished together, on this machine */ done: string[];
+  /** the other one is still loading, or has not come back: the chamber waits */ holding?: 'loading' | 'away';
 }
 export interface Settings {
   /** what the Institute looks like, see level/style.ts */
@@ -88,7 +99,7 @@ export interface Settings {
   sensitivity: number; invertY: boolean; fov: number; motion: number; comfort: number; quality: Quality;
   master: number; music: number; sfx: number; voice: number; subtitles: boolean; hintsAuto: boolean;
   /** keyboard layout independent codes, remappable */
-  keys: Record<'forward' | 'back' | 'left' | 'right' | 'jump' | 'sprint' | 'use' | 'clear' | 'hint' | 'restart', string>;
+  keys: Record<'forward' | 'back' | 'left' | 'right' | 'jump' | 'sprint' | 'use' | 'clear' | 'hint' | 'restart' | 'mark', string>;
 }
 export interface UiApi {
   readonly settings: Settings;
@@ -107,6 +118,8 @@ export interface UiApi {
   /** the last scene: nothing on screen but subtitles and, if given, one line of instruction */
   finale(prompt: string | null): void;
   toast(text: string): void;
+  /** co-op: null = playing alone. Outside a chamber this shows the lobby; inside one it only updates HUD and pause menu */
+  coop(state: CoopState | null): void;
   readonly visible: 'menu' | 'loading' | 'game' | 'pause' | 'results' | 'ending';
 }
 export interface LevelBest { time: number; rifts: number; hints: number; deaths: number }

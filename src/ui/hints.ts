@@ -16,6 +16,8 @@ export class Hints {
   private part: 0 | 1 = 0;
   /** the demonstration restarts the chamber: that one start must not reset the count */
   private carry = false;
+  /** two players: nobody plays the solution to them */
+  coop = false;
   private def: LevelDef | null = null;
   private open = false; private armed = false; private left = 0;
   private slip = h('div', { class: 'slip', role: 'status', 'aria-live': 'polite' });
@@ -39,7 +41,8 @@ export class Hints {
       this.open = true; this.armed = false;
       if (!this.read && this.tiers.length) this.counts[this.part] = 1;
       this.show(true);
-    } else if (!this.armed) this.armed = true;
+    } else if (this.coop && this.read >= this.tiers.length) { this.close(); sound('back'); return; }
+    else if (!this.armed) this.armed = true;
     else if (this.read < this.tiers.length) { this.counts[this.part]++; this.armed = false; }
     else { this.demo = this.carry = true; this.close(); sound('click'); this.onDemo(); return; }
     this.left = this.armed ? ARM : READ; this.el.classList.remove('calm');
@@ -49,7 +52,7 @@ export class Hints {
     const n = this.tiers.length, k = () => h('kbd', null, keyName(this.s.keys.hint)), more = this.read < n;
     const ask = this.armed
       ? more ? `again to read ${TIERS[this.read] ?? 'the next one'}. Sure?` : 'again: the chamber restarts and solves itself. Sure?'
-      : more ? `for ${TIERS[this.read] ?? 'the next one'}` : this.demo ? 'Show me again, from the start' : 'Show me, from the start';
+      : more ? `for ${TIERS[this.read] ?? 'the next one'}` : this.coop ? 'That was the last one. Close' : this.demo ? 'Show me again, from the start' : 'Show me, from the start';
     this.slip.replaceChildren(
       h('ol', { class: 'tiers' }, this.tiers.slice(0, this.read).map((t, i) => h('li', { class: i === this.read - 1 ? 'now' : '' }, h('span', { class: 'n' }, String(i + 1)), h('p', null, t)))),
       h('div', { class: `ask${this.armed ? ' armed' : ''}` }, k(), h('span', null, ask)), this.bar);

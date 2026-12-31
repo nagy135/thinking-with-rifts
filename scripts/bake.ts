@@ -19,9 +19,11 @@ const want = args.filter((a) => !a.startsWith('--')), mode = flag('draft') ? 'dr
 const only = args.find((a) => a.startsWith('--style='))?.slice(8) as Style | undefined, styles: Style[] = only ? [only] : ['station', 'acts'];
 const workers = Math.max(1, Math.min(6, Number(args.find((a) => a.startsWith('--workers='))?.slice(10)) || Math.max(1, cpus().length - 2)));
 
-const defs = new Map<string, LevelDef>(), dir = join(root, 'src/level/levels'), isDef = (v: unknown): v is LevelDef => !!v && typeof v === 'object' && 'build' in v && 'theme' in v;
-const files = existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith('.ts') && f !== 'index.ts' && (!want.length || want.some((w) => f.startsWith(w)) || !/^l\d+/.test(f))) : [];
-for (const f of files) try { for (const v of Object.values(await import(pathToFileURL(join(dir, f)).href))) if (isDef(v)) defs.set(v.id, v); } catch (e) { console.error(`skip ${f}: ${(e as Error).message}`); process.exitCode = 1; }
+const defs = new Map<string, LevelDef>(), isDef = (v: unknown): v is LevelDef => !!v && typeof v === 'object' && 'build' in v && 'theme' in v;
+for (const dir of ['src/level/levels', 'src/level/coop'].map((d) => join(root, d))) {
+  const files = existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith('.ts') && f !== 'index.ts' && (!want.length || want.some((w) => f.startsWith(w)) || !/^[lm]\d+/.test(f))) : [];
+  for (const f of files) try { for (const v of Object.values(await import(pathToFileURL(join(dir, f)).href))) if (isDef(v)) defs.set(v.id, v); } catch (e) { console.error(`skip ${f}: ${(e as Error).message}`); process.exitCode = 1; }
+}
 if (flag('dev') || want.some((w) => w.startsWith('dev'))) for (const d of (await import('../src/render/static/dev/levels')).devLevels) defs.set(d.id, d);
 const list = [...defs.values()].filter((d) => !want.length || want.includes(d.id)).sort((a, b) => a.index - b.index);
 for (const w of want) if (!defs.has(w)) { console.error(`no level "${w}"`); process.exitCode = 1; }
@@ -51,4 +53,4 @@ async function bake(def: LevelDef) {
   writeFileSync(out, frame({ version: BAKE_VERSION, id: def.id, hash: r.hash, quality: mode, W: r.W, H: r.H, density: r.density, mean: r.mean, pn: r.pn, spacing: r.spacing, porigin: r.porigin, raw: planes.length }, z));
   console.log(`${label}: ${mode} ${((performance.now() - t0) / 1000).toFixed(1)} s, ${m.quads.length} quads, atlas ${r.W}x${r.H} @${r.density}/m, ${(rays / 1e6).toFixed(0)}M rays, ${(z.length / 1024).toFixed(0)} KB, mean light ${r.mean.toFixed(2)}` + (flag('verbose') ? ' ' + JSON.stringify(times, (_, v) => typeof v === 'number' ? Math.round(v) : v) : ''));
 }
-try { for (const d of list) for (const s of styles) await bake(styled(d, s)); } finally { rmSync(tmp, { recursive: true, force: true }); }
+try { for (const d of list) for (const s of styles) if (s === 'station' || !('coop' in d)) await bake(styled(d, s)); } finally { rmSync(tmp, { recursive: true, force: true }); }

@@ -1,6 +1,6 @@
 // What the simulation exposes to rendering, audio and UI. Read-only for them.
 import type { Quaternion, Vector3 } from 'three';
-import type { EntityDef, EntityType, RiftId } from '../level/types';
+import type { EntityDef, EntityType, Gun, RiftId, Slot } from '../level/types';
 import type { LevelBuilder } from '../level/builder';
 import type { LevelDef } from '../level/types';
 
@@ -67,6 +67,15 @@ export interface PlayerState {
 /** `glass` includes windows, `field` is a barrier */
 export type Aim = 'ok' | 'wall' | 'room' | 'glass' | 'field';
 
+/** The other player of a co-op chamber, as this machine knows them: about a tenth of a second late, and smooth */
+export interface MateState extends PlayerState {
+  slot: Slot;
+  /** false until the first word from them arrives, and while their line is down */
+  here: boolean;
+  /** height of the hull, metres (they duck in some rifts) */
+  h: number;
+}
+
 export type SimEvent =
   | { t: 'shoot'; rift: RiftId; from: Vector3; to: Vector3; ok: boolean; why?: Aim }   // fired; ok=false → fizzled on a rift-proof surface
   | { t: 'riftOpen'; rift: RiftId; pos: Vector3; normal: Vector3 }
@@ -81,7 +90,11 @@ export type SimEvent =
   | { t: 'launch'; pad: string; who: string; pos: Vector3 } | { t: 'bounce'; who: string; pos: Vector3; speed: number }
   | { t: 'shot'; sentry: string; from: Vector3; to: Vector3; /** where it seems to come from for the player, when it came through a rift */ via?: Vector3 } | { t: 'topple'; id: string; pos: Vector3 }
   | { t: 'hurt'; by: string } | { t: 'death'; by: string } | { t: 'respawn' } | { t: 'checkpoint'; id: string }
-  | { t: 'say'; line: string } | { t: 'toast'; text: string } | { t: 'complete' };
+  | { t: 'say'; line: string } | { t: 'toast'; text: string } | { t: 'complete' }
+  /** co-op: something the other player did (shoot, jump, land, step, grab, drop, launch, bounce, riftPass, gravity, death, respawn), at `pos` */
+  | { t: 'mate'; e: SimEvent; pos: Vector3 }
+  /** co-op: one of the two points at something. by = slot */
+  | { t: 'mark'; by: Slot; pos: Vector3; normal: Vector3 };
 
 /** Per-frame/tick input. yaw/pitch deltas are applied immediately. */
 export interface PlayerInput {
@@ -89,6 +102,7 @@ export interface PlayerInput {
   jump: boolean; use: boolean;             // edge-triggered inside the sim
   sprint: boolean;                         // held; counts on the ground only
   fireA: boolean; fireB: boolean; closeRifts: boolean;
+  /** co-op: point at what the crosshair is on */ mark: boolean;
   dyaw: number; dpitch: number;            // radians since last step
 }
 
@@ -98,6 +112,10 @@ export interface WorldView {
   /** 0..1 position between the previous and current tick, set by the game loop for interpolation */
   alpha: number;
   player: PlayerState;
+  /** co-op: which of the two this machine plays (0 when alone), and the other one (null when alone) */
+  slot: Slot; mate: MateState | null;
+  /** co-op: what this player may fire; alone it is the level's `gun` */
+  gun: Gun;
   rifts: Record<RiftId, RiftState>;
   entities: Map<string, EntityState>;
   /** events since the last drain; the game loop hands them to render, audio and ui once per frame */

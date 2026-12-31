@@ -72,8 +72,7 @@ export class Sfx {
         break;
       }
       case 'step': {
-        const m = c.station && STATION_STEP[e.mat] ? STATION_STEP[e.mat] : STEP_MATS.includes(e.mat) ? e.mat : STEP_ALIAS[e.mat] ?? 'ceramic';
-        c.play(`step.${m}`, { vol: 0.15 * wob(0.2), rate: wob(0.05), send: act === 1 ? 0.35 : 0.5, prio: 0, pan: (this.foot = -this.foot) * 0.1 });
+        c.play(`step.${this.sole(e.mat)}`, { vol: 0.15 * wob(0.2), rate: wob(0.05), send: act === 1 ? 0.35 : 0.5, prio: 0, pan: (this.foot = -this.foot) * 0.1 });
         break;
       }
       case 'jump': c.play('jump', { vol: 0.2, rate: wob(), send: 0.2 }); break;
@@ -116,10 +115,34 @@ export class Sfx {
       case 'checkpoint': c.play('checkpoint', { vol: 0.3, prio: 2, send: 0.3, rate: this.tuned(), gap: 1 }); break;
       case 'complete': c.play('lift.leave', { vol: 0.5, prio: 3, send: 0.2, gap: 3 }); c.play('lift.hum', { vol: 0.34, prio: 3, send: 0.2, gap: 3, rate: this.tuned(), delay: RIDE - HUM_TOP / this.tuned() });
         c.play('complete', { vol: 0.52, prio: 3, send: 0.2, rate: this.tuned(), gap: 3, delay: RIDE }); this.duckUntil = c.now + RIDE + 1.2; this.music.finish(); break;
+      case 'mate': this.mate(e.e, e.pos); break;
+      case 'mark': this.mark(e.by, e.pos, e.by === w.slot); break;
       case 'say': case 'toast': break; // spoken lines come in through AudioApi.say
     }
   }
   private foot = 1;
+  private sole(mat: string) { return this.c.station && STATION_STEP[mat] ? STATION_STEP[mat] : STEP_MATS.includes(mat) ? mat : STEP_ALIAS[mat] ?? 'ceramic'; }
+  /** what the other player does, heard from where they are: the own sounds, softer */
+  private mate(e: SimEvent, pos: Vector3) {
+    const wob = (x = 0.05) => 1 + (Math.random() * 2 - 1) * x, at = (name: string, vol: number, o: PlayOpts = {}) => this.c.play(name, { pos, vol, who: '~', ref: 3, max: 45, ...o });
+    switch (e.t) {
+      case 'shoot': at(`shoot.${e.rift}`, 0.32, { rate: wob(0.012), max: 70, send: 0.5 }); if (!e.ok) at('fizzle', 0.4, { pos: e.to, delay: Math.min(0.12, e.from.distanceTo(e.to) / 260), rate: wob() }); break;
+      case 'step': at(`step.${this.sole(e.mat)}`, 0.085 * wob(0.2), { rate: wob(0.06), ref: 2.4, max: 24, prio: 0, send: 0.4, gap: 0.08 }); break;
+      case 'jump': at('jump', 0.13, { rate: wob(), ref: 2.4, max: 24, prio: 0, send: 0.3 }); break;
+      case 'land': { const f = clamp((e.speed - 3) / 22); if (e.speed < 1.5) break; at('land', 0.11 + 0.32 * f, { rate: 1.12 - 0.22 * f + (wob() - 1), gap: 0.08 }); if (f > 0.35) at('land.heavy', 0.36 * smooth((f - 0.25) / 0.75), { rate: 1.08 - 0.2 * f, gap: 0.12 }); break; }
+      case 'grab': at('grab', 0.24, { rate: wob(0.02) }); break;
+      case 'drop': at('drop', 0.22, { rate: wob(0.02) }); break;
+      case 'launch': at('launch', 0.42, { ref: 4 }); break;
+      case 'bounce': { const f = clamp(e.speed / 20); at('bounce', 0.18 + 0.3 * f, { rate: 1.15 - 0.35 * f, gap: 0.08 }); break; }
+      case 'riftPass': { const f = clamp((e.speed - 4) / 22); at('pass.soft', 0.24 + 0.26 * f, { rate: 1.1 + 0.3 * f, gap: 0.12 }); break; }
+      case 'death': at('dissolve', 0.45, { ref: 4 }); break;
+      case 'respawn': at('respawn', 0.22, { rate: this.tuned(), ref: 4, gap: 0.5 }); break;
+    }
+  }
+  /** two soft bells: up a fifth for slot 0, down a fourth for slot 1. Heard across a hall */
+  private mark(by: number, pos: Vector3, own: boolean) {
+    for (const [i, k] of (by ? [5, 0] : [0, 7]).entries()) this.c.play('relay.off', { pos, vol: (own ? 0.26 : 0.42) * (by ? 0.85 : 1.25) * (i ? 0.85 : 1), rate: this.tuned() * 2 ** (k / 12), delay: i * 0.13, ref: 12, max: 240, send: 0.5, prio: 2 });
+  }
   private lastTurn = -9;
   private turn(down: Vector3, act: number) {
     const c = this.c, now = c.now, [bell, key] = turnOf(down), quick = now - this.lastTurn < 1.4; this.lastTurn = now;

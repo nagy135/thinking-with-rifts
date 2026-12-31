@@ -1,14 +1,15 @@
 // Interface of Thinking with Rifts: createUi(root, callbacks). See UiApi in src/render/contracts.ts.
 import { god } from '../god';
 import './styles.css';
-import type { CreateUi, LevelBest, Progress, StoryLine, UiApi, UiCallbacks } from '../render/contracts';
+import type { CoopState, CreateUi, LevelBest, Progress, StoryLine, UiApi, UiCallbacks } from '../render/contracts';
 import type { LevelDef } from '../level/types';
 import type { SimEvent, WorldView } from '../sim/state';
 import { caption, dark, light, veil } from './arrival';
 import { backdrop } from './backdrop';
+import * as C from './coop';
 import { h, sound } from './dom';
 import { Hints } from './hints';
-import { Hud } from './hud';
+import { Hud, type MateSpot } from './hud';
 import { Nav } from './nav';
 import * as S from './screens';
 import { keyName, load, save } from './settings';
@@ -29,6 +30,8 @@ export interface UiExtras {
   arrival(phase: 'dark' | 'fly' | 'land' | 'veil' | 'clear', act?: number): void;
   /** banner while the game plays the solution itself. May be set before or after startLevel; the menu, results and ending clear it */
   demo(on: boolean): void;
+  /** co-op, every frame: where the partner is on the screen, see MateSpot. The HUD decides when an arrow is needed. null = no arrow */
+  mateSpot(spot: MateSpot | null): void;
 }
 
 type Sub = 'chambers' | 'settings' | 'controls' | 'credits';
@@ -39,10 +42,15 @@ export const createUi = ((root: HTMLElement, cb: UiCallbacks): UiApi & UiExtras 
   let visible: UiApi['visible'] = 'menu', live = false, unlockedFor = 0;
   let lockOverride: boolean | null = new URLSearchParams(location.search).has('nolock') ? true : null;
 
+  let room: CoopState | null = null, lobby: C.Lobby | null = null;
+  /** the code this player came with, by link or by hand; '' = opened the room. A state that says `failed` knows no code */
+  let asked = /[?&]join=([a-z0-9]{6})/i.exec(location.search)?.[1].toUpperCase() ?? '';
+
   const hints = new Hints(conf, () => cb.onDemo());
   hud.el.append(hints.el);
   const back = backdrop(), stage = h('div', { class: 'stage' });
-  const lock = h('button', { type: 'button', class: 'lock', hidden: true }, h('span', { class: 'lockcard' }, h('b', null, 'Click to resume'), h('span', null, 'The mouse is loose. The chamber is waiting.')));
+  const loose = h('span', null, 'The mouse is loose. The chamber is waiting.');
+  const lock = h('button', { type: 'button', class: 'lock', hidden: true }, h('span', { class: 'lockcard' }, h('b', null, 'Click to resume'), loose));
   lock.addEventListener('click', () => { sound('click'); cb.onResume(); });
   root.classList.add('twr');
   root.replaceChildren(hud.el, lock, stage, hud.subs);
@@ -66,6 +74,7 @@ export const createUi = ((root: HTMLElement, cb: UiCallbacks): UiApi & UiExtras 
     visible = v; root.dataset.screen = v;
     if (v !== 'loading') load1 = null;
     if (v !== 'game') { lock.hidden = true; unlockedFor = 0; }
+    if (v !== 'menu') lobby = null;
     if (v === 'menu' && !live) { if (!back.isConnected) root.prepend(back); } else back.remove();
     hud.el.hidden = v !== 'game';
     if (v === 'menu' || v === 'results' || v === 'ending') hud.demo(false);
@@ -76,12 +85,25 @@ export const createUi = ((root: HTMLElement, cb: UiCallbacks): UiApi & UiExtras 
 
   const sub = (what: Sub, home: () => void) => show(
     what === 'chambers' ? S.chambers(levels, progress, i => cb.onPlay(i), home, { arrival: visible === 'menu' && conf.style === 'station' ? cb.onArrival : undefined, god, here: visible === 'pause' ? world?.def.index : undefined })
-      : what === 'settings' ? S.settings(conf, changed, nav, home)
-        : what === 'controls' ? S.controls(conf, home) : S.credits(home));
+      : what === 'settings' ? S.settings(conf, changed, nav, home, !!room)
+        : what === 'controls' ? S.controls(conf, home, room ? world?.gun ?? (room.slot ? 'b' : 'a') : undefined) : S.credits(home));
   const focusItem = (label: string) => [...stage.querySelectorAll<HTMLElement>('.item')].find(b => b.textContent?.startsWith(label))?.focus();
   const NAMES: Record<Sub, string> = { chambers: 'Chambers', settings: 'Settings', controls: 'Controls', credits: 'Credits' };
-  const home = (enter = false) => show(S.title(levels, progress, { play: i => cb.onPlay(i), open: s => sub(s, () => { home(); focusItem(NAMES[s]); }) }), enter);
-  const paused = (enter = false) => show(S.pause(world, {
+  const openRoom = () => { asked = ''; cb.onCoopOpen(); };
+  const toLobby = (enter = false) => {
+    if (!room) return;
+    lobby = C.lobby(room, {
+      play: id => cb.onCoopPlay(id), open: openRoom, join: code => { asked = code; cb.onCoopJoin(code); }, leave: () => cb.onCoopLeave(), guest: () => !!asked || room?.slot === 1, code: () => room?.code || asked,
+      sub: s => sub(s, () => { if (!lobby || !room) return; lobby.room(room); show(lobby); [...stage.querySelectorAll<HTMLElement>('.plain')].find(b => b.textContent === NAMES[s])?.focus(); }),
+      took: f => { if (lobby && shown === lobby) nav.set(lobby.el, lobby.back ?? null, f); },
+    });
+    show(lobby, enter);
+  };
+  const home = (enter = false) => show(S.title(levels, progress, { play: i => cb.onPlay(i), open: s => sub(s, () => { home(); focusItem(NAMES[s]); }), together: openRoom }), enter);
+  const paused = (enter = false) => show(room ? C.pause(world, room, {
+    resume: () => cb.onResume(), restart: () => cb.onRestart(), leave: () => cb.onCoopLeave(),
+    open: s => { const back = () => { paused(); focusItem(s === 'chambers' ? 'Chambers' : NAMES[s]); }; if (s === 'chambers') { if (room) show(C.chambers(room, id => cb.onCoopPlay(id), back, world?.def.id)); } else sub(s, back); },
+  }) : S.pause(world, {
     resume: () => cb.onResume(), restart: () => cb.onRestart(), quit: () => cb.onQuitToMenu(),
     open: s => sub(s, () => { paused(); focusItem(NAMES[s]); }),
   }, keyName(conf.keys.restart)), enter);
@@ -92,10 +114,10 @@ export const createUi = ((root: HTMLElement, cb: UiCallbacks): UiApi & UiExtras 
     get hintsUsed() { return hints.used + (hints.demo ? 1 : 0); },
     get demoUsed() { return hints.demo; },
 
-    showMenu(l, p) { menuLook(); levels = l; progress = p; world = null; hud.stop(); hints.close(true); go('menu'); home(true); },
+    showMenu(l, p) { menuLook(); levels = l; progress = p; world = null; hud.stop(); hints.close(true); go('menu'); if (room) toLobby(true); else home(true); },
     showLoading(def, f, what) {
       root.dataset.look = conf.style === 'station' ? 'meridian' : def.theme.look; // colours, see styles.css; def comes here as written, not yet in its style
-      if (visible !== 'loading' || !load1) { hud.stop(); hints.close(true); go('loading'); load1 = S.loading(); show(load1); }
+      if (visible !== 'loading' || !load1) { hud.stop(); hints.close(true); go('loading'); load1 = S.loading(room ? C.coopTips(def, room.slot, keyName(conf.keys.mark)) : undefined); show(load1); }
       load1.set(def, f, what);
     },
     startLevel(w) {
@@ -122,8 +144,8 @@ export const createUi = ((root: HTMLElement, cb: UiCallbacks): UiApi & UiExtras 
     hint() { if (visible === 'game' && world && !world.complete && !hud.isDemo) { hints.press(); hud.progress(); } },
     results(w: WorldView, best: LevelBest | null, hasNext: boolean) {
       world = w; hud.stop(); hints.close(true); go('results'); sound('results');
-      const next = levels.find(l => l.index === w.def.index + 1) ?? null;
-      show(S.results(w, hints.used, hints.demo, best, next, hasNext, { next: () => cb.onNext(), again: () => cb.onRestart(), quit: () => cb.onQuitToMenu() }), true);
+      const next = (room?.levels ?? levels).find(l => l.index === w.def.index + 1) ?? null;
+      show(S.results(w, hints.used, hints.demo, best, next, hasNext, { next: () => cb.onNext(), again: () => cb.onRestart(), quit: () => cb.onQuitToMenu() }, room ? { lobby: () => cb.onQuitToMenu(), leave: () => cb.onCoopLeave() } : undefined), true);
     },
     arrival(phase, act) {
       if (phase === 'veil' || phase === 'clear') { veil(root, phase === 'veil'); return; }
@@ -140,6 +162,13 @@ export const createUi = ((root: HTMLElement, cb: UiCallbacks): UiApi & UiExtras 
       end(true);
     },
     toast(t) { hud.toast(t); },
+    coop(state) {
+      const was = room; room = state; hud.coop(state); hints.coop = !!state; loose.textContent = `The mouse is loose. The chamber ${state ? 'goes on' : 'is waiting'}.`;
+      if (visible !== 'menu') { if (state) shown?.room?.(state); return; }
+      if (!state) { if (was) { lobby = null; home(true); focusItem('Play together'); } }
+      else if (!lobby) toLobby(true); else if (shown === lobby) lobby.room(state); // settings may be open over it
+    },
+    mateSpot(spot) { hud.mateSpot(spot); },
     setBackdrop(on) { live = on; go(visible); },
     setLocked(v) { lockOverride = v; },
   };

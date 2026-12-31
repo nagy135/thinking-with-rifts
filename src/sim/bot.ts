@@ -25,6 +25,12 @@ export class Bot {
   /** signal of an entity */
   on(id: string) { return this.world.ent(id).on; }
   ent(id: string): EntityState { return this.world.ent(id); }
+  /** co-op: the other player as this world knows them */
+  get mate() { const m = this.world.mate; if (!m) this.fail('there is no second player here'); return m; }
+  /** co-op: is the rift there (and, if given, within r metres of a place) */
+  riftOpen(id: RiftId, near?: Vec3, r = 1.5) { const q = this.world.rifts[id]; return q.open && (!near || q.pos.distanceTo(new Vector3(...near)) < r); }
+  /** co-op: the other one stands within r metres of a place (feet) */
+  mateAt(at: Vec3, r = 1.5) { const m = this.mate; return m.here && !m.dead && m.pos.clone().addScaledVector(m.down, m.h / 2).distanceTo(new Vector3(...at)) < r; }
   get feet() { return this.p.pos.clone().addScaledVector(this.p.down, this.p.down.lengthSq() ? 0.875 : 0); }
 
   private where() { const f = this.feet, v = this.p.vel, d = this.p.down; return `t=${this.world.time.toFixed(2)} feet=(${f.x.toFixed(2)}, ${f.y.toFixed(2)}, ${f.z.toFixed(2)}) vel=(${v.x.toFixed(1)}, ${v.y.toFixed(1)}, ${v.z.toFixed(1)}) down=(${d.x},${d.y},${d.z}) ground=${this.p.onGround}${this.p.dead ? ' DEAD' : ''}`; }
@@ -84,6 +90,7 @@ export class Bot {
 
   /** aim at a world point and fire; fails unless the rift opens within `tol` metres of it */
   *shoot(id: RiftId, at: Vec3 | Vector3, tol = 1.3): Step {
+    const g = this.world.gun; if (this.world.coop && (g === 'a' || g === 'b')) id = g; // one colour in the hand
     const v = at instanceof Vector3 ? at : new Vector3(...at); yield* this.look(v); this.fire(id); yield; this.input.fireA = this.input.fireB = false; yield;
     const r = this.world.rifts[id]; if (!r.open || r.bornAt < this.world.time - 0.05) this.fail(`rift ${id} did not open at ${v.toArray()}`);
     if (r.pos.distanceTo(v) > tol) this.fail(`rift ${id} opened at (${r.pos.toArray().map((x) => x.toFixed(2))}), wanted ${v.toArray()}`);
@@ -118,7 +125,7 @@ export class Bot {
   /** press a pedestal (or topple a sentry) in reach */
   *use(id: string): Step { const e = this.world.ent(id); const at = e.pos.clone(); if (e.type === 'pedestal') at.add(new Vector3(0, 0, 1).applyQuaternion(e.quat)); else at.y += 0.8; yield* this.look(at); this.input.use = true; yield; yield; this.input.use = false; yield; if (e.type === 'pedestal' && !e.on) this.fail(`pedestal ${id} did not react`); }
   /** stand in the exit lift */
-  *exit(id = 'exit'): Step { const e = this.world.ent(id), n = new Vector3(0, 0, 1).applyQuaternion(e.quat); yield* this.until(() => e.t > 0.75, 'the exit to open', 20); yield* this.walk(e.pos.clone().addScaledVector(n, 1.8), { run: true }); const g = e.pos.clone().addScaledVector(n, -0.1); const end = this.world.time + 6; const it = this.walk(g, { tol: 0.2 }); while (!this.world.complete) { if (this.world.time > end) this.fail('stood in the exit but the level did not end'); if (it.next().done) yield; else yield; } }
+  *exit(id = 'exit'): Step { const e = this.world.ent(id), n = new Vector3(0, 0, 1).applyQuaternion(e.quat); yield* this.until(() => e.t > 0.75, 'the exit to open', 20); yield* this.walk(e.pos.clone().addScaledVector(n, 1.8), { run: true }); const g = e.pos.clone().addScaledVector(n, -0.1); if (this.world.coop) { g.addScaledVector(new Vector3(1, 0, 0).applyQuaternion(e.quat), this.world.slot ? 0.45 : -0.45); } const end = this.world.time + (this.world.coop ? 90 : 6); const it = this.walk(g, { tol: 0.2 }); while (!this.world.complete) { if (this.world.time > end) this.fail('stood in the exit but the level did not end'); if (it.next().done) yield; else yield; } }
 }
 
 /** Runs a level's own solution. Returns statistics; throws with position info when it fails. */

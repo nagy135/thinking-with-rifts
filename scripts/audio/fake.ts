@@ -18,7 +18,7 @@ export function fakeWorld(act: 1 | 2 | 3 | 4, defs: EntityDef[], carve: (b: Leve
   const frame = (r: RiftState, flip: boolean) => new Matrix4().makeBasis(r.right.clone().multiplyScalar(flip ? -1 : 1), r.up, r.normal.clone().multiplyScalar(flip ? -1 : 1)).setPosition(r.pos);
   const player = { pos: V(10, 2.9, 10), prevPos: V(0, 0, 0), vel: V(0, 0, 0), down: V(0, -1, 0), yaw: 0, pitch: 0, view: new Quaternion(), eye: V(10, 3.6, 10), onGround: true, health: 1, dead: false, holding: null, useTarget: null, inFunnel: false, aimOk: true, aim: { a: 'ok' as const, b: 'ok' as const } };
   const map = (from: 'a' | 'b') => frame(rifts[from === 'a' ? 'b' : 'a'], false).multiply(frame(rifts[from], true).invert());
-  return { def, level, time: 1, alpha: 1, player, rifts, entities, events: [], complete: false, stats: { time: 0, rifts: 0, deaths: 0 },
+  return { slot: 0, mate: null, gun: 'both', def, level, time: 1, alpha: 1, player, rifts, entities, events: [], complete: false, stats: { time: 0, rifts: 0, deaths: 0 },
     camera(p, q) { p.copy(player.eye); q.copy(player.view); }, mapPoint: (f, p) => p.clone().applyMatrix4(map(f)), mapDir: (f, d) => d.clone().transformDirection(map(f)) };
 }
 export const place = (w: WorldView, id: 'a' | 'b', pos: Vector3, n: Vector3) => { const r = w.rifts[id]; r.open = true; r.pos.copy(pos); r.normal.copy(n); r.up.set(0, 1, 0); r.right.crossVectors(r.up, n); };

@@ -6,6 +6,7 @@ import { compile } from '../../sim/logic';
 import { CUBE, RIFT_H, RIFT_W, type EntityState, type SimEvent, type WorldView } from '../../sim/state';
 import type { CreateProps, PropsWorld, Quality, StaticWorld } from '../contracts';
 import { createSurfaceBox } from '../static';
+import { dropEdgeCode } from '../view/ink';
 import { Avatar, Viewmodel } from './actors';
 import { type Part, PartSet } from './batch';
 import { COL, Fx } from './fx';
@@ -56,8 +57,11 @@ class Props implements PropsWorld {
     this.links(es);
     this.set.build(this.group); this.group.add(this.fx.group);
     this.signs = buildSigns(es.filter((e): e is EntityState<SignDef> => e.type === 'sign'), world, stat); if (this.signs) this.group.add(this.signs);
-    this.avatar = new Avatar(this.group, world, stat); this.vm = new Viewmodel(world, stat); this.viewmodel = this.vm.root;
+    this.avatar = new Avatar(this.group, world, stat); this.vm = new Viewmodel(world, stat); this.viewmodel = this.vm.root; if (world.mate) this.meet();
   }
+  /** co-op: the other player's figure, and lights on the own one. Normally at load, so that its first step costs nothing */
+  private mate: Avatar | null = null; private env: Texture | null = null;
+  private meet() { const w = this.world; this.avatar.dispose(); this.avatar = new Avatar(this.group, w, this.stat, { slot: w.slot, mate: false }); this.mate = new Avatar(this.group, w, this.stat, { slot: w.mate!.slot, mate: true }); }
 
   // ---- helpers
   private add(name: string, e: { pos: Vector3; quat: Quaternion }, out = .4): Part { const p = this.set.add(name); v.set(0, 0, out).applyQuaternion(e.quat).add(e.pos); return p.set(M.compose(e.pos, e.quat, one)).light(this.stat, v.x, v.y, v.z); }
@@ -358,13 +362,14 @@ class Props implements PropsWorld {
     for (let i = this.tracers.length - 1; i >= 0; i--) { const s = this.tracers[i]; s.t -= dt; if (s.t <= 0) { this.tracers.splice(i, 1); continue; } this.fx.laser(s.a, s.b, COL.amber, .07 * s.t / .08); this.fx.glow(s.b, COL.amber, .25, 2); this.fx.glow(s.a, COL.amber, .35, 1); }
     let key = ''; for (const p of this.plumbs) key += (p.e.def as DefOf<'plumb'>).when && !p.e.on ? '0' : '1';
     if (key !== this.plumbKey) { this.plumbKey = key; this.fx.setPlumbs(() => this.plumbs.forEach((p, i) => { if (key[i] === '1') this.fx.plumb(p.min, p.size, p.down, p.n, i); })); }
-    this.run(dt); this.carried(camera); this.avatar.update(dt, this.fx, this.straddle, this.ground); this.fx.end(); this.vm.update(dt, camera);
+    this.run(dt); this.carried(camera); if (this.world.mate && !this.mate) { this.meet(); if (currentLook() === 'meridian') dropEdgeCode(this.group); this.setEnvironment(this.env); }
+    this.avatar.update(dt, this.fx, this.straddle, this.ground); if (this.mate) { this.mate.update(dt, this.fx, this.straddle, this.ground); this.group.userData.mateTip = this.mate.gone === 0 ? this.mate.tip : null; } this.fx.end(); this.vm.update(dt, camera);
   }
   private free: Part[][] = [];
   onEvents(ev: SimEvent[]) {
     this.vm.onEvents(ev);
     for (const x of ev) {
-      if (x.t === 'launch') this.launches.set(x.pad, 1);
+      if (x.t === 'launch') this.launches.set(x.pad, 1); else if (x.t === 'mate') { if (x.e.t === 'launch') this.launches.set(x.e.pad, 1); else if (x.e.t === 'shoot') this.mate?.shot(); }
       else if (x.t === 'spawn') this.dropAt.get(x.id)?.();
       else if (x.t === 'shot') this.tracers.push({ a: x.from.clone(), b: x.to.clone(), t: .08 });
       else if (x.t === 'dissolve') this.burn(x.id, x.pos);
@@ -376,6 +381,6 @@ class Props implements PropsWorld {
     if (!this.burnReady) { this.burnReady = true; for (let i = 0; i < 4; i++) { const p = [this.burnPool.add('cube.body')]; p[0].show(false).rim(COL.amber); this.free.push(p); } this.burnPool.build(this.group); }
     const p = this.free.pop(); if (!p) return; const m = (this.ghosts.get(id) ?? new Matrix4()).clone().setPosition(pos); for (const x of p) x.show(true).light(this.stat, pos.x, pos.y, pos.z).glow(COL.amber, 2); this.burns.push({ p, m, t: 0 });
   }
-  setEnvironment(env: Texture | null) { for (const s of [this.set, this.avatar.set, this.vm.set]) s.env(env); for (const b of this.bodies) if (b.material.envMap !== env) { b.material.envMap = env; b.material.needsUpdate = true; } }
-  dispose() { for (const b of this.bodies) { b.geometry.dispose(); b.material.dispose(); } this.set.dispose(); this.burnPool.dispose(); this.fx.dispose(); this.avatar.dispose(); this.vm.dispose(); if (this.signs) { const s = this.signs as import('three').Mesh; s.geometry.dispose(); const m = s.material as import('three').MeshBasicMaterial; m.map?.dispose(); m.dispose(); } this.group.removeFromParent(); }
+  setEnvironment(env: Texture | null) { this.env = env; for (const s of [this.set, this.avatar.set, this.vm.set]) s.env(env); this.mate?.set.env(env); for (const b of this.bodies) if (b.material.envMap !== env) { b.material.envMap = env; b.material.needsUpdate = true; } }
+  dispose() { for (const b of this.bodies) { b.geometry.dispose(); b.material.dispose(); } this.set.dispose(); this.burnPool.dispose(); this.fx.dispose(); this.avatar.dispose(); this.mate?.dispose(); this.vm.dispose(); if (this.signs) { const s = this.signs as import('three').Mesh; s.geometry.dispose(); const m = s.material as import('three').MeshBasicMaterial; m.map?.dispose(); m.dispose(); } this.group.removeFromParent(); }
 }

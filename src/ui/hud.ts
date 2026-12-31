@@ -1,6 +1,8 @@
 import { Quaternion, Vector3 } from 'three';
-import type { Settings, StoryLine } from '../render/contracts';
-import type { Aim, SimEvent, WorldView } from '../sim/state';
+import type { Gun, RiftId } from '../level/types';
+import type { CoopState, Settings, StoryLine } from '../render/contracts';
+import type { Aim, PlayerState, SimEvent, WorldView } from '../sim/state';
+import { holds, SLOW } from './coop';
 import { clamp, h, reduced, svg, two } from './dom';
 import { keyName } from './settings';
 import { ACTS } from './text';
@@ -8,6 +10,11 @@ import { ACTS } from './text';
 const USE: Partial<Record<string, string>> = { cube: 'Pick up', sentry: 'Pick up', pedestal: 'Press', button: 'Press' };
 
 const WHY = { wall: 'This surface takes no rift', room: 'No room for a rift here', glass: 'Glass takes no rift', field: 'The barrier stopped the shot' };
+
+/** x, y: screen, -1..1, and beyond. Not mirrored when `behind`: they always say which way to turn (see render/view/mate.ts). dist: metres */
+export interface MateSpot { x: number; y: number; behind: boolean; dist: number }
+/** may this gun fire that rift */
+const fires = (gun: Gun, r: RiftId) => gun === 'both' || gun === r;
 
 export class Hud {
   readonly el: HTMLElement;
@@ -37,6 +44,11 @@ export class Hud {
   private banner = h('div', { class: 'hang demo', hidden: true }, h('div', { class: 'slip', role: 'status' }, h('b', null, 'Demonstration in progress'), h('span', null, 'Press any key to take the Bodkin.')));
   private demoOn = false;
   private intro: HTMLElement | null = null;
+  // the other player: a dot at the edge, a card while the chamber waits for them, an arrow to where they are
+  private room: CoopState | null = null; private spot: MateSpot | null = null;
+  private mateText = h('span'); private mate = h('div', { class: 'mate', hidden: true }, h('i'), this.mateText);
+  private cardB = h('b'); private cardS = h('span'); private hold = h('div', { class: 'hang demo hold', hidden: true }, h('div', { class: 'slip', role: 'status' }, this.cardB, this.cardS));
+  private far = h('span'); private tip = svg('<svg viewBox="-12 -12 24 24" aria-hidden="true"><path d="M-5 -8L8 0L-5 8L-2 0Z"/></svg>'); private arrow = h('div', { class: 'matearrow', hidden: true }, this.tip, this.far);
   // plumb pendulum
   private ang = 0; private vel = 0; private q = new Quaternion(); private v = new Vector3(); private pos = new Vector3();
   // stuck detection
@@ -47,15 +59,15 @@ export class Hud {
     let d = '';
     for (let a = 0; a < 360; a += 15) { const r = a * Math.PI / 180, i = a % 90 ? 41 : 37; d += `M${(44 * Math.sin(r)).toFixed(2)} ${(44 * Math.cos(r)).toFixed(2)}L${(i * Math.sin(r)).toFixed(2)} ${(i * Math.cos(r)).toFixed(2)}`; }
     this.plumb.querySelector('.p-ticks')!.setAttribute('d', d);
-    this.el = h('div', { class: 'hud' }, this.vig, this.from, this.cross, this.why, this.prompt, this.plumb, this.nudge, this.banner, this.toasts);
+    this.el = h('div', { class: 'hud' }, this.vig, this.from, this.cross, this.why, this.prompt, this.plumb, this.nudge, this.mate, this.arrow, this.banner, this.hold, this.toasts);
   }
 
   start(w: WorldView): void {
     this.world = w; this.shotT = 0; this.quiet = 0; this.nudgeFor = 0; this.seen.clear(); this.vel = 0; this.ang = 0;
     this.queue = []; this.paintSub(); this.toasts.replaceChildren(); this.waiting = [];
-    const fixed = w.def.fixedRifts ?? {}, gun = w.def.gun ?? 'both';
-    this.halves[0].classList.toggle('off', gun === 'none' && !fixed.a);
-    this.halves[1].classList.toggle('off', gun !== 'both' && !fixed.b);
+    const fixed = w.def.fixedRifts ?? {}, gun = this.gun(w);
+    this.halves[0].classList.toggle('off', !fires(gun, 'a') && !fixed.a);
+    this.halves[1].classList.toggle('off', !fires(gun, 'b') && !fixed.b); this.halves.forEach(g => g.classList.remove('theirs'));
     this.cross.classList.toggle('nogun', gun === 'none');
     this.plumb.classList.toggle('on', !!w.def.riftGravity);
     if (!this.demoOn) this.card(w);
@@ -66,14 +78,47 @@ export class Hud {
     if (on) { this.intro?.remove(); this.intro = null; }
   }
   get isDemo(): boolean { return this.demoOn; }
-  stop(): void { this.world = null; this.intro?.remove(); this.intro = null; this.queue = []; this.paintSub(); }
+  private gun(w: WorldView): Gun { return (this.room ? w.gun : null) ?? w.def.gun ?? 'both'; }
+  coop(s: CoopState | null): void {
+    this.room = s; this.el.classList.toggle('duo', !!s); this.mate.hidden = !s; if (!s) { this.hold.hidden = this.arrow.hidden = true; this.spot = null; return; }
+    for (const e of [this.mate, this.arrow]) { e.classList.toggle('c0', s.slot === 1); e.classList.toggle('c1', s.slot === 0); }
+  }
+  mateSpot(s: MateSpot | null): void { this.spot = s; }
+  private inLift(w: WorldView, p: PlayerState): boolean {
+    for (const e of w.entities.values()) if (e.type === 'exit' && e.on) {
+      const up = this.v.copy(p.pos).sub(e.pos).applyQuaternion(this.q.copy(e.quat).invert()); if (Math.hypot(up.x, up.z) < 1.3 && up.y > -0.3 && up.y < 3) return true;
+    }
+    return false;
+  }
+  private duo(w: WorldView): void {
+    const r = this.room; if (!r) return; const m = w.mate, lost = r.phase === 'lost', gone = !r.mate || r.holding === 'away', say = (e: Element, t: string) => { if (e.textContent !== t) e.textContent = t; };
+    say(this.mateText, lost ? 'Reconnecting…' : gone ? 'Partner, no connection' : r.ping > SLOW ? `Partner, ${Math.round(r.ping / 10) * 10} ms` : 'Partner');
+    this.mate.classList.toggle('gone', lost || gone); this.mate.classList.toggle('slow', !lost && !gone && r.ping > SLOW);
+    const card = lost ? ['Reconnecting…', 'The chamber waits.'] : r.holding === 'away' ? ['Your partner lost the connection.', 'The chamber waits.'] : r.holding === 'loading' ? ['Your partner is still loading', '']
+      : m?.here && !w.complete && !w.player.dead && this.inLift(w, w.player) && !this.inLift(w, m) ? ['Waiting for your partner', 'The lift takes both of you or nobody.'] : null;
+    if (this.hold.hidden === !!card) this.hold.hidden = !card; if (card) { say(this.cardB, card[0]); say(this.cardS, card[1]); this.cardS.hidden = !card[1]; }
+    // a partner's rift that stands is worth knowing about; one that does not is none of this player's business
+    const g = this.gun(w), fixed = w.def.fixedRifts ?? {};
+    (['a', 'b'] as const).forEach((id, i) => { const mine = fires(g, id), c = this.halves[i].classList, theirs = !mine && !fixed[id]; c.toggle('theirs', theirs && w.rifts[id].open); c.toggle('off', theirs && !w.rifts[id].open); if (!mine) c.remove('none'); });
+    this.cross.classList.toggle('nogun', g === 'none');
+    const s = this.spot, out = !!s && !lost && !gone && s.dist > 2 && (s.behind || Math.abs(s.x) > 0.97 || Math.abs(s.y) > 0.97);
+    if (this.arrow.hidden === out) this.arrow.hidden = !out; if (!out) return;
+    const W = this.el.clientWidth, H = this.el.clientHeight, x = s.x * W, y = (s.behind ? 0.6 - s.y : -s.y) * H; // straight behind = down, without trembling
+    const a = Math.atan2(y, x), k = 1 / Math.hypot(Math.cos(a) / (W * 0.44), Math.sin(a) / (H * 0.38)); // on an ellipse: the corners belong to other things
+    this.arrow.style.transform = `translate(${(W / 2 + Math.cos(a) * k).toFixed(1)}px, ${(H / 2 + Math.sin(a) * k).toFixed(1)}px)`; this.tip.style.transform = `rotate(${(a * 180 / Math.PI).toFixed(1)}deg)`; say(this.far, `${Math.round(s.dist)} m`);
+  }
+  stop(): void { this.world = null; this.spot = null; this.intro?.remove(); this.intro = null; this.queue = []; this.paintSub(); }
 
+  /** co-op: the guns change hands from chamber to chamber */
+  private hands(w: WorldView): HTMLElement | null {
+    const g = this.room && (w.def as Partial<CoopState['levels'][number]>).coop?.guns; return g ? h('p', { class: 'in-hold' }, holds(g[w.slot], g[1 - w.slot])) : null;
+  }
   /** chamber intro: a form lowered into view on the plumb line, then hoisted away */
   private card(w: WorldView): void {
     this.intro?.remove();
     const d = w.def, el = this.intro = h('div', { class: 'hang intro' }, h('div', { class: 'slip' },
       h('span', { class: 'bignum' }, two(d.index)),
-      h('div', { class: 'in-main' }, h('h1', null, d.title), h('p', { class: 'tag' }, d.tagline), h('p', { class: 'in-foot' }, `Act ${ACTS[d.theme.act].num}, ${ACTS[d.theme.act].name}`))));
+      h('div', { class: 'in-main' }, h('h1', null, d.title), h('p', { class: 'tag' }, d.tagline), this.hands(w) ?? h('p', { class: 'in-foot' }, `Act ${ACTS[d.theme.act].num}, ${ACTS[d.theme.act].name}`))));
     this.el.append(el);
     const done = () => { if (this.intro === el) this.intro = null; el.remove(); };
     if (reduced()) { el.animate([{ opacity: 0 }, { opacity: 1, offset: 0.08 }, { opacity: 1, offset: 0.92 }, { opacity: 0 }], { duration: 4200 }).onfinish = done; return; }
@@ -90,6 +135,7 @@ export class Hud {
     set(this.halves[0], 'set', w.rifts.a.open); set(this.halves[1], 'set', w.rifts.b.open);
     set(this.cross, 'bad', !p.aimOk && !p.holding);
     const some = p.aimOk && !p.holding; set(this.halves[0], 'none', some && p.aim.a !== 'ok'); set(this.halves[1], 'none', some && p.aim.b !== 'ok');
+    this.duo(w);
     set(this.cross, 'hold', !!p.holding);
     set(this.cross, 'gone', p.dead);
 
@@ -167,7 +213,8 @@ export class Hud {
     if ((!this.intro || m.t > 5) && (!this.queue.length || m.t > 2.5) && this.shown > 3) { this.waiting.shift(); this.shown = 0; this.show(m.text); }
   }
   private show(text: string): void {
-    text = text.replace(/\{(\w+)\}/g, (all, k) => k in this.s.keys ? keyName(this.s.keys[k as keyof Settings['keys']]) : all);
+    const g = this.world ? this.gun(this.world) : 'both'; // {fire}: the buttons that do something in these hands
+    text = text.replace(/\{(\w+)\}/g, (all, k, at: number) => k === 'fire' ? `${!at || /[.?:] $/.test(text.slice(0, at)) ? g === 'both' ? 'L' : 'E' : g === 'both' ? 'l' : 'e'}${g === 'both' ? 'eft or right mouse' : 'ither mouse button'}` : k in this.s.keys ? keyName(this.s.keys[k as keyof Settings['keys']]) : all);
     const el = h('p', null, text);
     this.toasts.append(el);
     while (this.toasts.childElementCount > 1) this.toasts.firstElementChild!.remove();

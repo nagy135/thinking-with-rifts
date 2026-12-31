@@ -1,7 +1,7 @@
 // UI bench: a fake world and buttons for every screen. ?s=<step>&clean for screenshots.
 import { Quaternion, Vector3, Euler } from 'three';
-import type { Progress } from '../../render/contracts';
-import type { LevelDef } from '../../level/types';
+import type { CoopState, Progress } from '../../render/contracts';
+import type { CoopDef, Gun, LevelDef } from '../../level/types';
 import type { WorldView } from '../../sim/state';
 import { createUi } from '../index';
 
@@ -18,6 +18,13 @@ const levels = T.map(([title, tagline, act], i) => ({
 })) as unknown as LevelDef[];
 const progress: Progress = { unlocked: 7, best: Object.fromEntries(levels.slice(0, 6).map((l, i) => [l.id, { time: 48 + i * 37, rifts: 2 + i * 2, hints: i % 3, deaths: i }])) };
 
+const TWO: [string, string, Gun, Gun][] = [
+  ['Handshake', 'One rift each. Neither of them is a door yet.', 'a', 'b'], ['Dead Letter Office', 'Somebody has to be on the other end.', 'a', 'b'], ['Weights and Measures', 'You are the weight. They are the measure.', 'a', 'b'], ['Passenger', 'One of you drives.', 'both', 'none'], ['The Lamplighters', 'Light, passed from hand to hand.', 'a', 'b'],
+  ['Interchange', 'Mind the gap between the two of you.', 'a', 'b'], ['Counterpart', 'A room and its opposite.', 'none', 'both'], ['Long Distance', 'Speak up.', 'a', 'b'], ['Two Downs', 'You will not agree on this.', 'a', 'b'], ['Common Ground', 'There is some. You have to bring it.', 'a', 'b'],
+];
+const pairs = TWO.map(([title, tagline, a, b], i) => ({ ...levels[0], id: `m${String(i + 1).padStart(2, '0')}`, index: i + 1, title, tagline, theme: { act: 1, look: 'meridian' }, coop: { guns: [a, b] } })) as unknown as CoopDef[];
+const room = (o: Partial<CoopState> = {}): CoopState => ({ phase: 'together', slot: 0, code: 'K7M2QX', link: 'https://portal.infiniter.tech/?join=K7M2QX', mate: true, ping: 48, levels: pairs, done: ['m01', 'm02'], ...o });
+
 const q = new URLSearchParams(location.search), step = q.get('s'), dark = q.has('dark');
 if (q.has('clean')) document.body.classList.add('clean');
 const world = (n: number) => {
@@ -25,8 +32,8 @@ const world = (n: number) => {
   return {
     def: levels[n - 1], level: null, time: 0, alpha: 1, events: [], complete: false, stats: { time: 88, rifts: 9, deaths: 1 },
     player: { pos: new Vector3(), vel: new Vector3(), down: new Vector3(0, -1, 0), health: 1, dead: false, holding: null as string | null, useTarget: null as string | null, aimOk: true, aim: { a: 'ok' as const, b: 'ok' as const } },
-    rifts: { a: rift('a'), b: rift('b') }, entities: new Map([['c1', { id: 'c1', type: 'cube' }], ['p1', { id: 'p1', type: 'pedestal' }]]),
-    roll: 0, pitch: 0,
+    rifts: { a: rift('a'), b: rift('b') }, entities: new Map([['c1', { id: 'c1', type: 'cube', def: { type: 'cube' } }], ['p1', { id: 'p1', type: 'pedestal', def: { type: 'pedestal' } }]]),
+    roll: 0, pitch: 0, slot: 0 as 0 | 1, gun: 'both' as Gun, mate: null as null | { pos: Vector3; here: boolean },
     camera(p: Vector3, o: Quaternion) { p.set(0, 0, 0); o.setFromEuler(new Euler(this.pitch, 0, this.roll, 'YXZ')); },
   };
 };
@@ -38,13 +45,34 @@ const ui = createUi(document.getElementById('ui')!, {
   onPlay: i => { log('play')(i); w = world(i); let f = 0; const t = setInterval(() => { f += 0.05; ui.showLoading(w.def, f, f < 0.5 ? 'Baking light' : 'Placing cubes'); if (f >= 1) { clearInterval(t); ui.startLevel(v()); } }, 90); },
   onResume: () => { log('resume')(); ui.setLocked(true); ui.pause(false); }, onRestart: () => { log('restart')(); ui.startLevel(v()); },
   onQuitToMenu: () => { log('quit')(); ui.showMenu(levels, progress); }, onNext: () => { log('next')(); ui.ending(progress); }, onSettings: log('settings'), onDemo: log('demo'),
+  onCoopOpen: () => { log('coopOpen')(); ui.coop(room({ phase: 'connecting', code: '', link: '', mate: false })); setTimeout(() => ui.coop(room({ phase: 'waiting', mate: false })), 700); }, onCoopJoin: code => { log('coopJoin')(code); ui.coop(room({ phase: 'connecting', code, slot: 1, mate: false })); setTimeout(() => ui.coop(room({ slot: 1, code })), 900); },
+  onCoopPlay: id => { log('coopPlay')(id); duo(+id.slice(1)); }, onCoopLeave: () => { log('coopLeave')(); ui.coop(null); ui.showMenu(levels, progress); },
 });
+if (q.has('acts')) ui.settings.style = 'acts';
 ui.setLocked(true);
 ui.showMenu(levels, progress);
 const click = (label: string) => [...document.querySelectorAll<HTMLElement>('.item')].find(b => b.textContent!.startsWith(label))!.click();
 const play = (n = 7) => { w = world(n); ui.startLevel(v()); };
 
+/** a chamber for two: the exit is at the origin, the partner far off */
+const duo = (n = 1, o: Partial<CoopState> = {}) => {
+  const s = room(o); ui.coop(s); w = world(1); w.def = pairs[n - 1]; w.slot = s.slot; w.gun = pairs[n - 1].coop.guns[s.slot]; w.mate = { pos: new Vector3(9, 0, 0), here: true }; w.player.pos.set(0, 0.9, 6);
+  w.entities.set('exit', { id: 'exit', type: 'exit', on: true, pos: new Vector3(), quat: new Quaternion() } as never); ui.startLevel(v());
+};
+/** pretend that the page was, or was not, clicked yet */
+const clicked = (on: boolean) => Object.defineProperty(navigator, 'userActivation', { configurable: true, value: { hasBeenActive: on } });
+const lobby = (o: Partial<CoopState>, was = true) => { clicked(was); ui.coop(null); ui.showMenu(levels, progress); ui.coop(room(o)); };
+
 const steps: Record<string, () => void> = {
+  'c-open': () => lobby({ phase: 'connecting', code: '', link: '', mate: false }), 'c-wait': () => lobby({ phase: 'waiting', mate: false }), 'c-copied': () => { steps['c-wait'](); click('Copy invite link'); }, 'c-leave': () => { steps['c-wait'](); document.querySelector<HTMLElement>('.backbtn')!.click(); },
+  'c-code': () => { steps['c-wait'](); const i = document.querySelector<HTMLInputElement>('.codein')!; i.focus(); i.value = 'https://portal.infiniter.tech/?join=ab3xyz'; i.dispatchEvent(new Event('input')); },
+  'c-two': () => lobby({}), 'c-guest': () => lobby({ slot: 1, ping: 240, done: [] }), 'c-lost': () => { steps['c-two'](); ui.coop(room({ phase: 'lost', mate: false })); }, 'c-door0': () => lobby({ phase: 'connecting', slot: 1, mate: false }, false), 'c-door': () => lobby({ slot: 1 }, false),
+  ...Object.fromEntries((['unknown', 'full', 'version', 'busy', 'offline'] as const).map(why => [`c-${why}`, () => lobby({ phase: 'failed', why, slot: why === 'offline' ? 0 : 1, mate: false })])),
+  'c-loading': () => { ui.coop(room()); ui.showLoading(pairs[3], 0.4, 'Baking light'); },
+  'c-intro': () => { duo(1); ui.mateSpot({ x: 1.6, y: 0.2, behind: false, dist: 14 }); }, 'c-coral': () => { duo(1, { slot: 1, ping: 230 }); w.rifts.a.open = w.rifts.b.open = true; ui.mateSpot({ x: -0.9, y: 0.1, behind: true, dist: 7 }); ui.toast('{mark} points at something. {fire} fires your rift.'); }, 'c-none': () => { duo(4, { slot: 1 }); w.rifts.a.open = true; ui.hint(); }, 'c-both': () => { duo(4); w.rifts.a.open = true; ui.mateSpot({ x: -2, y: -0.3, behind: false, dist: 31 }); },
+  'c-hold': () => duo(2, { holding: 'loading' }), 'c-away': () => duo(2, { holding: 'away', mate: false }), 'c-gone': () => duo(2, { phase: 'lost' }), 'c-lift': () => { duo(2); w.player.pos.set(0.3, 0.9, 0.2); }, 'c-hints': () => { duo(5); for (let i = 0; i < 5; i++) ui.hint(); }, 'c-lock': () => { duo(5); ui.setLocked(false); },
+  'c-pause': () => { duo(3, { ping: 220 }); ui.pause(true); }, 'c-grid': () => { steps['c-pause'](); click('Chambers'); }, 'c-keys': () => { steps['c-pause'](); click('Controls'); }, 'c-settings': () => { steps['c-pause'](); click('Settings'); },
+  'c-results': () => { duo(3); w.stats = { time: 141, rifts: 9, deaths: 2 }; ui.results(v(), { time: 160, rifts: 8, hints: 0, deaths: 3 }, true); }, 'c-last': () => { duo(10); ui.results(v(), null, false); },
   title: () => ui.showMenu(levels, progress), fresh: () => ui.showMenu(levels, { unlocked: 1, best: {} }),
   chambers: () => { steps.title(); click('Chambers'); }, settings: () => { steps.title(); click('Settings'); }, controls: () => { steps.title(); click('Controls'); }, credits: () => { steps.title(); click('Credits'); },
   loading: () => ui.showLoading(levels[6], 0.62, 'Baking light'), intro: () => play(),
@@ -60,7 +88,7 @@ const steps: Record<string, () => void> = {
 const bench = document.getElementById('bench')!;
 for (const [k, f] of Object.entries(steps)) { const b = document.createElement('button'); b.textContent = k; b.onclick = f; bench.append(b); }
 addEventListener('keydown', e => { if (e.code === ui.settings.keys.hint) ui.hint(); if (e.code === 'KeyP') ui.pause(true); });
-Object.assign(window, { ui, steps, world: () => w });
+Object.assign(window, { ui, steps, room, world: () => w });
 
 // stand-in for the 3D picture: half bright ceramic, half graphite
 const cv = document.getElementById('game') as HTMLCanvasElement; cv.width = innerWidth; cv.height = innerHeight;

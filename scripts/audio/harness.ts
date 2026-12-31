@@ -69,6 +69,14 @@ const api = {
       e.update(dt); e.events(ev.splice(0));
     }, marks);
   },
+  /** co-op: the other player next to the own sounds, at 3 m, 12 m and behind a wall */
+  mate(look?: Outside) {
+    const w = fakeWorld(1, [], (b) => { b.carve([4, 2, 2], [26, 9, 18]); b.carve([28, 2, 2], [34, 9, 18]); }, look), spots: [string, Vector3 | null][] = [['own', null], ['3 m', V(12, 3, 7.8)], ['12 m', V(21, 3, 5)], ['wall', V(30, 3, 10)]], marks: [number, string][] = [], todo: (() => SimEvent)[] = [];
+    const acts: [string, SimEvent][] = [['shoot', { t: 'shoot', rift: 'b', from: V(12, 3, 8), to: V(12, 3, 2), ok: true }], ['step', { t: 'step', mat: 'ceramic' }], ['land', { t: 'land', speed: 8 }], ['grab', { t: 'grab', id: 'c' }], ['pass', { t: 'riftPass', who: 'player', from: 'a', speed: 8, pos: V(12, 3, 8) }]];
+    for (const [n, e] of acts) for (const [s, p] of spots) { marks.push([0.5 + todo.length * 1.1, `${n} ${s}`]); todo.push(() => p ? { t: 'mate', e, pos: p } : e); }
+    for (const by of [0, 1] as const) for (const [s, p] of spots.slice(1)) { marks.push([0.5 + todo.length * 1.1, `mark ${by} ${s}`]); todo.push(() => ({ t: 'mark', by, pos: p!, normal: V(0, 1, 0) })); }
+    let k = 0; return run(todo.length * 1.1 + 1.5, (e) => { e.volumes({ ...vols, music: 0 }); e.startLevel(w); }, (e, t, dt) => { w.time += dt; e.update(dt); if (k < todo.length && t >= 0.5 + k * 1.1) e.events([todo[k++]()]); }, marks);
+  },
   /** laser, bridge, funnel, acid, wind and a cube heard through a pair of rifts */
   loops(look?: Outside) {
     const w = fakeWorld(3, [{ type: 'laser', id: 'las', pos: [4, 3.5, 6], dir: '+x' }, { type: 'bridge', id: 'bri', pos: [4, 2, 14], dir: '+x', side: 'z' }, { type: 'funnel', id: 'fun', pos: [4, 4, 10], dir: '+x' }, { type: 'hazard', id: 'aci', kind: 'acid', box: { min: [6, 1, 3], max: [12, 2, 8] } }, { type: 'mover', id: 'mov', size: [2, 1, 2], from: [0, 0, 0], to: [0, 3, 0], speed: 2, mat: 'brass' }],

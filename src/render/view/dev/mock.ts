@@ -4,8 +4,8 @@ import {
   CylinderGeometry, MeshBasicMaterial, type Material, type SphericalHarmonics3,
 } from 'three';
 import { LevelBuilder } from '../../../level/builder';
-import type { LevelDef, Mat, RiftId, Vec3 } from '../../../level/types';
-import { RIFT_H, RIFT_W, type EntityState, type PlayerState, type RiftState, type WorldView } from '../../../sim/state';
+import type { Gun, LevelDef, Mat, RiftId, Vec3 } from '../../../level/types';
+import { RIFT_H, RIFT_W, type EntityState, type MateState, type PlayerState, type RiftState, type WorldView } from '../../../sim/state';
 import type { PropsWorld, StaticWorld } from '../../contracts';
 import { riftTransform } from '../recursion';
 
@@ -35,10 +35,11 @@ export function rift(id: RiftId, pos: Vec3, normal: Vec3, up: Vec3, bornAt = -10
 }
 
 export class MockWorld implements WorldView {
+  slot = 0 as const; mate: MateState | null = null; gun: Gun;
   level: LevelBuilder; time = 5; alpha = 0; complete = false; events = []; stats = { time: 0, rifts: 0, deaths: 0 }; entities = new Map<string, EntityState>();
   rifts: Record<RiftId, RiftState>; eye = new Vector3(8, 3.6, 14); q = new Quaternion(); player: PlayerState;
   constructor(readonly def: LevelDef) {
-    this.level = new LevelBuilder(def); def.build(this.level);
+    this.gun = def.gun ?? 'both'; this.level = new LevelBuilder(def); def.build(this.level);
     this.rifts = { a: { ...rift('a', [8, 3.4, 2], [0, 0, 1], [0, 1, 0]), open: false }, b: { ...rift('b', [28, 3.4, 11], [-1, 0, 0], [0, 1, 0]), open: false } };
     this.player = { pos: new Vector3(8, 3, 14), prevPos: new Vector3(), vel: new Vector3(), down: new Vector3(0, -1, 0), yaw: 0, pitch: 0, view: this.q, eye: this.eye, onGround: true, health: 1, dead: false, holding: null, useTarget: null, inFunnel: false, aimOk: true, aim: { a: 'ok' as const, b: 'ok' as const } };
   }

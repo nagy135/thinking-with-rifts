@@ -3,7 +3,7 @@
 First-person rift puzzle game for the browser. At most one simple chamber. Big, impressive spaces.
 Runs with `npm install && npm start` on desktop Chrome/Safari/Firefox at 60 fps (target: M-series laptop, 1440p).
 
-Stack: TypeScript, Vite, three.js (WebGL2), Rapier (rigid bodies only), WebAudio. No backend. No CDN: everything is in the repo.
+Stack: TypeScript, Vite, three.js (WebGL2), Rapier (rigid bodies only), WebAudio. No backend for one player; two are joined by the relay in `server/` (docs/COOP.md). No CDN: everything is in the repo.
 Only original or permissively licensed assets (record source + licence in `docs/CREDITS.md`).
 
 ## World and voice
