@@ -43,7 +43,9 @@ const def = coopLevel({
     b.box([6, 14, 63], [6.15, 16.5, 65], 'ceramic'); b.fill([14, 11, 56], [18, 15, 58], 'hull');
     b.fill([13, 11, 40], [19, 20, 44], 'hull'); b.box([15, 14, 44], [17, 16.5, 44.15], 'ceramic');
     // ---- east: the deck with the shaft beside the stream, the wall that hides the slab behind it, the balcony with the same hole, and a roof the stream ends at
-    b.fill([46, 11, 55], [70, 14, 67], { top: 'graphite', bottom: 'hull', sides: 'hull' }).fill([54, 7, 57], [59, 11, 62], 'hull').carve([55, 10, 58], [58, 14, 61], { floor: 'ceramic', walls: 'graphite' });
+    b.fill([46, 11, 55], [70, 14, 67], { top: 'graphite', bottom: 'hull', sides: 'hull' }).fill([54, 7, 57], [64, 11, 64], 'hull').carve([55, 10, 58], [58, 14, 61], { floor: 'ceramic', walls: 'graphite' });
+    // the way back out of the shaft: through a hatch in its south wall and up a stair to the deck. The hatch opens with the lid, so nobody is at the bottom before it is time
+    b.carve([56, 10, 61], [58, 13, 63], { floor: 'graphite', walls: 'graphite', ceil: 'graphite' }).carve([58, 10, 61], [63, 14, 63], { floor: 'graphite', walls: 'graphite' }).stairs([58, 10, 61], 2, 4, '+x').box([62.8, 10, 61], [63, 14, 63], 'graphite');
     b.fill([63, 14, 60], [66, 40, 69], 'hull'); b.fill([51, 28, 54], [63, 30, 66], { top: 'graphite', bottom: 'hull', sides: 'hull' });
     b.carve([55, 28, 58], [58, 30, 61], { walls: 'brass' }); b.fill([53, 36, 56], [66, 38, 63], 'hull');
     // the tilted plate on its arm, and the slab in the east where the stream ends
@@ -72,11 +74,15 @@ const def = coopLevel({
     for (const z of [60, 68.6]) trim([62.7, 14, z], [63, 28, z + 0.4]); line([62.96, 15, 67.4], [63, 27.4, 67.6]); line([62.96, 30.4, 66.6], [63, 35.6, 66.8]); for (const z of [60, 68.6]) trim([66, 14, z], [66.3, 40, z + 0.4]); line([66, 20, 66.9], [66.04, 39, 67.1]); line([66, 20, 60.9], [66.04, 39, 61.1]);
     for (const x of [13, 18.6]) trim([x, 11, 44], [x + 0.4, 20, 44.3]); trim([13, 19.6, 44], [19, 20, 44.4]); for (const z of [60, 67.6]) trim([79.7, 11, z], [80, 24, z + 0.4]); trim([79.6, 23.6, 60], [80, 24, 68]); for (const z of [61.4, 66.4]) line([79.96, 12, z], [80, 23, z + 0.2]);
     trim([52.7, 36, 55.7], [66, 36.4, 56]); trim([52.7, 36, 63], [63, 36.4, 63.3]); trim([52.7, 36, 56], [53, 36.4, 63]); for (const [x0, z0, x1, z1] of [[54.8, 57.8, 58.2, 58], [54.8, 61, 58.2, 61.2], [54.8, 58, 55, 61], [58, 58, 58.2, 61]]) line([x0, 35.96, z0], [x1, 36, z1]);
+    // the hatch and the stair: a slim frame flush with the shaft (a strip on its wall would catch whoever falls), a lip round the opening in the deck, a seam of light in the corridor
+    trim([56, 10, 61], [56.12, 13, 61.2]); trim([57.88, 10, 61], [58, 13, 61.2]); trim([56.12, 12.88, 61], [57.88, 13, 61.2]); line([56.95, 12.97, 61.7], [57.05, 13, 62.9]);
+    trim([58.2, 14, 60.85], [63, 14.03, 61]); trim([57.85, 14, 63], [63, 14.03, 63.15]); trim([57.85, 14, 61.2], [58, 14.03, 63]); line([58, 12.4, 62.95], [62.6, 12.5, 63]);
     // ---- light in the floor: the lane of the gate runs on in the tower, and every plate is wired to what it does
-    for (const z of [62.6, 65.4]) { line([6.4, 14, z - 0.05], [20, 14.03, z + 0.05]); line([46, 14, z - 0.05], [62.7, 14.03, z + 0.05]); }
+    for (const z of [62.6, 65.4]) { line([6.4, 14, z - 0.05], [20, 14.03, z + 0.05]); line([46, 14, z - 0.05], [z < 64 ? 57.75 : 62.7, 14.03, z + 0.05]); }
+    line([57.65, 14, 62.65], [57.75, 14.03, 63.25]); line([57.65, 14, 63.25], [62.7, 14.03, 63.35]); // round the stair
     line([11.1, 14, 60.45], [16.05, 14.03, 60.55]); line([15.95, 14, 58], [16.05, 14.03, 60.45]);
     line([51.1, 14, 56.95], [59.9, 14.03, 57.05]); line([56.45, 14, 57.05], [56.55, 14.03, 57.8]); line([66.3, 14, 60.95], [67.8, 14.03, 61.05]);
-    for (const y of [14, 30]) for (const [x0, z0, x1, z1] of [[54.8, 57.8, 58.2, 57.95], [54.8, 61.05, 58.2, 61.2], [54.8, 57.95, 54.95, 61.05], [58.05, 57.95, 58.2, 61.05]]) line([x0, y, z0], [x1, y + 0.03, z1]);
+    for (const y of [14, 30]) for (const [x0, z0, x1, z1] of [[54.8, 57.8, 58.2, 57.95], [54.8, 61.05, y === 14 ? 58 : 58.2, 61.2], [54.8, 57.95, 54.95, 61.05], [58.05, 57.95, 58.2, 61.05]]) line([x0, y, z0], [x1, y + 0.03, z1]);
     for (const x of [53.4, 59.5]) for (let z = 13; z < 33; z += 4) line([x, 22, z], [x + 0.1, 22.03, z + 2.6]);
     line([39.6, 22, 15.95], [73.4, 22.03, 16.05]); line([63.45, 22, 16.05], [63.55, 22.03, 28.6]);
     for (const x of [38.5, 74.5]) for (const [a0, a1, c0, c1] of [[-1.9, 1.9, -1.9, -1.8], [-1.9, 1.9, 1.8, 1.9], [-1.9, -1.8, -1.8, 1.8], [1.8, 1.9, -1.8, 1.8]]) line([x + a0, 22, 16 + c0], [x + a1, 22.03, 16 + c1]);
@@ -85,7 +91,7 @@ const def = coopLevel({
     trim([53, 22.95, 5], [60, 23.1, 5.2]); for (const x of [53, 54.7, 56.4, 58.1, 59.8]) trim([x, 22, 5], [x + 0.2, 22.95, 5.2]);
 
     const P = (pos: Vec3, intensity: number, color = '#ffe9cf') => b.light({ kind: 'point', pos, color, intensity, radius: 0.7 }), S = (pos: Vec3, dir: Vec3, angle: number, intensity: number, color = '#ffffff') => b.light({ kind: 'spot', pos, dir, angle, color, intensity });
-    P([13, 21, 63], 240); P([51, 21, 58], 220); P([68.5, 20, 63], 90); P([54, 33.6, 61], 70); P([56.5, 13, 58.7], 16); P([44, 28, 17], 190); P([69, 28, 17], 190); P([56.5, 30, 25], 240);
+    P([13, 21, 63], 240); P([51, 21, 58], 220); P([68.5, 20, 63], 90); P([54, 33.6, 61], 70); P([56.5, 13, 58.7], 16); P([57, 12.2, 62.2], 7); P([60.4, 13.6, 62], 12); P([44, 28, 17], 190); P([69, 28, 17], 190); P([56.5, 30, 25], 240);
     S([15, 20, 64], [-0.9, -0.48, 0], 15, 380); S([16, 21, 56], [0, -0.42, -0.9], 14, 420); S([70, 22, 64], [0.9, -0.42, 0], 14, 380); S([56.5, 27.5, 45], [0, -0.97, 0.22], 14, 480); S([11, 25, 64], [-0.98, -0.1, 0], 34, 200);
 
     const s = def.size, V = (id: string, min: Vec3, max: Vec3) => b.add({ type: 'hazard', id, kind: 'void', box: { min, max } });
@@ -95,7 +101,7 @@ const def = coopLevel({
       { type: 'button', id: 'hold', pos: [10, 14, 60.5], dir: '+y', accepts: 'player' }, { type: 'bridge', id: 'br', pos: [16, 14.12, 56], dir: '-z', side: 'x', when: 'hold' },
       { type: 'pedestal', id: 'eng', pos: [68.6, 14, 61], dir: '+y' }, { type: 'funnel', id: 'fu', pos: [66, 17.2, 64], dir: '+x', when: 'eng' },
       { type: 'button', id: 'e1', pos: [50, 14, 57], dir: '+y', accepts: 'player' }, { type: 'button', id: 'e2', pos: [61, 14, 57], dir: '+y', accepts: 'player' }, { type: 'latch', id: 'lid', set: 'e1 & e2' },
-      { type: 'door', id: 'shaft', box: { min: [55, 13.6, 58], max: [58, 13.95, 61] }, through: 'y', when: 'lid' },
+      { type: 'door', id: 'shaft', box: { min: [55, 13.6, 58], max: [58, 13.95, 61] }, through: 'y', when: 'lid' }, { type: 'door', id: 'hatch', box: { min: [56, 10, 61.25], max: [58, 13, 61.5] }, through: 'z', when: 'lid' }, { type: 'sign', id: 's_back', pos: [57, 13.3, 61], dir: '-z', icon: 'arrow_up', size: 0.5 },
       { type: 'trigger', id: 't1', box: { min: [51, 30, 54], max: [63, 36, 66] } }, { type: 'trigger', id: 't2', box: { min: [36, 22, 5], max: [77, 34, 34] } }, { type: 'latch', id: 'top', set: 't1 | t2' }, { type: 'pad', id: 'up', pos: [48, 14, 60.5], dir: '+y', target: [52.4, 30, 59], apex: 3, when: 'top' },
       { type: 'button', id: 'pl', pos: [38.5, 22, 16], dir: '+y', accepts: 'player' }, { type: 'button', id: 'pr', pos: [74.5, 22, 16], dir: '+y', accepts: 'player' }, { type: 'latch', id: 'fin', set: 'pl & pr' },
       { type: 'exit', id: 'exit', pos: [63.5, 22, 31], dir: '-z', when: 'fin' },

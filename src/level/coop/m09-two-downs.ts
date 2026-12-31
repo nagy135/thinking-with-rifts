@@ -93,8 +93,10 @@ const def = coopLevel({
       { type: 'button', id: 'ew', pos: [40, 10, 34], dir: '-x', accepts: 'player' }, { type: 'latch', id: 'box', set: 'ew' },
       { type: 'pedestal', id: 'r1', pos: [11.4, 4, 42.4], dir: '+y', hold: 1.5 }, { type: 'pedestal', id: 'r2', pos: [20.6, 4, 42.4], dir: '+y', hold: 1.5 },
       { type: 'dropper', id: 'd1', pos: [14, 12, 42.2], dir: '-y', kind: 'weighted', cube: 'c1', when: 'box & !r1' }, { type: 'dropper', id: 'd2', pos: [18, 12, 42.2], dir: '-y', kind: 'weighted', cube: 'c2', when: 'box & !r2' },
-      { type: 'button', id: 'pt', pos: [22, 36, 14], dir: '-y' }, { type: 'button', id: 'pn', pos: [32, 20, 4], dir: '+z' },
-      { type: 'exit', id: 'exit', pos: [26.4, 4, 41.5], dir: '-z', when: 'pt & pn' },
+      { type: 'button', id: 'pt', pos: [22, 36, 14], dir: '-y', accepts: 'cube' }, { type: 'button', id: 'pn', pos: [32, 20, 4], dir: '+z', accepts: 'cube' },
+      // once both weights lie, the lift stays open: calling one back must not shut its door on whoever waits inside
+      { type: 'latch', id: 'even', set: 'pt & pn' },
+      { type: 'exit', id: 'exit', pos: [26.4, 4, 41.5], dir: '-z', when: 'even' },
       { type: 'sign', id: 'num', pos: [16, 20, 44], dir: '-z', icon: 'number', size: 6 },
       { type: 'sign', id: 's_ew', pos: [40, 12.4, 33.2], dir: '-x', icon: 'button', size: 1.4 }, { type: 'sign', id: 's_ew2', pos: [40, 12.4, 34.8], dir: '-x', icon: 'cube', size: 1.4 },
       { type: 'sign', id: 's_h1', pos: [36.6, 4.02, 30], dir: '+y', icon: 'cube', size: 1.4 }, { type: 'sign', id: 's_h2', pos: [40, 6.9, 30], dir: '-x', icon: 'cube', size: 1.4 },

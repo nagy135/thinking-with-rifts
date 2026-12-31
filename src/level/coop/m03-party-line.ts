@@ -17,7 +17,7 @@ export default coopLevel({
   build(b) {
     b.carve([4, F, 4], [70, 24, 56], { floor: 'graphite', walls: 'graphite', ceil: 'graphite' });
     b.fill([4, F, 44], [70, G, 56], { top: 'graphite', sides: 'graphite' }).fill([34, F, 4], [40, G, 44], { top: 'graphite', sides: 'graphite' });
-    b.stairs([5, F, 36.8], 4, 6, '+z').stairs([65, F, 36.8], 4, 6, '+z');
+    b.stairs([4, F, 36.8], 5, 6, '+z').stairs([65, F, 36.8], 5, 6, '+z'); // right up to the wall: a slot beside them would hold whoever falls in
     // slots of glass in the wall between: the two see each other work
     for (const [z0, z1] of [[15, 25], [35, 43]]) {
       b.carve([34, 5, z0], [40, 9, z1], { floor: 'graphite', walls: 'graphite', ceil: 'graphite' }).box([34, 5, z0], [40, 5.4, z1], 'graphite');
