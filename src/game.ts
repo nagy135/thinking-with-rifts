@@ -290,7 +290,7 @@ export class Game {
       while (this.acc >= TICK) { this.acc -= TICK; w.step(w.complete ? noInput() : this.driver ? this.driver(w) : here ? this.input(first) : noInput()); first = false; }
       w.alpha = this.acc / TICK; duo?.send(); const ev = w.drain();
       if (ev.length) { this.view.onEvents(ev); this.audio.onEvents(ev); this.ui.onEvents(ev); }
-      this.direct(dt, ev); this.onFrame?.(dt, w); if (seen) this.view.render(dt); if (duo) this.ui.mateSpot(this.view.mateSpot); this.audio.update(dt); if (w.complete) { if (!this.signed) this.signOff(w); this.riding += dt; w.faceDoor(1 - Math.exp(-dt * 5)); if (this.riding > 1) { if (this.demoing) this.demoDone(); else this.finish(w); } }
+      this.direct(dt, ev); this.onFrame?.(dt, w); if (seen) this.view.render(dt); if (duo) this.ui.mateSpot(this.view.mateSpot, this.view.markSpot); this.audio.update(dt); if (w.complete) { if (!this.signed) this.signOff(w); this.riding += dt; w.faceDoor(1 - Math.exp(-dt * 5)); if (this.riding > 1) { if (this.demoing) this.demoDone(); else this.finish(w); } }
     } else if (w && (this.mode === 'finale' || this.mode === 'ending')) {
       this.idle = this.look[0] || this.look[1] ? 0 : this.idle + dt; if (this.mode === 'finale') this.turn(w); this.acc = Math.min(this.acc + dt, 0.1); let first = true; while (this.acc >= TICK) { this.acc -= TICK; const i = this.mode === 'ending' ? noInput() : this.input(first); i.fireA = i.fireB = i.use = i.closeRifts = false; w.step(i); first = false; }
       w.alpha = this.acc / TICK; const ev = w.drain().filter((e) => e.t !== 'say' && e.t !== 'complete'); if (ev.length) { this.view.onEvents(ev); this.audio.onEvents(ev); }

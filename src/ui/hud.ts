@@ -43,12 +43,14 @@ export class Hud {
   private pin = this.plumb.querySelector<SVGGElement>('.p-in')!; private pout = this.plumb.querySelector<SVGGElement>('.p-out')!;
   private banner = h('div', { class: 'hang demo', hidden: true }, h('div', { class: 'slip', role: 'status' }, h('b', null, 'Demonstration in progress'), h('span', null, 'Press any key to take the Bodkin.')));
   private demoOn = false;
-  private intro: HTMLElement | null = null;
+  private intro: HTMLElement | null = null; /** two players: the card waits until the mouse is caught, nobody reads it behind another one */ private due: WorldView | null = null;
   // the other player: a dot at the edge, a card while the chamber waits for them, an arrow to where they are
   private room: CoopState | null = null; private spot: MateSpot | null = null;
   private mateText = h('span'); private mate = h('div', { class: 'mate', hidden: true }, h('i'), this.mateText);
   private cardB = h('b'); private cardS = h('span'); private hold = h('div', { class: 'hang demo hold', hidden: true }, h('div', { class: 'slip', role: 'status' }, this.cardB, this.cardS));
   private far = h('span'); private tip = svg('<svg viewBox="-12 -12 24 24" aria-hidden="true"><path d="M-5 -8L8 0L-5 8L-2 0Z"/></svg>'); private arrow = h('div', { class: 'matearrow', hidden: true }, this.tip, this.far);
+  /** the way to what the partner points at */
+  private ring = svg('<svg viewBox="-12 -12 24 24" aria-hidden="true"><circle r="5.500"/><circle class="mid" r="1.200"/><path d="M7.500 -4.500L11.500 0L7.500 4.500"/></svg>'); private look = h('div', { class: 'matearrow pointed', hidden: true }, this.ring);
   /** two players: the restart key must be held. A tap only says so */
   private rkey = h('kbd'); private rbar = h('i'); private again = h('div', { class: 'prompt again', role: 'status' }, this.rkey, h('span', null, 'Hold to start the chamber again, for both of you'), this.rbar); private againFor = 0;
   // plumb pendulum
@@ -61,7 +63,7 @@ export class Hud {
     let d = '';
     for (let a = 0; a < 360; a += 15) { const r = a * Math.PI / 180, i = a % 90 ? 41 : 37; d += `M${(44 * Math.sin(r)).toFixed(2)} ${(44 * Math.cos(r)).toFixed(2)}L${(i * Math.sin(r)).toFixed(2)} ${(i * Math.cos(r)).toFixed(2)}`; }
     this.plumb.querySelector('.p-ticks')!.setAttribute('d', d);
-    this.el = h('div', { class: 'hud' }, this.vig, this.from, this.cross, this.why, this.prompt, this.plumb, this.nudge, this.mate, this.arrow, this.banner, this.hold, this.again, this.toasts);
+    this.el = h('div', { class: 'hud' }, this.vig, this.from, this.cross, this.why, this.prompt, this.plumb, this.nudge, this.mate, this.arrow, this.look, this.banner, this.hold, this.again, this.toasts);
   }
 
   start(w: WorldView): void {
@@ -72,7 +74,7 @@ export class Hud {
     this.halves[1].classList.toggle('off', !fires(gun, 'b') && !fixed.b); this.halves.forEach(g => g.classList.remove('theirs'));
     this.cross.classList.toggle('nogun', gun === 'none');
     this.plumb.classList.toggle('on', !!w.def.riftGravity);
-    if (!this.demoOn) this.card(w);
+    if (this.room) this.due = w; else if (!this.demoOn) this.card(w);
   }
   /** the game is playing itself: say so, and keep everything that addresses the player out of the way */
   demo(on: boolean): void {
@@ -82,10 +84,16 @@ export class Hud {
   get isDemo(): boolean { return this.demoOn; }
   private gun(w: WorldView): Gun { return (this.room ? w.gun : null) ?? w.def.gun ?? 'both'; }
   coop(s: CoopState | null): void {
-    this.room = s; this.el.classList.toggle('duo', !!s); this.mate.hidden = !s; if (!s) { this.hold.hidden = this.arrow.hidden = true; this.spot = null; return; }
-    for (const e of [this.mate, this.arrow]) { e.classList.toggle('c0', s.slot === 1); e.classList.toggle('c1', s.slot === 0); }
+    this.room = s; this.el.classList.toggle('duo', !!s); this.mate.hidden = !s; if (!s) { this.hold.hidden = this.arrow.hidden = this.look.hidden = true; this.spot = this.mark = null; return; }
+    for (const e of [this.mate, this.arrow, this.look]) { e.classList.toggle('c0', s.slot === 1); e.classList.toggle('c1', s.slot === 0); }
   }
-  mateSpot(s: MateSpot | null): void { this.spot = s; }
+  private mark: MateSpot | null = null; mateSpot(s: MateSpot | null, mark: MateSpot | null): void { this.spot = s; this.mark = mark; }
+  /** an arrow at the edge towards something out of sight, on an ellipse: the corners belong to other things. False = it is in sight */
+  private edge(el: HTMLElement, tip: Element, s: MateSpot | null, rx: number, ry: number): boolean {
+    const out = !!s && (s.behind || Math.abs(s.x) > 0.97 || Math.abs(s.y) > 0.97); if (el.hidden === out) el.hidden = !out; if (!out) return false;
+    const W = this.el.clientWidth, H = this.el.clientHeight, a = Math.atan2((s!.behind ? 0.6 - s!.y : -s!.y) * H, s!.x * W), k = 1 / Math.hypot(Math.cos(a) / (W * rx), Math.sin(a) / (H * ry)); // straight behind = down, without trembling
+    el.style.transform = `translate(${(W / 2 + Math.cos(a) * k).toFixed(1)}px, ${(H / 2 + Math.sin(a) * k).toFixed(1)}px)`; (tip as SVGElement).style.transform = `rotate(${(a * 180 / Math.PI).toFixed(1)}deg)`; return true;
+  }
   private duo(w: WorldView): void {
     const r = this.room; if (!r) return; const m = w.mate, lost = r.phase === 'lost', gone = !r.mate || r.holding === 'away', say = (e: Element, t: string) => { if (e.textContent !== t) e.textContent = t; };
     say(this.mateText, lost ? 'Reconnecting…' : r.left ? 'Nobody here' : gone ? 'Partner, no connection' : r.ping > SLOW ? `Partner, ${Math.round(r.ping / 10) * 10} ms` : 'Partner');
@@ -97,13 +105,10 @@ export class Hud {
     const g = this.gun(w), fixed = w.def.fixedRifts ?? {};
     (['a', 'b'] as const).forEach((id, i) => { const mine = fires(g, id), c = this.halves[i].classList, theirs = !mine && !fixed[id]; c.toggle('theirs', theirs && w.rifts[id].open); c.toggle('off', theirs && !w.rifts[id].open); if (!mine) c.remove('none'); });
     this.cross.classList.toggle('nogun', g === 'none');
-    const s = this.spot, out = !!s && !lost && !gone && s.dist > 2 && (s.behind || Math.abs(s.x) > 0.97 || Math.abs(s.y) > 0.97);
-    if (this.arrow.hidden === out) this.arrow.hidden = !out; if (!out) return;
-    const W = this.el.clientWidth, H = this.el.clientHeight, x = s.x * W, y = (s.behind ? 0.6 - s.y : -s.y) * H; // straight behind = down, without trembling
-    const a = Math.atan2(y, x), k = 1 / Math.hypot(Math.cos(a) / (W * 0.44), Math.sin(a) / (H * 0.38)); // on an ellipse: the corners belong to other things
-    this.arrow.style.transform = `translate(${(W / 2 + Math.cos(a) * k).toFixed(1)}px, ${(H / 2 + Math.sin(a) * k).toFixed(1)}px)`; this.tip.style.transform = `rotate(${(a * 180 / Math.PI).toFixed(1)}deg)`; say(this.far, `${Math.round(s.dist)} m`);
+    const s = this.spot, there = !lost && !gone; if (this.edge(this.arrow, this.tip, there && s && s.dist > 2 ? s : null, 0.44, 0.38)) say(this.far, `${Math.round(s!.dist)} m`);
+    this.edge(this.look, this.ring, there ? this.mark : null, 0.36, 0.29);
   }
-  stop(): void { this.world = null; this.spot = null; this.intro?.remove(); this.intro = null; this.queue = []; this.paintSub(); }
+  stop(): void { this.world = this.due = null; this.spot = this.mark = null; this.intro?.remove(); this.intro = null; this.queue = []; this.paintSub(); }
 
   /** co-op: the guns change hands from chamber to chamber */
   private hands(w: WorldView): HTMLElement | null {
@@ -125,12 +130,12 @@ export class Hud {
       { transform: 'translateY(0) rotate(0deg)', offset: 0.88, easing: 'cubic-bezier(.6,0,.9,.4)' }, { transform: 'translateY(-105%) rotate(0deg)' }], { duration: 4600 }).onfinish = done;
   }
 
-  update(dt: number, hintOpen: boolean): void {
-    const w = this.world; if (!w) return;
+  update(dt: number, hintOpen: boolean, seen = true): void {
+    const w = this.world; if (!w) return; if (this.due && seen) { this.due = null; this.card(w); }
     this.messages(dt); const p = w.player, set = (e: Element, c: string, on: boolean) => { if (e.classList.contains(c) !== on) e.classList.toggle(c, on); };
     set(this.halves[0], 'set', w.rifts.a.open); set(this.halves[1], 'set', w.rifts.b.open);
-    set(this.cross, 'bad', !p.aimOk && !p.holding);
-    const some = p.aimOk && !p.holding; set(this.halves[0], 'none', some && p.aim.a !== 'ok'); set(this.halves[1], 'none', some && p.aim.b !== 'ok');
+    set(this.cross, 'bad', !p.aimOk);
+    const some = p.aimOk; set(this.halves[0], 'none', some && p.aim.a !== 'ok'); set(this.halves[1], 'none', some && p.aim.b !== 'ok');
     this.duo(w);
     set(this.cross, 'hold', !!p.holding);
     set(this.cross, 'gone', p.dead);
@@ -208,15 +213,19 @@ export class Hud {
   restart(part: number): void { this.rbar.style.transform = `scaleX(${part.toFixed(3)})`; if (part) { this.againFor = 1.6; this.rkey.textContent = keyName(this.s.keys.restart); } }
   private messages(dt: number): void {
     this.shown += dt; const m = this.waiting[0]; if (!m) return; m.t += dt;
-    if ((!this.intro || m.t > 5) && (!this.queue.length || m.t > 2.5) && this.shown > 3) { this.waiting.shift(); this.shown = 0; this.show(m.text); }
+    if ((!this.intro && !this.due || m.t > 5) && (!this.queue.length || m.t > 2.5) && this.shown > 3) { this.waiting.shift(); this.shown = 0; this.show(m.text); }
   }
-  private show(text: string): void {
+  /** lessons (./lessons.ts) stand where the messages do, and behind them. `over`: a voice may go on meanwhile; `now`: it cannot wait, only a message that has just come up is left alone */
+  silent(over: boolean, now = false): boolean { return now ? !this.toasts.childElementCount || this.shown > 1.5 : !this.intro && !this.due && !this.waiting.length && (over || !this.queue.length) && !this.toasts.childElementCount; }
+  lesson(text: string): HTMLElement { this.shown = 0; return this.show(text, true); }
+  unlesson(el: Element): void { el.classList.add('out'); setTimeout(() => el.remove(), 400); }
+  private show(text: string, stay = false): HTMLElement {
     const g = this.world ? this.gun(this.world) : 'both'; // {fire}: the buttons that do something in these hands
     text = text.replace(/\{(\w+)\}/g, (all, k, at: number) => k === 'fire' ? `${!at || /[.?:] $/.test(text.slice(0, at)) ? g === 'both' ? 'L' : 'E' : g === 'both' ? 'l' : 'e'}${g === 'both' ? 'eft or right mouse' : 'ither mouse button'}` : k in this.s.keys ? keyName(this.s.keys[k as keyof Settings['keys']]) : all);
     const el = h('p', null, text);
     this.toasts.append(el);
     while (this.toasts.childElementCount > 1) this.toasts.firstElementChild!.remove();
-    setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 400); }, 3200 + text.length * 45);
+    if (!stay) setTimeout(() => this.unlesson(el), 3200 + text.length * 45); return el;
   }
 
   subtitle(line: StoryLine, seconds: number): void {

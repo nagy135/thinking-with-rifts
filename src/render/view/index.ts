@@ -47,7 +47,7 @@ export class GameView implements View {
   /** no Bodkin on screen (title view) */
   hideTool = false;
   /** co-op: where the other player is on the screen in this picture; null = alone, or not there. For the arrow at the edge */
-  mateSpot: MateSpot | null = null;
+  mateSpot: MateSpot | null = null; /** where the other one points */ markSpot: MateSpot | null = null;
   private vmCamera = new PerspectiveCamera(58, 1, 0.01, 10);
   private stage: Stage | null = null; private quality: Quality = 'high';
   private fov = 75; private motion = 1; private token = 0; private lost = false;
@@ -148,7 +148,7 @@ export class GameView implements View {
     this.place(this.eye, this.quat); this.turning(dt);
 
     s.stat.update(time, world.rifts); s.props.update(dt, this.camera); s.rifts.update(dt, time, world.rifts); s.parts.update();
-    if (world.mate) { (s.signs ??= new MateSigns(s.scene)).update(dt, world, this.camera); this.mateSpot = mateOnScreen(this.camera, world); } else this.mateSpot = null;
+    if (world.mate) { (s.signs ??= new MateSigns(s.scene)).update(dt, world, this.camera); this.mateSpot = mateOnScreen(this.camera, world); this.markSpot = s.signs.spot(world, this.camera); } else this.mateSpot = this.markSpot = null;
     s.scene.updateMatrixWorld();
     this.screenFx(dt, p.health, p.dead);
 
@@ -229,7 +229,7 @@ export class GameView implements View {
   get particles(): Particles | null { return this.stage?.parts ?? null; }
 
   unload(): void {
-    this.token++; this.mateSpot = null; const s = this.stage; if (!s) return; this.stage = null;
+    this.token++; this.mateSpot = this.markSpot = null; const s = this.stage; if (!s) return; this.stage = null;
     s.signs?.dispose(); s.rec.dispose(); s.rifts.dispose(); s.parts.dispose(); s.sky.dispose(); s.props.dispose(); s.stat.dispose(); s.env?.dispose(); s.scene.clear(); s.vmScene.clear();
     this.renderer.renderLists.dispose(); this.renderer.setRenderTarget(null); this.renderer.clear();
   }

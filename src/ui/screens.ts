@@ -32,7 +32,8 @@ export function menu(items: Item[], guard = 0): HTMLElement {
   return h('nav', { class: 'menu' }, items.map(i => {
     const b = h('button', { type: 'button', class: i.major ? 'item major' : 'item', 'data-both': i.both ? '' : null }, h('span', { class: 'lbl' }, i.label), i.note ? h('span', { class: 'note' }, i.note) : null);
     b.addEventListener('click', () => { if (performance.now() - born < guard) return; sound('click'); i.act(); });
-    b.addEventListener('pointerenter', () => b.focus({ preventScroll: true }));
+    // only a pointer that moves chooses: a sheet that slides in under a resting one must not
+    b.addEventListener('pointermove', e => { if ((e.movementX || e.movementY) && performance.now() - born > guard && document.activeElement !== b) b.focus({ preventScroll: true }); });
     return b;
   }));
 }

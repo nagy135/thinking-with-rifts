@@ -54,6 +54,7 @@ for (const id of lines ? [] : list) {
   await both((p) => until(p, 'both there', `__twr.pair.both`)); await choose(a, id); if (!await both((p) => playing(p, id))) { check(`${id} starts`, false, [await state(a), await state(b)]); continue; } await wait(600); await shot(id); await bots(); const t = Date.now();
   let ok = false; for (;;) { const [x, y] = await Promise.all([state(a), state(b)]); if (x.mode === 'results' && y.mode === 'results') { ok = true; break; } if (Date.now() - t > 240000 || x.id !== id || y.id !== id) break; await wait(500); }
   check(`${id} played to the end by two browsers`, ok, ok ? `${((Date.now() - t) / 1000).toFixed(0)} s` : [await state(a), await state(b)]); await wait(300); await shot(`${id}-done`);
+  if (ok) { await wait(900); const f = await Promise.all([a, b].map((p) => p.evaluate(() => document.activeElement?.textContent?.slice(0, 17)))); if (f.some((t) => !/^(Next chamber|Back to the lobby)/.test(t ?? ''))) check('Enter goes on, wherever the mouse rests', false, f); }
 }
 if (!lines && await until(b, 'results', `__twr.mode === 'results'`, 1000)) {
   await b.locator('.s-res .item', { hasText: 'Leave' }).click(); const invite = a.locator('.s-res .item', { hasText: 'Copy invite link' }); await invite.waitFor({ timeout: 5000 }).catch(() => {}); await wait(300); check('alone with the results: the invite link instead of Next', await invite.isVisible() && await a.locator('.s-res .item:disabled').count() >= 1); await a.screenshot({ path: '.shots/duo/alone.png' });

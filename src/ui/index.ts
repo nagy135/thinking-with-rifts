@@ -10,6 +10,7 @@ import * as C from './coop';
 import { h, sound } from './dom';
 import { Hints } from './hints';
 import { Hud, type MateSpot } from './hud';
+import { Lessons } from './lessons';
 import { Nav } from './nav';
 import * as S from './screens';
 import { keyName, load, save } from './settings';
@@ -31,7 +32,7 @@ export interface UiExtras {
   /** banner while the game plays the solution itself. May be set before or after startLevel; the menu, results and ending clear it */
   demo(on: boolean): void;
   /** co-op, every frame: where the partner is on the screen, see MateSpot. The HUD decides when an arrow is needed. null = no arrow */
-  mateSpot(spot: MateSpot | null): void;
+  mateSpot(spot: MateSpot | null, /** what they point at */ mark?: MateSpot | null): void;
 }
 
 type Sub = 'chambers' | 'settings' | 'controls' | 'credits';
@@ -46,7 +47,7 @@ export const createUi = ((root: HTMLElement, cb: UiCallbacks): UiApi & UiExtras 
   /** the code this player came with, by link or by hand; '' = opened the room. A state that says `failed` knows no code */
   let asked = /[?&]join=([a-z0-9]{6})/i.exec(location.search)?.[1].toUpperCase() ?? '';
 
-  const hints = new Hints(conf, () => cb.onDemo());
+  const hints = new Hints(conf, () => cb.onDemo()), lessons = new Lessons(conf, hud);
   hud.el.append(hints.el);
   const back = backdrop(), stage = h('div', { class: 'stage' });
   const loose = h('span', null, 'The mouse is loose. The chamber is waiting.');
@@ -126,25 +127,25 @@ export const createUi = ((root: HTMLElement, cb: UiCallbacks): UiApi & UiExtras 
     startLevel(w) {
       // restarting the same unfinished chamber keeps the hint count
       hints.start(w.def, world?.def.id === w.def.id && !world.complete);
-      root.dataset.look = w.def.theme.look; world = w; go('game'); show(null); hud.start(w); sound('intro');
+      root.dataset.look = w.def.theme.look; world = w; go('game'); show(null); hud.start(w); lessons.start(w); sound('intro');
     },
     update(dt) {
       if (visible === 'game' || visible === 'results' || visible === 'ending') hud.tickSubtitle(dt);
       if (visible !== 'game') return;
-      hud.update(dt, hints.isOpen); hints.update(dt, world); if (hints.isOpen !== 'hint' in root.dataset) { if (hints.isOpen) root.dataset.hint = ''; else delete root.dataset.hint; }
       const locked = lockOverride ?? !!document.pointerLockElement;
+      hud.update(dt, hints.isOpen, locked); lessons.update(dt, locked, !!room, hints.isOpen); hints.update(dt, world); if (hints.isOpen !== 'hint' in root.dataset) { if (hints.isOpen) root.dataset.hint = ''; else delete root.dataset.hint; }
       unlockedFor = locked ? 0 : unlockedFor + dt;
       const need = unlockedFor > 0.4 && !hud.isDemo; // during a demonstration any click takes over
       if (lock.hidden === need) { lock.hidden = !need; nav.set(need ? lock.parentElement : null, null, need ? lock : null); if (!need) lock.blur(); }
     },
-    onEvents(ev: SimEvent[]) { hud.events(ev); },
+    onEvents(ev: SimEvent[]) { hud.events(ev); lessons.events(ev); },
     subtitle(line: StoryLine, seconds: number) { hud.subtitle(line, seconds); },
     clearSubtitle() { hud.clearSubtitle(); },
     demo(on) { if (on) hints.close(true); hud.demo(on); },
     pause(on) {
       if (on) { if (visible === 'pause') return; go('pause'); paused(true); } else if (visible === 'pause') { go('game'); show(null); }
     },
-    hint() { if (visible === 'game' && world && !world.complete && !hud.isDemo) { hints.press(); hud.progress(); } },
+    hint() { if (visible === 'game' && world && !world.complete && !hud.isDemo) { hints.press(); hud.progress(); lessons.did('hint'); } },
     results(w: WorldView, best: LevelBest | null, hasNext: boolean) {
       world = w; hud.stop(); hints.close(true); go('results'); sound('results');
       const next = (room?.levels ?? levels).find(l => l.index === w.def.index + 1) ?? null;
@@ -172,7 +173,7 @@ export const createUi = ((root: HTMLElement, cb: UiCallbacks): UiApi & UiExtras 
       if (!state) { if (was) { lobby = null; home(true); focusItem('Play together'); } }
       else if (!lobby) toLobby(true); else if (shown === lobby) lobby.room(state); // settings may be open over it
     },
-    mateSpot(spot) { hud.mateSpot(spot); },
+    mateSpot(spot, mark = null) { hud.mateSpot(spot, mark); },
     setBackdrop(on) { live = on; go(visible); },
     setLocked(v) { lockOverride = v; },
   };

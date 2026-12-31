@@ -19,7 +19,11 @@ export interface MateSpot { /** screen, -1..1; also outside of that, and behind 
 /** Where the other player is on the screen; null = nobody there. Dead ones count: they are back in a moment */
 export function mateOnScreen(camera: PerspectiveCamera, world: WorldView): MateSpot | null {
   const m = world.mate; if (!m || !m.here) return null;
-  over(world, m, p); const dist = p.distanceTo(v.setFromMatrixPosition(camera.matrixWorld)); p.applyMatrix4(camera.matrixWorldInverse); const w = Math.max(Math.abs(p.z), 1e-3), e = camera.projectionMatrix.elements;
+  return over(world, m, p), onScreen(camera, p);
+}
+/** changes `p` */
+function onScreen(camera: PerspectiveCamera, p: Vector3): MateSpot {
+  const dist = p.distanceTo(v.setFromMatrixPosition(camera.matrixWorld)); p.applyMatrix4(camera.matrixWorldInverse); const w = Math.max(Math.abs(p.z), 1e-3), e = camera.projectionMatrix.elements;
   return { x: p.x * e[0] / w, y: p.y * e[5] / w, behind: p.z >= 0, dist };
 }
 
@@ -67,6 +71,8 @@ export class MateSigns {
   private uSeen: { value: number };
   /** a new mark takes the place of the last one and of its echo */
   mark(by: Slot, pos: Vector3, normal: Vector3, echo = false) { if (!echo) this.marks[by + 2] = null; this.marks[by + (echo ? 2 : 0)] = { pos: pos.clone(), normal: normal.clone().normalize(), born: shared.uTime.value }; }
+  /** what the other one points at right now: the place meant, not its picture on a board */
+  spot(w: WorldView, camera: PerspectiveCamera): MateSpot | null { const s = w.mate?.slot, k = s === undefined ? null : this.marks[s + 2] ?? this.marks[s]; return k ? onScreen(camera, p.copy(k.pos)) : null; }
   private put(kind: number, at: Vector3, d: Vector3, size: number, c: Color, a: number) { const i = this.n++, [P, D, C] = this.at; P.setXYZW(i, at.x, at.y, at.z, kind); D.setXYZW(i, d.x, d.y, d.z, size); C.setXYZW(i, c.r, c.g, c.b, a); }
   private flush() { this.near.visible = this.far.visible = this.n > 0; this.g.instanceCount = this.n; if (this.n) for (const a of this.at) a.needsUpdate = true; }
   update(dt: number, w: WorldView, camera: PerspectiveCamera) {
