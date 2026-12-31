@@ -83,7 +83,7 @@ export class Coop {
   tick() {
     const w = this.w, m = this.mate, p = this.at(this.track); m.prevPos.copy(m.pos);
     if (p) {
-      const sudden = p.jump || m.pos.distanceToSquared(p.pos) > 9; m.pos.copy(p.pos); if (sudden) m.prevPos.copy(m.pos); m.vel.copy(p.vel); m.down.copy(AXES[p.down] ?? AXES[0]); m.yaw = p.yaw; m.pitch = p.pitch; m.view.copy(p.q); m.onGround = !!(p.flags & 1); m.dead = !!(p.flags & 2); m.inFunnel = !!(p.flags & 4); m.h = p.h; m.holding = p.hold;
+      const sudden = p.jump || m.pos.distanceToSquared(p.pos) > 9; m.pos.copy(p.pos); if (sudden) m.prevPos.copy(m.pos); m.vel.copy(p.vel); m.down.copy(AXES[p.down] ?? AXES[0]); m.yaw = p.yaw; m.pitch = p.pitch; m.view.copy(p.q); m.onGround = !!(p.flags & 1); m.dead = !!(p.flags & 2); m.inFunnel = !!(p.flags & 4); m.away = !!(p.flags & 8); m.h = p.h; m.holding = p.hold;
       m.eye.copy(m.pos).addScaledVector(m.down, -(m.h === PLAYER_H ? 1.6 : 1.15) + m.h / 2);
     }
     const now = w.time - (Number.isNaN(this.lag) ? 0 : this.lag); while (this.due.length && this.due[0].t <= now) { const d = this.due.shift()!; w.emit({ t: 'mate', e: d.e, pos: m.pos.clone() }); }
@@ -113,11 +113,12 @@ export class Coop {
   sum() { if (this.slot || this.result) return; const n = this.count(); for (const i of [0, 1]) n[i] = Math.max(0, n[i] + this.past[i] + this.theirs[i]); this.settle(this.result = n); }
   private settle([rifts, deaths, time, ...hints]: number[]) { this.w.stats = { rifts, deaths, time, hints }; }
 
+  /** this player is in the menu or looks at another tab */ away = false; /** slot 1: no word yet about the chamber's sensors */ private young = true;
   /** the next frame for the other one, or null if it is not time yet. Call it once per picture */
   send(): Frame | null {
     const w = this.w, t = w.time; if (t - this.last < (this.urgent ? TICK * 1.5 : RATE) - 1e-6 && !(w.complete && !this.over)) return null; const all = t - this.lastAll > 1; this.last = t; this.urgent = false; if (all) this.lastAll = t;
     const p = w.player, q = p.view, g = p.onGround ? w.ridden() : null, pos = g ? p.pos.clone().sub(g.pos) : p.pos;
-    const f: Frame = { t: r4(t), p: [r3(pos.x), r3(pos.y), r3(pos.z), r3(p.vel.x), r3(p.vel.y), r3(p.vel.z), axis(p.down), r4(p.yaw), r4(p.pitch), r4(q.x), r4(q.y), r4(q.z), r4(q.w), (p.onGround ? 1 : 0) | (p.dead ? 2 : 0) | (p.inFunnel ? 4 : 0), w.hullHeight, this.hops], n: this.count() };
+    const f: Frame = { t: r4(t), p: [r3(pos.x), r3(pos.y), r3(pos.z), r3(p.vel.x), r3(p.vel.y), r3(p.vel.z), axis(p.down), r4(p.yaw), r4(p.pitch), r4(q.x), r4(q.y), r4(q.z), r4(q.w), (p.onGround ? 1 : 0) | (p.dead ? 2 : 0) | (p.inFunnel ? 4 : 0) | (this.away ? 8 : 0), w.hullHeight, this.hops], n: this.count() };
     if (g) f.on = g.id; if (p.holding) f.hold = p.holding;
     for (const id of ['a', 'b'] as RiftId[]) { const s = this.rift[id], r = w.rifts[id]; if (s.seq && (s.told !== s.seq || all)) { (f.r ??= []).push([id, s.seq, s.by, r.open ? 1 : 0, vv(r.pos), vv(r.normal), vv(r.up), w.host[id]]); s.told = s.seq; } }
     this.cubes.forEach(({ e, k }, i) => {
@@ -159,6 +160,8 @@ export class Coop {
       e.held = !!a[3]; put(k, { t: f.t, pos, vel: v3(a.slice(11)), q, hops: a[15], down: a[14], yaw: 0, pitch: 0, flags: 0, h: 0, hold: null });
     }
     if (this.slot === 1 && Array.isArray(f.s) && fine(...f.s)) {
+      // a page loaded again in the middle: what has been said and shown before is not news
+      if (this.young) { this.young = false; if (f.t > 0.5) this.sensors.forEach((e, i) => { if (e.type === 'trigger' && f.s![i] > 0) e.on = e.led = true; }); }
       this.sensors.forEach((e, i) => { const x = f.s![i]; if (x === undefined) return; if (e.type === 'sentry') { if (!x) w.topple(e); return; } e.led = x > 0; if (e.type === 'pedestal') { if (x > 1) e.value = x - 1; } });
       this.movers.forEach((e, i) => { const j = this.sensors.length + i * 3, s = f.s![j]; if (s === undefined) return; const len = w.travel(e), d = s - e.s; if (Math.abs(d) * len.way > len.speed * 0.4 + 0.15) { e.nudge = d * 0.25; e.dirSign = f.s![j + 1]; e.timer = f.s![j + 2]; } });
     }

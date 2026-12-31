@@ -69,6 +69,7 @@ export type Aim = 'ok' | 'wall' | 'room' | 'glass' | 'field';
 
 /** The other player of a co-op chamber, as this machine knows them: about a tenth of a second late, and smooth */
 export interface MateState extends PlayerState {
+  /** in the menu, or their tab is not in front: they do not see the chamber */ away?: boolean;
   slot: Slot;
   /** false until the first word from them arrives, and while their line is down */
   here: boolean;

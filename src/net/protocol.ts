@@ -23,10 +23,10 @@ export type FromRelay =
 
 /** Frames that start with this character are handed to the other player as they are */
 export const RELAYED = '~';
-/** Player to player (JSON after RELAYED). `e` = number of the chamber's run: words from an older run are dropped */
+/** Player to player (JSON after RELAYED). `e` = number of the chamber's run, at least the clock's milliseconds when it began, so that it never comes twice: words from an older run are dropped */
 export type ToMate =
-  /** first word after every (re)connection: the run this page is in, 0 = none. `build` = the code it runs, both must be the same. `reply` = answers one */
-  | { k: 'hello'; e: number; level?: string; build: string; reply?: boolean }
+  /** first word after every (re)connection: the run this page is in, 0 = none. `build` = the code it runs, both must be the same. `me` = who sits here, another one if somebody new took the place. `reply` = answers one */
+  | { k: 'hello'; e: number; level?: string; build: string; me?: string; reply?: boolean }
   /** `by` = who chose it; missing when a page that has lost its memory is the reason */
   | { k: 'start'; level: string; e: number; by?: Slot }
   /** in the chamber. `w` tells one world from the next: after a reload it is another one that knows nothing */

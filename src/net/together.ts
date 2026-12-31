@@ -45,11 +45,13 @@ export class Together {
   }
 
   // ---- meeting: after every (re)connection both say which run they are in
-  private met = false; private gone = false;
-  private greeting(reply = false): ToMate { return { k: 'hello', e: this.e, level: this.def?.id, build: this.build, reply: reply || undefined }; }
-  private greet() { if (!this.line.mate) { this.met = false; return; } if (!this.met) { this.met = true; this.line.say(this.greeting()); } }
+  private met = false; private gone = false; /** who the other one was when they last said hello */ private who = ''; /** slot 1 went to the lobby while the line was broken */ private wish = false;
+  private greeting(reply = false): ToMate { return { k: 'hello', e: this.e, level: this.def?.id, build: this.build, me: this.line.place?.me, reply: reply || undefined }; }
+  private greet() { if (!this.line.mate) { this.met = false; return; } if (!this.met) { this.met = true; if (this.wish) { this.wish = false; this.line.say({ k: 'lobby', e: this.e }); } this.line.say(this.greeting()); } }
   private hello(m: Extract<ToMate, { k: 'hello' }>) {
     if (!m.reply) this.line.say(this.greeting(true)); if (m.build !== this.build) { this.line.fail('version'); return; }
+    // somebody else sits there now, without having said goodbye before: the result of the last two is not theirs
+    const who = typeof m.me === 'string' ? m.me : '', other = !!this.who && !!who && who !== this.who; this.who = who || this.who; if (other && this.slot === 0 && this.world?.complete) { this.e = Math.max(this.e, m.e); this.toLobby(); return; }
     if (m.e === this.e && m.level === this.def?.id) { this.agreed = true; this.world?.coop?.resync(); if (this.ready[this.slot]) this.line.say({ k: 'ready', e: this.e, w: this.id }); }
     // slot 0 decides. It is in a chamber: slot 1, coming back empty-handed or from another run, enters this one as it stands
     else if (this.slot === 0) {
@@ -80,7 +82,7 @@ export class Together {
   again() { if (this.def) this.play(this.def.id); }
   next() { const i = this.levels.findIndex((d) => d.id === this.def?.id); const d = this.levels[i + 1]; if (d) this.play(d.id); else this.toLobby(); }
   get hasNext() { return this.levels.findIndex((d) => d.id === this.def?.id) < this.levels.length - 1; }
-  private begin(id: string, e: number, by?: Slot) { if (!this.levels.some((d) => d.id === id)) return; this.line.say({ k: 'start', level: id, e, by }); this.enter(id, e, by); }
+  private begin(id: string, e: number, by?: Slot) { if (!this.levels.some((d) => d.id === id)) return; e = Math.max(e, Date.now()); this.line.say({ k: 'start', level: id, e, by }); this.enter(id, e, by); }
   private enter(id: string, e: number, by?: Slot) {
     const def = this.levels.find((d) => d.id === id); if (!def || e === this.e && this.def === def) return; const again = def === this.def && by === 1 - this.slot; this.e = e; this.def = def; this.world = null; this.theirs = ''; this.ready = [false, false]; this.host.load(def, this.slot, again); this.host.show(this.state());
   }
@@ -90,7 +92,7 @@ export class Together {
   private comeBack(w: World) { try { const k = JSON.parse(sessionStorage.getItem(HOME) ?? '') as Kept; if (k.code === this.line.place?.code && k.e === this.e && k.id === w.def.id && [...k.home.pos, k.home.yaw].every(Number.isFinite)) w.home = k.home; } catch { /* nothing kept */ } }
   private keep(w: World) { const home = w.home, key = home.pos.join(); if (key === this.home) return; this.home = key; try { sessionStorage.setItem(HOME, JSON.stringify({ code: this.line.place?.code ?? '', e: this.e, id: w.def.id, home } satisfies Kept)); } catch { /* private mode */ } }
   /** both go. Slot 0 says the number to go on from, slot 1 goes ahead and asks */
-  toLobby() { if (this.slot === 0) this.e++; this.line.say({ k: 'lobby', e: this.e }); this.out(); }
+  toLobby() { if (this.slot === 0) this.e++; else if (!this.line.mate) this.wish = true; this.line.say({ k: 'lobby', e: this.e }); this.out(); }
   private out() { if (!this.def) return; this.def = this.world = null; this.ready = [false, false]; this.host.show(this.state()); this.host.lobby(); }
   /** remembers the shared result; returns the best one before it, on this machine */
   finished(id: string, now: LevelBest): LevelBest | null {

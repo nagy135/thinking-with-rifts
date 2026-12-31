@@ -29,7 +29,7 @@ shot onto one spot at the same moment: slot 0's stays, slot 1's fizzles. The rel
 
 **One result for both.** Every frame carries what its sender has counted in this world: rifts, falls, seconds, hints. When the chamber is finished slot 0 adds both up, once, and sends that with the end; slot 1 shows exactly this,
 also when it comes back later or loads its page again with the results up. If slot 1's page is loaded again during the chamber, slot 0 keeps what its earlier worlds had counted, and slot 1 takes over slot 0's clock.
-If slot 0's page is loaded again the chamber starts anew for both, and so do rifts, falls and time. A hint read by either is read by both, counts once, and stays read when the unfinished chamber starts again.
+Somebody who takes a place that was left, with a goodbye or without, gets the list of chambers, not the result of the two before: the first word on the line says who sits there (`me`). If slot 0's page is loaded again the chamber starts anew for both, and so do rifts, falls and time. A hint read by either is read by both, counts once, and stays read when the unfinished chamber starts again.
 
 **Whoever comes by the link may never have played.** `src/ui/lessons.ts` tells each of the two what the keys do: one line at a time, when it is needed, only while they have the mouse. A line goes as soon as the thing was done, and what was done once
 is never explained again (`twr.known` in localStorage; a chamber finished alone counts for walking, firing and cubes). The card with the colours waits for the mouse as well. Alone only the two lines about streams appear.

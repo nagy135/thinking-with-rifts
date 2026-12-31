@@ -66,7 +66,7 @@ export class Lessons {
   update(dt: number, seen: boolean, duo: boolean, hintOpen: boolean): void {
     const w = this.world; if (!w) return; const run = Math.min(0.1, w.time - this.clock); this.clock = w.time; if (!seen || this.hud.isDemo) return;
     const p = w.player; if (run > 0 && !w.complete) this.watch(w, run);
-    const c = this.now; if (c) { c.t += dt; if (!c.el.isConnected || c.t > STAY || w.complete || p.dead || this.has(c.l) || c.l.while && !c.l.while(w) || c.t > 2.5 && this.list.some(l => !l.polite && l !== c.l && this.due(l, w, duo))) this.drop(); return; }
+    const c = this.now; if (c) { c.t += dt; if (!c.el.isConnected || c.t > STAY || w.complete || p.dead || this.has(c.l) || c.l.while && !c.l.while(w) || c.t > 2.5 && this.list.some(l => !l.polite && l !== c.l && this.due(l, w, duo))) this.drop(); else if (c.l.of[0] === 'out' && this.exits(w).length) { const t = c.l.text(); if (c.el.textContent !== t) c.el.textContent = t; } return; }
     this.gap -= dt; if (!(run > 0) || w.complete || p.dead || hintOpen) return;
     const l = this.list.find(l => this.due(l, w, duo)); if (!l) return;
     const n = (this.wait.get(l) ?? 0) + dt; this.wait.set(l, n);
@@ -104,7 +104,7 @@ export class Lessons {
     return (['left', 'right', 'forward', 'back'] as const).filter(key => {
       const side = new Vector3(key === 'left' ? -1 : key === 'right' ? 1 : 0, 0, key === 'forward' ? -1 : key === 'back' ? 1 : 0).applyQuaternion(p.view); side.addScaledVector(p.down, -side.dot(p.down)); if (side.length() < 0.1) return false; side.normalize();
       side.addScaledVector(s.dir, -side.dot(s.dir)); if (side.length() < 0.78) return false; side.normalize(); // the stream pulls back to its middle: a key that points half along it does not get out
-      for (let y = 0; y < 7; y += 0.5) { const q = this.b.copy(p.pos).addScaledVector(side, 1.6).addScaledVector(p.down, y); if (this.wet(w, q)) return false; if (w.level.isSolid(Math.floor(q.x), Math.floor(q.y), Math.floor(q.z))) return y > 0.5; } return false; }).slice(0, 2);
+      return [1.6, 2.6].some(far => { for (let y = 0; y < 7; y += 0.5) { const q = this.b.copy(p.pos).addScaledVector(side, far).addScaledVector(p.down, y); if (this.wet(w, q)) return false; if (w.level.isSolid(Math.floor(q.x), Math.floor(q.y), Math.floor(q.z))) return y > 0.5; } return false; }); }).slice(0, 2);
   }
   private wet(w: WorldView, q: Vector3): boolean { for (const { def: d } of w.entities.values()) if (d.type === 'hazard' && q.x > d.box.min[0] && q.x < d.box.max[0] && q.y > d.box.min[1] && q.y < d.box.max[1] && q.z > d.box.min[2] && q.z < d.box.max[2]) return true; return false; }
 }

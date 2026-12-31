@@ -96,7 +96,7 @@ export class Hud {
   }
   private duo(w: WorldView): void {
     const r = this.room; if (!r) return; const m = w.mate, lost = r.phase === 'lost', gone = !r.mate || r.holding === 'away', say = (e: Element, t: string) => { if (e.textContent !== t) e.textContent = t; };
-    say(this.mateText, lost ? 'Reconnecting…' : r.left ? 'Nobody here' : gone ? 'Partner, no connection' : r.ping > SLOW ? `Partner, ${Math.round(r.ping / 10) * 10} ms` : 'Partner');
+    say(this.mateText, lost ? 'Reconnecting…' : r.left ? 'Nobody here' : gone ? 'Partner, no connection' : m?.here && m.away ? 'Partner, in the menu' : r.ping > SLOW ? `Partner, ${Math.round(r.ping / 10) * 10} ms` : 'Partner');
     this.mate.classList.toggle('gone', lost || gone); this.mate.classList.toggle('slow', !lost && !gone && r.ping > SLOW);
     const card = lost ? ['Reconnecting…', 'The chamber waits.'] : r.left ? ['Your partner has left.', 'The invite link in the menu still works.'] : r.holding === 'away' ? ['Your partner lost the connection.', 'The chamber waits.'] : r.holding === 'loading' ? ['Your partner is still loading', '']
       : m?.here && !w.complete && w.inLift?.('me') && !w.inLift('mate') ? ['Waiting for your partner', 'The lift takes both of you or nobody.'] : null;

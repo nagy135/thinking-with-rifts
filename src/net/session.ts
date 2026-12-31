@@ -5,7 +5,7 @@ import { PROTOCOL, RELAYED, type FromRelay, type ToMate, type ToRelay } from './
 export type Why = 'unknown' | 'full' | 'version' | 'busy' | 'offline' | 'replaced';
 /** invited = came by a link and has not said yes: no place is taken yet */
 export type Phase = 'invited' | 'connecting' | 'waiting' | 'together' | 'lost' | 'failed';
-interface Place { code: string; slot: Slot; key: string }
+interface Place { code: string; slot: Slot; key: string; /** who sits here, for the other player: a new one for everybody who takes the place anew, the same after a reload */ me?: string }
 
 const KEEP = 'twr.room', local = ['localhost', '127.0.0.1'].includes(location.hostname);
 /** a page on this machine may name its own relay; the real one never listens to a link */
@@ -49,7 +49,7 @@ export class Session {
   private word(s: string) {
     if (s[0] === RELAYED) { let m: ToMate; try { m = JSON.parse(s.slice(1)); } catch { return; } if (!m || typeof m !== 'object') return; if (m.k === 'echo') this.echo(m); else this.on.say(m); return; }
     let m: FromRelay; try { m = JSON.parse(s); } catch { return; }
-    if (m.t === 'room') { this.tries = 0; this.place = { code: m.code, slot: m.slot, key: m.key }; try { sessionStorage.setItem(KEEP, JSON.stringify(this.place)); } catch { /* private mode */ } this.set('waiting'); }
+    if (m.t === 'room') { this.tries = 0; const was = this.place ?? kept(); this.place = { code: m.code, slot: m.slot, key: m.key, me: was?.key === m.key && was.me || Math.random().toString(36).slice(2, 10) }; try { sessionStorage.setItem(KEEP, JSON.stringify(this.place)); } catch { /* private mode */ } this.set('waiting'); }
     else if (m.t === 'peer') { this.mate = m.on; this.left = !m.on && !!m.left; if (!m.on) this.ping = 0; else this.pulse(); this.set(m.on ? 'together' : 'waiting'); }
     else if (m.t === 'no') this.fail(m.why);
   }

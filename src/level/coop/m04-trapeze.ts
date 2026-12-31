@@ -76,7 +76,7 @@ export default coopLevel({
     for (const z of [16, 40]) b.light({ kind: 'spot', pos: [13, 32, z], dir: [0, -1, 0], angle: 34, color: '#ffe9c4', intensity: 240 });
 
     b.add(
-      { type: 'trigger', id: 'over', box: { min: [55.5, B, 18], max: [71.6, B + 8, 38] } },
+      { type: 'trigger', id: 'over', box: { min: [55.5, B, 18], max: [71.6, B + 8, 38] }, stay: { min: [53, B - 2, 4], max: [72, 38, 52] } },
       { type: 'pad', id: 'back', pos: [34, 2, 16], dir: '+y', target: [34, D, 8.4], apex: 3 },
       { type: 'exit', id: 'exit', pos: [69, B, 34.5], dir: '-x' },
       { type: 'sign', id: 'num', pos: [4, 26, 27.5], dir: '+x', icon: 'number', size: 6 },

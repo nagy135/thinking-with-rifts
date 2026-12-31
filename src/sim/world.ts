@@ -208,7 +208,8 @@ export class World implements WorldView {
         }
         case 'mover': this.moveMover(e, d, w); break;
         case 'trigger':
-          if (!this.leads) { if (!e.on && e.led) { this.setOn(e, true); if (d.say) this.emit({ t: 'say', line: d.say }); if (d.toast) this.emit({ t: 'toast', text: d.toast }); } break; }
+          if (!this.leads) { if (!e.on && e.led) { this.setOn(e, true); if (d.say) this.emit({ t: 'say', line: d.say }); if (d.toast) this.emit({ t: 'toast', text: d.toast }); } else if (e.on && !e.led && d.stay) this.setOn(e, false); break; }
+          if (e.on && d.stay && !this.anyIn(d.stay)) this.setOn(e, false);
           if (!e.on && w && (!d.box || (d.speed ? this.rushes(d.box, d.speed) : this.anyIn(d.box)))) { this.setOn(e, true); if (d.say) this.emit({ t: 'say', line: d.say }); if (d.toast) this.emit({ t: 'toast', text: d.toast }); }
           break;
         case 'checkpoint':

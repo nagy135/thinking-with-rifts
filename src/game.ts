@@ -80,7 +80,7 @@ export class Game {
     const key = this.ui.settings.keys.restart, on = may && this.keys.has(key); if (!on && !this.held) return; this.held = on ? this.held + dt : 0; this.ui.restartHold(Math.min(1, this.held / 0.7)); if (this.held >= 0.7) { this.held = 0; this.keys.delete(key); this.again(); }
   }
   /** no pictures are asked for: the tab is hidden. The other player goes on, so this one's world does too */
-  private unseen() { const t = performance.now(); if (!this.duo || (this.mode !== 'play' && this.mode !== 'pause') || !document.hidden && t - this.last < 200) return; const dt = Math.min(0.1, (t - this.last) / 1000); this.last = t; this.advance(dt, false); }
+  private unseen() { const t = performance.now(); if (!this.duo || !['play', 'pause', 'results'].includes(this.mode) || !document.hidden && t - this.last < 200) return; const dt = Math.min(0.1, (t - this.last) / 1000); this.last = t; this.advance(dt, false); }
   /** the level in the chosen style; ?style= overrides the setting */
   private dress(def: LevelDef) { return styled(def, (params.get('style') ?? this.ui.settings.style) as Style); }
   private style: Style | null = null;
@@ -288,7 +288,7 @@ export class Game {
     if (w && (this.mode === 'play' || duo && this.mode === 'pause')) {
       const here = this.mode === 'play'; if (here) this.turn(w); this.acc = duo && !duo.running ? 0 : Math.min(this.acc + dt, 0.1); let first = true;
       while (this.acc >= TICK) { this.acc -= TICK; w.step(w.complete ? noInput() : this.driver ? this.driver(w) : here ? this.input(first) : noInput()); first = false; }
-      w.alpha = this.acc / TICK; duo?.send(); const ev = w.drain();
+      w.alpha = this.acc / TICK; if (w.coop) w.coop.away = !here || document.hidden; duo?.send(); const ev = w.drain();
       if (ev.length) { this.view.onEvents(ev); this.audio.onEvents(ev); this.ui.onEvents(ev); }
       this.direct(dt, ev); this.onFrame?.(dt, w); if (seen) this.view.render(dt); if (duo) this.ui.mateSpot(this.view.mateSpot, this.view.markSpot); this.audio.update(dt); if (w.complete) { if (!this.signed) this.signOff(w); this.riding += dt; w.faceDoor(1 - Math.exp(-dt * 5)); if (this.riding > 1) { if (this.demoing) this.demoDone(); else this.finish(w); } }
     } else if (w && (this.mode === 'finale' || this.mode === 'ending')) {
@@ -298,7 +298,7 @@ export class Game {
       if (w.adrift === 2) { this.settle = Math.min(1, this.settle + dt * 0.5); if (this.mode === 'ending' || this.idle > 0.8 || this.settle < 1) w.lookTowards(new Vector3(34, 32, 34), (1 - Math.exp(-dt * 2.2)) * this.settle, this.mode === 'ending' ? 0.5 : 0); }
       this.sway(dt); this.view.render(dt); this.audio.update(dt);
     } else if (w && this.mode === 'pause') { w.alpha = 1; if (this.awake > 0) { this.awake -= dt; this.view.render(dt); } } // the picture stands still: drawing it again and again only heats the machine
-    else if (w && this.mode === 'results') { w.alpha = 1; duo?.send(); w.faceDoor(1 - Math.exp(-dt * 2.4)); this.view.render(dt); }
+    else if (w && this.mode === 'results') { w.alpha = 1; duo?.send(); w.faceDoor(1 - Math.exp(-dt * 2.4)); if (seen) this.view.render(dt); }
     else if (w && this.mode === 'menu') { this.acc = Math.min(this.acc + dt, 0.05); while (this.acc >= TICK) { this.acc -= TICK; w.step(noInput()); } w.alpha = this.acc / TICK; w.drain(); this.view.render(dt); }
     if (duo) this.hold(dt, duo.both && this.mode === 'play' && !w?.complete); this.ui.update(dt);
   }
