@@ -49,6 +49,8 @@ export class Hud {
   private mateText = h('span'); private mate = h('div', { class: 'mate', hidden: true }, h('i'), this.mateText);
   private cardB = h('b'); private cardS = h('span'); private hold = h('div', { class: 'hang demo hold', hidden: true }, h('div', { class: 'slip', role: 'status' }, this.cardB, this.cardS));
   private far = h('span'); private tip = svg('<svg viewBox="-12 -12 24 24" aria-hidden="true"><path d="M-5 -8L8 0L-5 8L-2 0Z"/></svg>'); private arrow = h('div', { class: 'matearrow', hidden: true }, this.tip, this.far);
+  /** two players: the restart key must be held. A tap only says so */
+  private rkey = h('kbd'); private rbar = h('i'); private again = h('div', { class: 'prompt again', role: 'status' }, this.rkey, h('span', null, 'Hold to start the chamber again, for both of you'), this.rbar); private againFor = 0;
   // plumb pendulum
   private ang = 0; private vel = 0; private q = new Quaternion(); private v = new Vector3(); private pos = new Vector3();
   // stuck detection
@@ -59,11 +61,11 @@ export class Hud {
     let d = '';
     for (let a = 0; a < 360; a += 15) { const r = a * Math.PI / 180, i = a % 90 ? 41 : 37; d += `M${(44 * Math.sin(r)).toFixed(2)} ${(44 * Math.cos(r)).toFixed(2)}L${(i * Math.sin(r)).toFixed(2)} ${(i * Math.cos(r)).toFixed(2)}`; }
     this.plumb.querySelector('.p-ticks')!.setAttribute('d', d);
-    this.el = h('div', { class: 'hud' }, this.vig, this.from, this.cross, this.why, this.prompt, this.plumb, this.nudge, this.mate, this.arrow, this.banner, this.hold, this.toasts);
+    this.el = h('div', { class: 'hud' }, this.vig, this.from, this.cross, this.why, this.prompt, this.plumb, this.nudge, this.mate, this.arrow, this.banner, this.hold, this.again, this.toasts);
   }
 
   start(w: WorldView): void {
-    this.world = w; this.shotT = 0; this.quiet = 0; this.nudgeFor = 0; this.seen.clear(); this.vel = 0; this.ang = 0;
+    this.world = w; this.shotT = 0; this.againFor = 0; this.quiet = 0; this.nudgeFor = 0; this.seen.clear(); this.vel = 0; this.ang = 0;
     this.queue = []; this.paintSub(); this.toasts.replaceChildren(); this.waiting = [];
     const fixed = w.def.fixedRifts ?? {}, gun = this.gun(w);
     this.halves[0].classList.toggle('off', !fires(gun, 'a') && !fixed.a);
@@ -140,6 +142,7 @@ export class Hud {
       if (this.ptext.textContent !== text) this.ptext.textContent = text;
       if (this.pkey.textContent !== k) this.pkey.textContent = k;
     }
+    this.againFor -= dt; set(this.again, 'on', this.againFor > 0);
     this.vig.style.opacity = String(p.dead ? 1 : clamp((1 - p.health) * 1.15, 0, 1));
 
     if (this.shotT > 0 || this.from.style.opacity !== '0') {
@@ -201,7 +204,8 @@ export class Hud {
 
   /** one thing at a time: a message waits for the card, a moment for a voice, and for the message before it */
   private waiting: { text: string; t: number }[] = []; private shown = 9;
-  toast(text: string): void { this.waiting.push({ text, t: 0 }); }
+  toast(text: string, now = false): void { this.waiting.push({ text, t: now ? 9 : 0 }); if (now) this.shown = 9; }
+  restart(part: number): void { this.rbar.style.transform = `scaleX(${part.toFixed(3)})`; if (part) { this.againFor = 1.6; this.rkey.textContent = keyName(this.s.keys.restart); } }
   private messages(dt: number): void {
     this.shown += dt; const m = this.waiting[0]; if (!m) return; m.t += dt;
     if ((!this.intro || m.t > 5) && (!this.queue.length || m.t > 2.5) && this.shown > 3) { this.waiting.shift(); this.shown = 0; this.show(m.text); }

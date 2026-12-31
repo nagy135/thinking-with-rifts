@@ -12,7 +12,7 @@ export default coopLevel({
   hints: [
     'No plate here does anything for the one who stands on it. Follow the lines on the floor, and stop where the other one needs you.',
     'The last plate wants a weight for as long as the bridge is used, and you both want to use it. Something on the terrace weighs exactly as much as a person, as far as plates are concerned.',
-    'One stands on the second southern plate, the other one crosses to the terrace. A rift in the white wall behind that plate, a rift in the white wall of the terrace: bring the cube through and leave it on the plate. Then go back through the same door together, and over the bridge.',
+    'Mint stands on the first southern plate, coral goes through the north gate and stands on the plate behind it, mint goes on to the second southern plate: there is the bridge. Coral crosses to the terrace and takes the cube. Mint shoots the white wall behind the plate, coral the white wall of the terrace. Coral brings the cube through and leaves it on the plate. Then back through the same door together, and over the bridge.',
   ],
   build(b) {
     b.carve([4, 2, 4], [80, 30, 54], { floor: 'concrete', walls: 'graphite', ceil: 'graphite' });

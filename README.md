@@ -34,7 +34,7 @@ This builds the game and opens it at http://localhost:4173. If it is already run
 | `R` | close both rifts |
 | `Q` | with two players: point at something |
 | `H` | hint: a nudge, then the method, then nearly everything. After the last one the game can show you a solution, and you can take over at any moment |
-| `Backspace` | restart the chamber |
+| `Backspace` | restart the chamber; with two players hold it for a moment |
 | `Esc` | pause, and travel to any chamber you have unlocked |
 
 The setting *Architecture* swaps the station for three other looks, one per act: a sunlit ministry, a flooded waterworks and a two-colour print.
@@ -45,7 +45,7 @@ Keys, mouse speed, field of view, picture quality, camera motion, turning comfor
 
 ## Play together
 
-*Play together* in the menu opens a room and gives you a link. Send it to one person. When they have opened it, either of you chooses one of ten chambers made for two, and both of you go.
+*Play together* in the menu opens a room and gives you a link. Send it to one person. When they have joined, either of you chooses one of ten chambers made for two, and both of you go.
 
 There is still only one pair of rifts, and you share it: one of you fires mint, the other coral, with either mouse button. The lift leaves when both of you stand in it. `Q` or the middle mouse button points at something, so your partner sees where. A lost connection or a reloaded page brings you back to your place.
 

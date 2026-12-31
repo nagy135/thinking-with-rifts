@@ -25,9 +25,10 @@ export type FromRelay =
 export const RELAYED = '~';
 /** Player to player (JSON after RELAYED). `e` = number of the chamber's run: words from an older run are dropped */
 export type ToMate =
-  /** first word after every (re)connection: the run this page is in, 0 = none. `build` = the code it runs, both must be the same. `door` = still reading the invitation. `reply` = answers one */
-  | { k: 'hello'; e: number; level?: string; build: string; door?: boolean; reply?: boolean }
-  | { k: 'start'; level: string; e: number }
+  /** first word after every (re)connection: the run this page is in, 0 = none. `build` = the code it runs, both must be the same. `reply` = answers one */
+  | { k: 'hello'; e: number; level?: string; build: string; reply?: boolean }
+  /** `by` = who chose it; missing when a page that has lost its memory is the reason */
+  | { k: 'start'; level: string; e: number; by?: Slot }
   /** in the chamber. `w` tells one world from the next: after a reload it is another one that knows nothing */
   | { k: 'ready'; e: number; w: string }
   /** slot 1 wants this chamber. `e` = the run it was in: slot 0 ignores a wish that a new run has overtaken */
@@ -43,7 +44,7 @@ export interface Frame {
   p: [x: number, y: number, z: number, vx: number, vy: number, vz: number, down: number, yaw: number, pitch: number, qx: number, qy: number, qz: number, qw: number, flags: number, h: number, hops: number];
   /** standing on this mover: p's position is relative to its centre */ on?: string;
   hold?: string;
-  /** own rifts fired and deaths so far */ n: number[];
+  /** counted so far in this world: rifts, falls, seconds, hints read in the first and in the second half (those of both players) */ n: number[];
   /** rifts whose state changed (all of them now and then): [id, seq, slot, open, pos, normal, up, host] */
   r?: [RiftId, number, Slot, 0 | 1, Vec3, Vec3, Vec3, string | null][];
   /** cubes this player answers for: [index, seq, alive, held, x, y, z, qx, qy, qz, qw, vx, vy, vz, down, hops] */
@@ -51,5 +52,5 @@ export interface Frame {
   /** slot 0 only: every sensor and memory of the chamber, see SENSORS in src/sim/coop.ts, then position, direction and pause of every mover */ s?: number[];
   /** slot 1 only: pedestals pressed and the like */ u?: string[];
   /** things to see and hear */ v?: unknown[];
-  done?: 1;
+  /** slot 0 only: the chamber is finished. The result for both, laid out like `n` */ done?: number[];
 }

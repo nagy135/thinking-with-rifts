@@ -13,9 +13,9 @@ export default coopLevel({
   id: 'm01', index: 1, title: 'Handshake', tagline: 'Half a door each. It saves on doors.',
   theme: ACT1, size: [W, 34, 62], par: { time: 90, rifts: 5 },
   hints: [
-    'Neither of you holds a door. Each of you holds half of one. Tell the other what you can see over their head.',
-    'The white face above your own hall is behind glass, for you. For the other one it is not. One of you gives the arrival, the other one the entrance beside themselves. Then change places in the bargain.',
-    'First: one shoots the white face on the balcony over the other hall, the other one shoots the low wall beside them and walks in. Then the same the other way round. Each plate up there puts out the bridge of the balcony across. Whoever reaches the lift first presses the pedestal, and the last one can come.',
+    'Neither of you holds a door. Each of you holds half of one. {mark} or the middle mouse button points at things, and the other one sees where. Show them what you can see over their head.',
+    'The white face above your own hall is behind glass, for you. For the other one it is not. So mint makes the way out above coral\'s hall, and coral makes the way in, on the low white wall beside them. Then you change roles.',
+    'Mint shoots the white face on the balcony over coral\'s hall. Coral shoots the low white wall in their own hall and walks in. From up there coral shoots the white face over mint\'s hall. Mint shoots the low white wall in their own hall and walks in. Mint stands on the plate up there: that puts out coral\'s bridge. Coral crosses it and presses the pedestal at the lift, and mint has a bridge too.',
   ],
   build(b) {
     const box = (s: 0 | 1, a: Vec3, c: Vec3, m: Parameters<typeof b.box>[2]) => b.box([Math.min(X(s, a[0]), X(s, c[0])), a[1], a[2]], [Math.max(X(s, a[0]), X(s, c[0])), c[1], c[2]], m);

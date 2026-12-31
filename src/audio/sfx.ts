@@ -116,7 +116,7 @@ export class Sfx {
       case 'complete': c.play('lift.leave', { vol: 0.5, prio: 3, send: 0.2, gap: 3 }); c.play('lift.hum', { vol: 0.34, prio: 3, send: 0.2, gap: 3, rate: this.tuned(), delay: RIDE - HUM_TOP / this.tuned() });
         c.play('complete', { vol: 0.52, prio: 3, send: 0.2, rate: this.tuned(), gap: 3, delay: RIDE }); this.duckUntil = c.now + RIDE + 1.2; this.music.finish(); break;
       case 'mate': this.mate(e.e, e.pos); break;
-      case 'mark': this.mark(e.by, e.pos, e.by === w.slot); break;
+      case 'mark': if (!e.echo || e.by !== w.slot) this.mark(e.by, e.pos, e.by === w.slot); break; // one's own echo is the same note again
       case 'say': case 'toast': break; // spoken lines come in through AudioApi.say
     }
   }

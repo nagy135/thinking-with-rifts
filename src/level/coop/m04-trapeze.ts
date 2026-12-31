@@ -18,12 +18,12 @@ export default coopLevel({
   hints: [
     'A fall from the deck does not carry anybody across this hall. You would need a longer fall than the room has to offer.',
     'One rift at the bottom of the well, one in the roof straight above it: whoever drops in falls for as long as they like, faster every time, and is quite safe. That gives the other one all the time in the world to decide where the fall ends.',
-    'The one who jumps shoots the white plate at the bottom of the well. The one on the gallery shoots the white plate in the roof. Jump, fall three or four rounds. Then the one on the gallery moves the roof rift to the white wall that faces the far deck.',
+    'Mint shoots the white plate at the bottom of the well. Coral, on the gallery, shoots the white plate in the roof. Mint drops in and falls three or four rounds. Then coral moves the roof rift to the white wall that faces the far deck.',
   ],
   hintsLater: { when: 'over', hints: [
     'One of you is across. The other one has the same fall in front of them, and somebody new to catch them.',
     'The way out has to be moved while somebody falls, so it must belong to the one who is not falling. Whose rift is at the bottom of the well at the moment?',
-    'The one on the far deck shoots the plate in the roof, over the top of the wall. That leaves the bottom plate free: the one at the well shoots it, jumps and falls a few rounds. Then the far deck moves its rift from the roof to the white wall across.',
+    'Mint, on the far deck, shoots the plate in the roof, over the top of the wall. That leaves the bottom plate free: coral walks round to the well, shoots it, drops in and falls a few rounds. Then mint moves the rift from the roof to the white wall across. The lift is on the far deck.',
   ] },
   build(b) {
     b.carve([4, 2, 4], [72, 38, 52], { floor: 'concrete', walls: 'graphite', ceil: 'graphite' });

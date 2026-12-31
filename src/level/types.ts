@@ -165,7 +165,7 @@ export interface LevelDef {
   openWorld?: boolean;
   build(b: import('./builder').LevelBuilder): void;
   /** three tiers: nudge, method, near-solution */
-  hints: [string, string, string] | string[];
+  hints: [string, string, string] | string[]; // {mark} = the key the player points with
   /** the second half of a chamber: while the entity `when` is on, the hint card answers with these instead */
   hintsLater?: { when: string; hints: [string, string, string] };
   /** legit input-only playthrough, used by tests and by the in-game ghost demo */
@@ -178,10 +178,13 @@ export interface LevelDef {
 export type Gun = 'none' | 'a' | 'b' | 'both';
 export type Slot = 0 | 1;
 type Spawn = LevelDef['spawn'];
+/** `pane`: `from` is looked through, from the side `dir` points to, like the opening of a cell seen from above. The mark then stands in `to` only, not where the look ends */
+export interface Echo { from: Box; to: Box; dir: Dir; pane?: boolean }
 type Solution = (bot: import('../sim/bot').Bot) => Generator<void, void, void>;
 /** A chamber for two. Slot 0 made the room, slot 1 came by the link. See docs/COOP.md */
 export interface CoopDef extends LevelDef {
-  coop: { spawns: [Spawn, Spawn]; guns: [Gun, Gun]; /** one scripted playthrough each; they run at the same time in two worlds joined by a slow line */ solutions: [Solution, Solution] };
+  coop: { spawns: [Spawn, Spawn]; guns: [Gun, Gun]; /** one scripted playthrough each; they run at the same time in two worlds joined by a slow line */ solutions: [Solution, Solution];
+    /** pictures of a place that is somewhere else: whoever points into `from` (a socket on a board) marks the same spot of `to` (the plate it stands for) as well, lying flat towards `dir`. Axis by axis, `to` may be flat; the first one that fits counts */ echoes?: Echo[] };
 }
 /** fills in what a chamber for two does not need to say twice */
 export function coopLevel(d: Omit<CoopDef, 'spawn' | 'solution' | 'gun'>): CoopDef {

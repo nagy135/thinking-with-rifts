@@ -20,12 +20,17 @@ export function sheet(cls: string, name: string, title: string | null, form: str
     h('footer', { class: 'foot' }, h('span', { class: 'keys' }, keys), h('span', null, `Orthos Institute, form ${form}`)));
 }
 
-export interface Item { label: string; note?: string; act: () => void; major?: boolean }
+export interface Item { label: string; note?: string; act: () => void; major?: boolean; /** co-op: only while the other one is there, see `needBoth` */ both?: boolean }
+/** switches off what needs two while the other one is away, and hands the keyboard on */
+export function needBoth(el: HTMLElement, s: CoopState): void {
+  let lost = false; for (const b of el.querySelectorAll<HTMLButtonElement>('[data-both]')) if (b.disabled === s.mate) { lost ||= b === document.activeElement; b.disabled = !s.mate; }
+  if (lost) el.querySelector<HTMLElement>('.item:not(:disabled):not([hidden])')?.focus({ preventScroll: true });
+}
 /** guard: ignore clicks for a moment, the player may still be firing when the sheet slides in */
 export function menu(items: Item[], guard = 0): HTMLElement {
   const born = performance.now();
   return h('nav', { class: 'menu' }, items.map(i => {
-    const b = h('button', { type: 'button', class: i.major ? 'item major' : 'item' }, h('span', { class: 'lbl' }, i.label), i.note ? h('span', { class: 'note' }, i.note) : null);
+    const b = h('button', { type: 'button', class: i.major ? 'item major' : 'item', 'data-both': i.both ? '' : null }, h('span', { class: 'lbl' }, i.label), i.note ? h('span', { class: 'note' }, i.note) : null);
     b.addEventListener('click', () => { if (performance.now() - born < guard) return; sound('click'); i.act(); });
     b.addEventListener('pointerenter', () => b.focus({ preventScroll: true }));
     return b;
@@ -170,17 +175,17 @@ export function controls(s: Settings, back: () => void, gun?: Gun): Screen {
   const mouse = (side: 'a' | 'b') => svg(`<svg class="mouse" viewBox="0 0 24 32" role="img" aria-label="${side === 'a' ? 'Left' : 'Right'} mouse button"><path class="m-${side}" d="${side === 'a' ? 'M12 2A10 10 0 0 0 2 12V14H12Z' : 'M12 2A10 10 0 0 1 22 12V14H12Z'}"/><path d="M2 12A10 10 0 0 1 22 12V20A10 10 0 0 1 2 20ZM12 2V14M2 14H22" fill="none"/></svg>`);
   const rows: [string, Node[], string][] = [
     ...(gun === 'none' ? [['Your rift', [], 'None in this chamber. Your partner holds both.']] as [string, Node[], string][] : one ? [['Your rift', [both(gun)], gun === 'a' ? 'Mint, one notch in the rim. Either button. Sticks to bright surfaces only.' : 'Coral, two notches in the rim. Either button. Sticks to bright surfaces only.']] as [string, Node[], string][] : [
-      ['Rift A', [mouse('a')], 'Mint, one notch in the rim. Sticks to bright surfaces only.'],
-      ['Rift B', [mouse('b')], 'Coral, two notches. What goes into one comes out of the other, at the same speed.'],
+      ['Rift A', [mouse('a')], `Mint, one notch in the rim. ${gun ? 'Left button. ' : ''}Sticks to bright surfaces only.`],
+      ['Rift B', [mouse('b')], `Coral, two notches. ${gun ? 'Right button. ' : ''}What goes into one comes out of the other, at the same speed.`],
     ] as [string, Node[], string][]),
     ['Walk', [cap(keyName(k.forward)), cap(keyName(k.left)), cap(keyName(k.back)), cap(keyName(k.right))], 'Feet towards whatever is currently down.'],
     ['Sprint', [cap(keyName(k.sprint))], 'Hold it. Only on the ground: a jump gets no longer.'],
     ['Jump', [cap(keyName(k.jump))], 'About one metre. A cube is just below that.'],
     ['Pick up, press', [cap(keyName(k.use))], 'Cubes, pedestals and the occasional sentry. Press again to let go.'],
-    [one ? 'Close your rift' : 'Close both rifts', [cap(keyName(k.clear))], 'For tidy people.'],
+    ...(gun === 'none' ? [] : [[one ? 'Close your rift' : 'Close both rifts', [cap(keyName(k.clear))], 'For tidy people.']] as [string, Node[], string][]),
     ['Hint', [cap(keyName(k.hint))], gun ? 'Three steps. Each step asks first.' : 'Three steps, then a demonstration. Each step asks first.'],
     ['Point at something', [cap(keyName(k.mark)), wheel()], gun ? 'Your partner sees where.' : 'Only when you play together. The other one sees where.'],
-    ['Restart chamber', [cap(keyName(k.restart))], gun ? 'Everything goes back where it was, including both of you.' : 'Everything goes back where it was, including you.'],
+    ['Restart chamber', [cap(keyName(k.restart))], gun ? 'Hold it for a moment. Everything goes back where it was, including both of you.' : 'Everything goes back where it was, including you.'],
     gun ? ['Menu', [cap('Esc')], 'The chamber goes on. Your partner is still in it.'] : ['Pause', [cap('Esc')], 'The chamber waits. It is good at that.'],
   ];
   const el = sheet('s-mid s-controls', 'Controls', 'Controls', 'K/3', 'Esc to go back',
@@ -242,7 +247,7 @@ export function pause(world: WorldView | null, act: { resume(): void; restart():
 }
 
 /** duo: one result for two, whose buttons move both of them */
-export function results(world: WorldView, hints: number, demo: boolean, best: LevelBest | null, next: LevelDef | null, hasNext: boolean, act: { next(): void; again(): void; quit(): void }, duo?: { lobby(): void; leave(): void }): Screen {
+export function results(world: WorldView, hints: number, demo: boolean, best: LevelBest | null, next: LevelDef | null, hasNext: boolean, act: { next(): void; again(): void; quit(): void }, duo?: { lobby(): void; leave(): void; /** shown while the other one is away */ invite: HTMLElement; now: CoopState }): Screen {
   const { def, stats } = world, par = def.par;
   const over = (v: number, p: number) => Math.log2(Math.max(1, v / Math.max(1, p)));
   const deg = Math.round(clamp(26 * over(stats.time, par.time) + 16 * over(stats.rifts, par.rifts) + hints * 2 + Math.min(6, stats.deaths), 0, 60));
@@ -254,7 +259,7 @@ export function results(world: WorldView, hints: number, demo: boolean, best: Le
       tr('Time', clock(stats.time), clock(par.time), best ? clock(best.time) : 'first run', stats.time, par.time, best?.time),
       tr('Rifts', String(stats.rifts), String(par.rifts), best ? String(best.rifts) : '', stats.rifts, par.rifts, best?.rifts),
       tr(duo ? 'Falls' : 'Deaths', String(stats.deaths), '0', best ? String(best.deaths) : '', stats.deaths, 0, best?.deaths),
-      duo ? null : tr('Hints', demo ? `${hints}, with demonstration` : String(hints), '0', best ? String(best.hints) : '', hints, 0, best?.hints)));
+      tr('Hints', demo ? `${hints}, with demonstration` : String(hints), '0', best ? String(best.hints) : '', hints, 0, best?.hints)));
   const remark = demo ? REMARKS.demo : stats.deaths > 4 ? REMARKS.deaths : deg === 0 ? PLUMB[def.id] ?? REMARKS.plumb : hints ? REMARKS.hints : stats.rifts > par.rifts * 2 ? REMARKS.rifts : deg < 20 ? REMARKS.near : REMARKS.far;
   const state = duo ? h('p', { class: 'pstat', role: 'status' }) : null;
   const el = sheet('s-res', 'Results', null, 'V/7', duo ? hasNext ? 'Either of you may choose, both go' : 'Enter for the lobby' : 'Enter for the next chamber',
@@ -262,13 +267,15 @@ export function results(world: WorldView, hints: number, demo: boolean, best: Le
     h('header', { class: 'ptitle' }, h('h1', { class: def.title.length > 20 ? 'long' : null }, def.title), h('p', null, remark), state),
     dial(deg), table,
     menu(duo ? [
-      hasNext ? { label: 'Next chamber', note: next ? `${two(next.index)}, ${next.title}` : undefined, act: act.next, major: true } : { label: 'Back to the lobby', note: 'that was the last one', act: duo.lobby, major: true },
-      { label: 'Again', act: act.again }, { label: 'Leave', note: 'the room, not only the chamber', act: duo.leave },
+      hasNext ? { label: 'Next chamber', note: next ? `${two(next.index)}, ${next.title}` : undefined, act: act.next, major: true, both: true } : { label: 'Back to the lobby', note: 'that was the last one', act: duo.lobby, major: true },
+      { label: 'Again', act: act.again, both: true }, { label: 'Leave', note: 'the room, not only the chamber', act: duo.leave },
     ] : [
       hasNext ? { label: 'Next chamber', note: next ? `${two(next.index)}, ${next.title}` : undefined, act: act.next, major: true } : { label: 'Finish', act: act.next, major: true },
       { label: 'Run it again', act: act.again }, { label: 'Leave to menu', act: act.quit },
     ], 450));
-  return { el, room: s => { if (state) state.textContent = s.phase === 'lost' ? 'Reconnecting…' : s.mate ? '' : s.left ? 'Your partner has left.' : 'Your partner lost the connection.'; } };
+  const room = (s: CoopState) => { if (!duo || !state) return; state.textContent = s.phase === 'lost' ? 'Reconnecting…' : s.mate ? '' : s.left ? 'Your partner has left. The invite link still works.' : 'Your partner lost the connection.'; duo.invite.hidden = s.mate || s.phase === 'lost'; needBoth(el, s); };
+  if (duo) { const m = el.querySelector('.menu')!; m.insertBefore(duo.invite, m.lastElementChild); room(duo.now); }
+  return { el, room };
 }
 
 export function ending(levels: LevelDef[], p: Progress, quit: () => void, open: () => void): Screen {

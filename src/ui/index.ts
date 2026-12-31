@@ -56,7 +56,10 @@ export const createUi = ((root: HTMLElement, cb: UiCallbacks): UiApi & UiExtras 
   root.replaceChildren(hud.el, lock, stage, hud.subs);
 
   // Everything is sized in rem. Growth is a little slower than the window, so 4K gets more air, not just bigger type.
+  const touch = matchMedia('(hover: none) and (pointer: coarse)').matches;
   const scale = () => {
+    // an invitation is often opened on a phone first: there it is a page to read, not a game
+    if (root.classList.contains('hand')) { document.documentElement.style.fontSize = `${Math.min(innerWidth / 26, innerHeight / (innerWidth > innerHeight ? 29 : 40)).toFixed(2)}px`; return; }
     const k = Math.min(innerWidth / 1280, innerHeight / 720);
     document.documentElement.style.fontSize = `${Math.min(Math.max(16 * Math.pow(k, 0.85), 12), innerWidth / 62, 60).toFixed(2)}px`;
   };
@@ -93,7 +96,7 @@ export const createUi = ((root: HTMLElement, cb: UiCallbacks): UiApi & UiExtras 
   const toLobby = (enter = false) => {
     if (!room) return;
     lobby = C.lobby(room, {
-      play: id => cb.onCoopPlay(id), open: openRoom, join: code => { asked = code; cb.onCoopJoin(code); }, leave: () => cb.onCoopLeave(), enter: () => cb.onCoopEnter(), guest: () => !!asked || room?.slot === 1, code: () => room?.code || asked,
+      play: id => cb.onCoopPlay(id), open: openRoom, join: code => { asked = code; cb.onCoopJoin(code); }, leave: () => cb.onCoopLeave(), enter: () => cb.onCoopEnter(), hand: touch, guest: () => !!asked || room?.slot === 1, code: () => room?.code || asked,
       sub: s => sub(s, () => { if (!lobby || !room) return; lobby.room(room); show(lobby); [...stage.querySelectorAll<HTMLElement>('.plain')].find(b => b.textContent === NAMES[s])?.focus(); }),
       took: f => { if (lobby && shown === lobby) nav.set(lobby.el, lobby.back ?? null, f); },
     });
@@ -145,7 +148,7 @@ export const createUi = ((root: HTMLElement, cb: UiCallbacks): UiApi & UiExtras 
     results(w: WorldView, best: LevelBest | null, hasNext: boolean) {
       world = w; hud.stop(); hints.close(true); go('results'); sound('results');
       const next = (room?.levels ?? levels).find(l => l.index === w.def.index + 1) ?? null;
-      show(S.results(w, hints.used, hints.demo, best, next, hasNext, { next: () => cb.onNext(), again: () => cb.onRestart(), quit: () => cb.onQuitToMenu() }, room ? { lobby: () => cb.onQuitToMenu(), leave: () => cb.onCoopLeave() } : undefined), true);
+      show(S.results(w, room ? (w.stats.hints ?? []).reduce((a, b) => a + b, 0) : hints.used, hints.demo, best, next, hasNext, { next: () => cb.onNext(), again: () => cb.onRestart(), quit: () => cb.onQuitToMenu() }, room ? { lobby: () => cb.onQuitToMenu(), leave: () => cb.onCoopLeave(), invite: C.copyLine(() => room?.link ?? '', 'the chambers wait here'), now: room } : undefined), true);
     },
     arrival(phase, act) {
       if (phase === 'veil' || phase === 'clear') { veil(root, phase === 'veil'); return; }
@@ -161,9 +164,10 @@ export const createUi = ((root: HTMLElement, cb: UiCallbacks): UiApi & UiExtras 
       const end = (enter = false) => show(S.ending(levels, p, () => cb.onQuitToMenu(), () => sub('chambers', () => end())), enter);
       end(true);
     },
-    toast(t) { hud.toast(t); },
+    toast(t, now) { hud.toast(t, now); },
+    restartHold(part) { hud.restart(part); },
     coop(state) {
-      const was = room; room = state; hud.coop(state); hints.coop = !!state; loose.textContent = `The mouse is loose. The chamber ${state ? 'goes on' : 'is waiting'}.`;
+      const was = room; room = state; const hand = touch && state?.phase === 'invited'; if (hand !== root.classList.contains('hand')) { root.classList.toggle('hand', hand); scale(); } hud.coop(state); hints.coop = !!state; loose.textContent = `The mouse is loose. The chamber ${state ? 'goes on' : 'is waiting'}.`;
       if (visible !== 'menu') { if (state) shown?.room?.(state); return; }
       if (!state) { if (was) { lobby = null; home(true); focusItem('Play together'); } }
       else if (!lobby) toLobby(true); else if (shown === lobby) lobby.room(state); // settings may be open over it

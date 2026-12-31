@@ -1,22 +1,25 @@
 // The rules of playing together, one scene each, over a good and a bad line. npx tsx scripts/test-pair.ts [scene ...] [--trace]
 import { Vector3 } from 'three';
 import { ACT1 } from '../src/level/themes';
-import { coopLevel, type CoopDef } from '../src/level/types';
+import { coopLevel, type CoopDef, type Echo } from '../src/level/types';
 import type { Bot } from '../src/sim/bot';
 import { Pair, runPair } from '../src/sim/pair';
 import { overlap } from '../src/sim/rift';
+import type { SimEvent } from '../src/sim/state';
 import { World } from '../src/sim/world';
 
 type G = Generator<void, void, void>; type Two = [(b: Bot) => G, (b: Bot) => G];
 /** two rooms, 4..16 and 20..32 along x, with a glass wall between; pale walls at both ends */
 const room = (id: string, extra: (b: Parameters<CoopDef['build']>[0]) => void, solutions: Two, o: Partial<CoopDef['coop']> & Partial<CoopDef> = {}) => coopLevel({
   id, index: 1, title: id, tagline: '', theme: ACT1, size: [36, 20, 24], hints: ['', '', ''], par: { time: 1, rifts: 1 }, riftGravity: o.riftGravity,
-  coop: { spawns: o.spawns ?? [{ pos: [8, 2, 12], yaw: 0 }, { pos: [28, 2, 12], yaw: 0 }], guns: o.guns ?? ['a', 'b'], solutions },
+  coop: { spawns: o.spawns ?? [{ pos: [8, 2, 12], yaw: 0 }, { pos: [28, 2, 12], yaw: 0 }], guns: o.guns ?? ['a', 'b'], solutions, echoes: o.echoes },
   build(b) { b.carve([4, 2, 4], [16, 12, 20]).carve([20, 2, 4], [32, 12, 20]).paint('+z', [4, 2, 4], [16, 10, 5], 'ceramic').paint('+z', [20, 2, 4], [32, 10, 5], 'ceramic').paint('-z', [20, 2, 19], [32, 10, 20], 'ceramic').paint('+y', [4, 2, 4], [16, 3, 10], 'ceramic'); extra(b); if (!b.entities.some((e) => e.type === 'exit')) b.add({ type: 'exit', id: 'exit', pos: [28, 2, 17], dir: '-z' }); },
 });
 const ok = (b: Bot, x: boolean, what: string) => { if (!x) b.fail(what); }, near = (a: Vector3, p: number[], r: number) => a.distanceTo(new Vector3(...p)) < r;
 /** both worlds of the running scene, the first one's clock (the second one starts late), and how many of their shots fizzled */
 let both: World[] = [], now = 0, fizz = [0, 0];
+/** what was pointed at, as each of the two worlds tells it */
+let marks: Extract<SimEvent, { t: 'mark' }>[][] = [[], []];
 const at = (t: number) => () => now >= t;
 /** the two worlds show the same rifts, and no two on one spot */
 const agree = (b: Bot, what: string) => {
@@ -84,6 +87,18 @@ const scenes: CoopDef[] = [
   room('sill', () => {}, [
     function* (b) { yield* b.until(() => b.ent('exit').t > 0.75, 'open'); yield* b.walk([28, 2, 14.5]); yield* b.walk([28, 2, 15.8], { tol: 0.03 }); yield* b.until(() => b.world.inLift('mate'), 'the other one inside'); ok(b, !b.world.inLift('me'), 'a doorway is not a lift'); yield* b.wait(1); ok(b, !b.world.complete, 'not yet'); yield* b.walk([28, 2, 16.05], { tol: 0.02 }); ok(b, b.world.inLift('me'), 'on the sill counts'); yield* b.until(() => b.world.complete, 'the end', 2); },
     function* (b) { yield* b.until(() => b.ent('exit').t > 0.75, 'open'); yield* b.walk([28.4, 2, 14.5]); yield* b.walk([28.4, 2, 17]); ok(b, b.world.inLift('me') && !b.world.inLift('mate'), 'waiting for the other one'); yield* b.until(() => b.world.complete, 'the end'); }], pair),
+  // a board in each room for a wall in the other one: whoever points at it marks both places, in both worlds. The first box is twice as wide and as high as what it stands for
+  room('echo', () => {}, [0, 1].map((s) => function* (b: Bot): G {
+    const [on, off, there, face] = s ? [[32, 4, 11], [32, 4, 15], [4, 3.5, 6.5], 1] as const : [[4, 5, 17], [4, 5, 12], [32, 5, 7], -1] as const, tell = () => JSON.stringify(marks.map((m) => m.map((e) => [e.by, !!e.echo, ...e.pos.toArray().map((x) => +x.toFixed(3))])));
+    const mine = (w: number) => marks[w].filter((e) => e.by === s), point = function* (at: readonly number[]): G { yield* b.look([...at] as [number, number, number]); b.input.mark = true; yield; b.input.mark = false; yield* b.wait(1); };
+    yield* b.until(() => b.world.coop!.mate.here && now > 1, 'both here'); yield* b.wait(s * 0.4); yield* point(on);
+    for (const w of [0, 1]) { const [m, e] = mine(w); ok(b, mine(w).length === 2 && !m.echo && near(m.pos, [...on], 0.03) && !!e.echo && near(e.pos, [...there], 0.03) && e.normal.x === face, `world ${w}: the mark and its echo, not ${tell()}`); }
+    for (const i of [0, 1]) ok(b, mine(0)[i].pos.distanceTo(mine(1)[i].pos) < 0.002, `one place in both worlds, not ${tell()}`);
+    yield* point(off); for (const w of [0, 1]) ok(b, mine(w).length === 3 && !mine(w)[2].echo, `world ${w}: beside the board no echo, not ${tell()}`);
+    // a pane right in front of the eye: marked is what it stands for, and nothing else. The first one in the list faces the other way
+    const [glance, below] = s ? [[28, 3.6, 4], [7, 2, 14]] as const : [[8, 3.6, 4], [27, 2, 14]] as const; yield* point(glance); for (const w of [0, 1]) ok(b, mine(w).length === 4 && !mine(w)[3].echo && near(mine(w)[3].pos, [...below], 0.03) && mine(w)[3].normal.z === 1, `world ${w}: through the pane, not ${tell()}`);
+    if (s) yield* b.shoot('b', [26, 3.2, 4]); else { yield* b.shoot('a', [10, 3.2, 4]); yield* b.until(() => b.riftOpen('b'), 'coral'); yield* b.enter('a'); } yield* b.exit();
+  }) as Two, { ...pair, spawns: [{ pos: [8, 2, 12], yaw: 0 }, { pos: [28, 2, 12], yaw: 0 }], echoes: [{ from: { min: [31.9, 3, 10], max: [32.1, 5, 14] }, to: { min: [4, 3, 6], max: [4, 4, 8] }, dir: '+x' }, { from: { min: [3.9, 4, 16], max: [4.1, 6, 18] }, to: { min: [32, 4, 6], max: [32, 6, 8] }, dir: '-x' }, ...[[26, 6], [6, 26]].flatMap(([x, to]) => (['-z', '+z'] as const).map((d) => ({ from: { min: [x, 2, 6], max: [x + 4, 6, 6.1] }, to: { min: [to, 2, d === '+z' ? 14 : 8], max: [to + 2, 2, d === '+z' ? 14 : 8] }, dir: d, pane: true }) as Echo))] }),
   // the news of a toppled sentry is lost with the line: the second player says it again once the line is back
   room('guard', (b) => b.add({ type: 'sentry', id: 'g', pos: [28, 2, 6], yaw: 0 }), [
     function* (b) { yield* b.until(() => !b.ent('g').alive, 'toppled here too', 4); yield* b.exit(); },
@@ -91,8 +106,8 @@ const scenes: CoopDef[] = [
 ];
 const args = process.argv.slice(2), trace = args.includes('--trace'), want = args.filter((a) => !a.startsWith('-')); let bad = 0;
 for (const s of scenes) if (!want.length || want.includes(s.id)) for (const [lag, jitter, late] of [[0, 0, 0], [40, 20, 30], [120, 80, 200]]) {
-  let worst = 0, seen: World | null = null; const t0 = performance.now(); both = []; now = 0; fizz = [0, 0];
-  try { const r = await runPair(s, { lag, jitter, late, maxTime: 90, onTick: (w, _, i) => { both[i] = w; if (i === 0) now = w.time; for (const e of w.events) if (e.t === 'shoot' && !e.ok) fizz[i]++; if (i === 0) seen = w; else if (seen && w.coop!.mate.here && !seen.player.dead) { const m = w.coop!.mate, v = seen.player.vel.length(); worst = Math.max(worst, m.pos.distanceTo(seen.player.pos) - v * 0.45 - 0.5 > 8 ? 0 : m.pos.distanceTo(seen.player.pos)); } if (trace) for (const e of w.events) if (!['step', 'mate'].includes(e.t)) console.log(`   ${i} ${w.time.toFixed(2)} ${JSON.stringify(e, (_, v) => typeof v === 'number' ? +v.toFixed(2) : v)}`); } }); console.log(`ok   ${s.id} (${lag}+${jitter} ms) ${r.time.toFixed(1)} s, ${r.kbps.toFixed(0)} kbit/s, partner off by at most ${worst.toFixed(1)} m (${(performance.now() - t0).toFixed(0)} ms)`); }
+  let worst = 0, seen: World | null = null; const t0 = performance.now(); both = []; now = 0; fizz = [0, 0]; marks = [[], []];
+  try { const r = await runPair(s, { lag, jitter, late, maxTime: 90, onTick: (w, _, i) => { both[i] = w; if (i === 0) now = w.time; for (const e of w.events) if (e.t === 'shoot' && !e.ok) fizz[i]++; else if (e.t === 'mark') marks[i].push(e); if (i === 0) seen = w; else if (seen && w.coop!.mate.here && !seen.player.dead) { const m = w.coop!.mate, v = seen.player.vel.length(); worst = Math.max(worst, m.pos.distanceTo(seen.player.pos) - v * 0.45 - 0.5 > 8 ? 0 : m.pos.distanceTo(seen.player.pos)); } if (trace) for (const e of w.events) if (!['step', 'mate'].includes(e.t)) console.log(`   ${i} ${w.time.toFixed(2)} ${JSON.stringify(e, (_, v) => typeof v === 'number' ? +v.toFixed(2) : v)}`); } }); console.log(`ok   ${s.id} (${lag}+${jitter} ms) ${r.time.toFixed(1)} s, ${r.kbps.toFixed(0)} kbit/s, partner off by at most ${worst.toFixed(1)} m (${(performance.now() - t0).toFixed(0)} ms)`); }
   catch (e) { if (s.id === 'both guns' && /both solutions ended/.test((e as Error).message)) { console.log(`ok   ${s.id} (${lag}+${jitter} ms)`); continue; } bad++; console.log(`FAIL ${s.id} (${lag}+${jitter} ms): ${(e as Error).message}`); }
 }
 // the chamber is finished with one of them on the sill: the door does not close on anybody

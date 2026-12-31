@@ -55,9 +55,9 @@ const frag = /* glsl */`
   }`;
 
 interface Mark { pos: Vector3; normal: Vector3; born: number }
-const MAX = 7;
+const MAX = 13;
 export class MateSigns {
-  private g = new InstancedBufferGeometry(); private at: InstancedBufferAttribute[]; private near: Mesh; private far: Mesh; private marks: (Mark | null)[] = [null, null]; private n = 0; private seen = 0; private clear = false; private tick = 0; private shown = 0;
+  private g = new InstancedBufferGeometry(); private at: InstancedBufferAttribute[]; private near: Mesh; private far: Mesh; /** of slot 0 and 1, then the echo of each */ private marks: (Mark | null)[] = [null, null, null, null]; private n = 0; private seen = 0; private clear = false; private tick = 0; private shown = 0;
   constructor(private scene: Scene) {
     this.g.setAttribute('position', new BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); this.g.setIndex([0, 1, 2, 0, 2, 3]);
     this.at = ['aPos', 'aDir', 'aCol'].map((k) => { const a = new InstancedBufferAttribute(new Float32Array(MAX * 4), 4); a.setUsage(DynamicDrawUsage); this.g.setAttribute(k, a); return a; });
@@ -65,14 +65,15 @@ export class MateSigns {
     this.uSeen = uSeen; this.far = make(true); this.near = make(false);
   }
   private uSeen: { value: number };
-  mark(by: Slot, pos: Vector3, normal: Vector3) { this.marks[by] = { pos: pos.clone(), normal: normal.clone().normalize(), born: shared.uTime.value }; }
+  /** a new mark takes the place of the last one and of its echo */
+  mark(by: Slot, pos: Vector3, normal: Vector3, echo = false) { if (!echo) this.marks[by + 2] = null; this.marks[by + (echo ? 2 : 0)] = { pos: pos.clone(), normal: normal.clone().normalize(), born: shared.uTime.value }; }
   private put(kind: number, at: Vector3, d: Vector3, size: number, c: Color, a: number) { const i = this.n++, [P, D, C] = this.at; P.setXYZW(i, at.x, at.y, at.z, kind); D.setXYZW(i, d.x, d.y, d.z, size); C.setXYZW(i, c.r, c.g, c.b, a); }
   private flush() { this.near.visible = this.far.visible = this.n > 0; this.g.instanceCount = this.n; if (this.n) for (const a of this.at) a.needsUpdate = true; }
   update(dt: number, w: WorldView, camera: PerspectiveCamera) {
     this.n = 0; const m = w.mate, t = shared.uTime.value; this.shown += ((m?.here && !m.dead ? 1 : 0) - this.shown) * (1 - Math.exp(-dt * 7));
     if (m && this.shown > 0.01) { over(w, m, p); if (--this.tick < 0) { this.tick = 7; this.clear = this.sight(w, v.setFromMatrixPosition(camera.matrixWorld), p); } this.seen += ((this.clear ? 1 : 0) - this.seen) * (1 - Math.exp(-dt * 6)); this.uSeen.value = this.seen; this.put(2 + m.slot, p, n.copy(m.down).negate(), 0.026, slotColor(m.slot), 0.85 * this.shown); }
-    for (const s of [0, 1] as const) { const k = this.marks[s]; if (!k) continue; const age = t - k.born; if (age < 0 || age >= MARK_T) { this.marks[s] = null; continue; }
-      const c = slotColor(s), a = Math.min(1, age / 0.12) * Math.min(1, (MARK_T - age) / 0.8), beat = Math.exp(-age * 0.9) * Math.sin(age * 7.5), rise = 1 - Math.exp(-age * 9);
+    for (const [i, k] of this.marks.entries()) { if (!k) continue; const age = t - k.born; if (age < 0 || age >= MARK_T) { this.marks[i] = null; continue; }
+      const c = slotColor((i % 2) as Slot), a = Math.min(1, age / 0.12) * Math.min(1, (MARK_T - age) / 0.8) * (i > 1 && m?.slot !== i % 2 ? 0.35 : 1), /* one's own echo is a hint only: through the wall it would pass for a second mark on the board */ beat = Math.exp(-age * 0.9) * Math.sin(age * 7.5), rise = 1 - Math.exp(-age * 9);
       this.put(0, k.pos, k.normal, 0.36 * (1 + 0.13 * beat) * (1.5 - 0.5 * rise), c, a * (0.9 + 0.1 * beat)); this.put(1, k.pos, k.normal, 0.2 + 2.6 * rise, c, a); this.put(4, p.copy(k.pos).addScaledVector(k.normal, 0.42 * rise + 0.03 * beat), k.normal, 0.0165, c, a); }
     this.flush();
   }

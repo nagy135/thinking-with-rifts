@@ -31,7 +31,7 @@ export default coopLevel({
   hints: [
     'The stream only passes your quay on its way to nowhere. But a stream has two ends, and one of you can turn it round.',
     'Whoever travels needs the rift at the end of the glass tube, whoever stays needs the other one: that one has to move while the passenger is inside the tube. Later you change places, and colours.',
-    'Passenger: your rift on the plate at the end of the tube. Pilot: yours on the plate beside the quay, then stand on the floor plate. The passenger steps into the stream and is drawn into the tube. Pilot: move your rift to the plate over the far quay, then step off. For the second trip the one over there does the same with the plate in the ceiling above this quay.',
+    'Coral shoots the plate at the end of the glass tube. Mint shoots the plate beside the quay and stands on the floor plate. Coral steps into the stream and is drawn into the tube. Mint moves the rift to the plate that faces the far quay, then steps off. Second trip: mint shoots the end of the tube, coral the plate in the ceiling above the first quay, and stands on the floor plate over there. Mint steps into the stream, coral moves the rift to the plate that faces the far quay and steps off.',
   ],
   coop: {
     spawns: [{ pos: [17, 10, 47], yaw: 292, pitch: 4 }, { pos: [17, 10, 50.5], yaw: 292, pitch: 4 }], guns: ['a', 'b'],

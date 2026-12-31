@@ -11,7 +11,7 @@ const def = coopLevel({
   hints: [
     'One of you walks where the other one hangs pictures. Every plate listens only to somebody, or something, that falls towards it. Who of you could fall to the ceiling, and who to the wall with the window?',
     'Whoever walks out of a rift stands the way its owner stood. If the owner fired it at the floor under their own feet, you fall towards the place they fired from. And a weight keeps the down of the last hand that held it: pass it on where your two floors meet.',
-    'Ceiling: the one on the wall climbs above the framed patch there and fires down at it, the one on the ground walks in at the low pale wall with a weight. North wall: pass the other weight up at the corner, then the one on the ground stands between the ground patch and the window and fires at it, and the one on the wall walks in through the pale strip.',
+    'Coral steps on the plate on the wall: two weights drop behind the start, for mint. Coral climbs above the framed patch and fires down at it. Mint fires at the low pale wall, walks in with a weight, leaves it on the plate on the ceiling, falls back through the west curtain and lays the other weight into the lit corner. Coral takes it. Mint stands between the ground patch and the window and fires at the patch. Coral fires at the pale strip, walks in and leaves the weight on the plate on the north wall. The curtain again, then the lift.',
   ],
   coop: {
     guns: ['a', 'b'], spawns: [{ pos: [17, 4, 39], yaw: -14 }, { pos: [35, 20, 49], yaw: 0 }],

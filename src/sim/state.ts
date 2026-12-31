@@ -94,7 +94,7 @@ export type SimEvent =
   /** co-op: something the other player did (shoot, jump, land, step, grab, drop, launch, bounce, riftPass, gravity, death, respawn), at `pos` */
   | { t: 'mate'; e: SimEvent; pos: Vector3 }
   /** co-op: one of the two points at something. by = slot */
-  | { t: 'mark'; by: Slot; pos: Vector3; normal: Vector3 };
+  | { t: 'mark'; by: Slot; pos: Vector3; normal: Vector3; /** the same mark once more, at the place the board stands for (`coop.echoes`) */ echo?: boolean };
 
 /** Per-frame/tick input. yaw/pitch deltas are applied immediately. */
 export interface PlayerInput {
@@ -125,7 +125,8 @@ export interface WorldView {
   inLift?(who: 'me' | 'mate'): boolean;
   /** ending: 0 = as always, 1 = nobody holds Down and everything drifts, 2 = the player has chosen a new Down */
   adrift?: 0 | 1 | 2;
-  stats: { time: number; rifts: number; deaths: number };
+  /** co-op: this player's own until the chamber is finished, then the one result for both. `hints`: read by either of them, in each half of the chamber */
+  stats: { time: number; rifts: number; deaths: number; hints?: number[] };
   /** interpolated camera for this frame (handles the eye lagging behind a rift jump) */
   camera(outPos: Vector3, outQuat: Quaternion): void;
   /** maps a point/direction/orientation entering rift `from` to where it leaves the other one */

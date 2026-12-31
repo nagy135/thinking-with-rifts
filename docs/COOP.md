@@ -6,6 +6,8 @@ do they make a door. A chamber may hand the guns out differently (`coop.guns`): 
 ## Rules of a chamber for two
 - Files: `src/level/coop/mNN-name.ts`, `export default coopLevel({...})` (`src/level/types.ts`). Same builder, entities and units as every chamber (docs/SPEC.md). Always the station look.
 - `coop.spawns`: one place each. `coop.guns`: what each may fire. `coop.solutions`: one scripted playthrough each; they run at the same time.
+- `coop.echoes` (only where one sees and the other acts, like the board in m06): `{ from, to, dir }`. Whoever points (Q) into the box `from` marks the same spot of the box `to` as well, for both players. With `pane` the box is looked through instead, from the side of `dir` (the maze seen from the gallery), and only `to` is marked. Every chamber must be solvable by two people who cannot talk.
+- The last hint is the whole order from the first step on, and it names the colours. At most about 540 letters: more runs off a small screen.
 - **The lift needs both.** An `exit` finishes the chamber when both stand in it (2 x 2 m inside, so there is room). One lift for the two, never two lifts.
 - Buttons take either player or a cube. Triggers, sentries and lasers react to either player. Hazards, pads, funnels and plumb fields act on whoever is in them.
 - A null field (`rifts: true`) closes only the rifts the crossing player can fire.
@@ -25,11 +27,18 @@ Each player is simulated at home only, so walking and aiming never wait for the 
 follow from that on both sides. A cube belongs to whoever touched it last. Rifts and cubes carry a running number: the later word wins, and on a tie slot 1. Two rifts
 shot onto one spot at the same moment: slot 0's stays, slot 1's fizzles. The relay (`server/`) only hands frames over.
 
+**One result for both.** Every frame carries what its sender has counted in this world: rifts, falls, seconds, hints. When the chamber is finished slot 0 adds both up, once, and sends that with the end; slot 1 shows exactly this,
+also when it comes back later or loads its page again with the results up. If slot 1's page is loaded again during the chamber, slot 0 keeps what its earlier worlds had counted, and slot 1 takes over slot 0's clock.
+If slot 0's page is loaded again the chamber starts anew for both, and so do rifts, falls and time. A hint read by either is read by both, counts once, and stays read when the unfinished chamber starts again.
+
+The restart key has to be held for 0.7 s with two players (`hold` in `src/game.ts`), a tap only says so. Whoever did not start the chamber again reads that the partner did. In the menu and under the results it stays one click.
+
 ## The line
 `src/net/session.ts` keeps one WebSocket to the relay and comes back by itself; `src/net/together.ts` decides who is where. After every (re)connection both say `hello`: which run of which chamber they are in,
 and which build of the game they run (two builds never play together, the page loads itself again). Slot 0 decides what follows. A world that has been built anew has a new name (`w`), so the other side forgets the old one.
 The chamber runs only while both are in it and the line stands. A reloaded page, a relay that was restarted and a line that only fell silent all lead back to the same place. Leaving frees the place for the next visitor of the
-link; a place whose player merely vanished is kept for a minute (slot 0) or until somebody opens the link (slot 1).
+link; a place whose player merely vanished is kept for a minute (slot 0) or until somebody joins by the link (slot 1).
+The link only shows the invitation. The place is taken when somebody presses Join, so the link can be opened on a phone first and passed on to a computer. Nothing can be started while one of the two is away.
 
 Tests: `scripts/test-relay.ts` (the relay alone), `scripts/test-together.ts` (both pages without a browser, over a real relay), `scripts/test-pair.ts` and `scripts/test-coop.ts` (two worlds over a slow line), `scripts/test-drift.ts` (random play over breaking lines, then both worlds must tell the same story),
 `scripts/duo.ts` (two real browsers; `--url=https://portal.infiniter.tech/` for the real thing).

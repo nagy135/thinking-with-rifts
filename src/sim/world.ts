@@ -1,7 +1,7 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { Matrix4, Quaternion, Vector3 } from 'three';
 import { buildLevel, DIR_VEC, LevelBuilder } from '../level/builder';
-import { RIFTABLE, type Box, type CoopDef, type CubeDef, type DefOf, type Dir, type EntityDef, type Gun, type LevelDef, type Mat, type RiftId, type Slot } from '../level/types';
+import { RIFTABLE, type Box, type CoopDef, type CubeDef, type DefOf, type Dir, type Echo, type EntityDef, type Gun, type LevelDef, type Mat, type RiftId, type Slot, type Vec3 } from '../level/types';
 import { Brush, overlaps } from './geom';
 import { Coop } from './coop';
 import { compile, type Compiled } from './logic';
@@ -56,7 +56,7 @@ export class World implements WorldView {
   readonly entities = new Map<string, EntityState>();
   events: SimEvent[] = [];
   complete = false; adrift: 0 | 1 | 2 = 0;
-  stats = { time: 0, rifts: 0, deaths: 0 };
+  stats: WorldView['stats'] = { time: 0, rifts: 0, deaths: 0 };
   gun: Gun; readonly slot: Slot; /** two players: what joins this world to the other one */ readonly coop: Coop | null = null;
   get mate(): MateState | null { return this.coop?.mate ?? null; }
   readonly phys: RAPIER.World;
@@ -259,7 +259,7 @@ export class World implements WorldView {
     }
   }
   /** both are in the lift (or the one who plays alone) */
-  finish() { this.complete = true; if (this.coop) { this.coop.own = [this.stats.rifts, this.stats.deaths]; this.stats.rifts += this.coop.theirs[0] ?? 0; this.stats.deaths += this.coop.theirs[1] ?? 0; } this.emit({ t: 'complete' }); }
+  finish() { this.complete = true; this.coop?.sum(); this.emit({ t: 'complete' }); }
   inLift(who: 'me' | 'mate') { return !!this.liftOf(who); }
   /** the open lift one of the two stands in; of the other one the newest word counts. Two may stand with one of them on the sill (the door's plane is at 1 m): `stepIn` takes them in before it closes */
   private liftOf(who: 'me' | 'mate'): Ent | null {
@@ -764,10 +764,14 @@ export class World implements WorldView {
   pressed(e: Ent) { const hold = (e.def as DefOf<'pedestal'>).hold; if (hold) e.value = hold; this.setOn(e, true); }
   /** the other one has the cube now */
   letLoose() { const p = this.player; if (!p.holding) return; const e = this.entities.get(p.holding) as Ent; p.holding = null; e.held = false; e.body!.collider(0).setCollisionGroups(groups(G_CUBE, G_STATIC | G_CUBE | G_PLAYER | G_HELD)); this.emit({ t: 'drop', id: e.id }); }
-  /** co-op: show the other one a place. Goes through rifts as the eye does */
+  /** co-op: show the other one a place. Goes through rifts as the eye does. What the level says about boards and panes (`coop.echoes`) is settled here and said to the other one as it is, so both see the same */
   point() {
-    const p = this.player, d = new Vector3(0, 0, -1).applyQuaternion(p.view), h = this.cast(p.eye, d, 200, (s) => s.kind === 'glass' || s.kind === 'grate' || s.owner !== null && s.owner === p.holding, null); if (!h.solid) return;
-    this.emit({ t: 'mark', by: this.slot, pos: h.end.clone(), normal: h.n.clone() });
+    const p = this.player, d = new Vector3(0, 0, -1).applyQuaternion(p.view), all = this.def.coop?.echoes ?? [], panes = all.filter((e) => e.pane), by = this.slot; let seen: [Echo, Vec3] | null = null;
+    const fits = ({ from: { min, max } }: Echo, at: Vec3) => at.every((x, i) => x > min[i] - 0.001 && x < max[i] + 0.001), put = ({ from, to, dir }: Echo, at: Vec3, echo?: boolean) => this.emit({ t: 'mark', by, pos: v3(at.map((x, i) => to.min[i] + (to.max[i] - to.min[i]) * (x - from.min[i]) / (from.max[i] - from.min[i] || 1)) as Vec3), normal: dirVec(dir), echo });
+    const h = this.cast(p.eye, d, 200, (s) => s.kind === 'glass' || s.kind === 'grate' || s.owner !== null && s.owner === p.holding, panes.length ? (o, to, dir) => {
+      for (const e of panes) { if (seen) return; const n = dirVec(e.dir), k = dir.dot(n), s = v3(e.dir[0] === '+' ? e.from.max : e.from.min).sub(o).dot(n) / k; if (k > -1e-4 || s < 0 || s > o.distanceTo(to) + 0.01) continue; const at = o.clone().addScaledVector(dir, s).toArray(); if (fits(e, at)) seen = [e, at]; }
+    } : null); if (seen) { put(...(seen as [Echo, Vec3])); return; } if (!h.solid) return;
+    this.emit({ t: 'mark', by, pos: h.end.clone(), normal: h.n.clone() }); const at = h.end.toArray(), e = all.find((e) => !e.pane && fits(e, at)); if (e) put(e, at, true);
   }
   private release() {
     const p = this.player; if (!p.holding) return; const e = this.entities.get(p.holding) as Ent; p.holding = null; e.held = false; e.stuckT = 0.05;

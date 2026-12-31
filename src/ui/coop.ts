@@ -5,7 +5,7 @@ import type { Gun, LevelDef, Slot } from '../level/types';
 import type { WorldView } from '../sim/state';
 import { clock, h, sound, svg, two } from './dom';
 import { logo } from './logo';
-import { menu, sheet, type Screen } from './screens';
+import { menu, needBoth, sheet, type Screen } from './screens';
 
 /** a round trip slower than this is worth a word, ms */
 export const SLOW = 180;
@@ -26,7 +26,7 @@ export async function copy(text: string): Promise<boolean> {
   t.remove(); had?.focus({ preventScroll: true }); return ok;
 }
 /** menu line that copies the link and says so in its own note */
-const copyLine = (link: () => string, note: string, major = false) => {
+export const copyLine = (link: () => string, note: string, major = false) => {
   let t = 0; const el: HTMLElement = menu([{ label: 'Copy invite link', note, major, act: () => void copy(link()).then(ok => {
     const n = el.querySelector('.note')!; n.textContent = ok ? 'Copied. Now send it' : 'That did not work. Select the link and copy it'; n.classList.toggle('said', ok);
     clearTimeout(t); t = window.setTimeout(() => { n.textContent = note; n.classList.remove('said'); }, 5000);
@@ -35,7 +35,7 @@ const copyLine = (link: () => string, note: string, major = false) => {
 };
 
 /** what the line to the other one is like, in words and in bars */
-const line = (s: CoopState): [bars: number, text: string] => s.phase === 'lost' ? [0, 'Reconnecting…'] : s.arriving ? [0, 'Has opened the link and is reading it'] : !s.mate ? [0, s.phase === 'waiting' ? 'Waiting for the other player' : 'No connection. Their place is kept.']
+const line = (s: CoopState): [bars: number, text: string] => s.phase === 'lost' ? [0, 'Reconnecting…'] : !s.mate ? [0, s.phase === 'waiting' ? 'Waiting for the other player' : 'No connection. Their place is kept.']
   : !s.ping ? [3, 'Connected'] : s.ping < 90 ? [3, `Good connection, ${ms(s.ping)}`] : s.ping <= SLOW ? [2, `Fair connection, ${ms(s.ping)}`] : [1, `Slow connection, ${ms(s.ping)}`];
 
 /** the two places side by side */
@@ -54,7 +54,7 @@ function places(slot: Slot): { el: HTMLElement; set(s: CoopState): void } {
 function grid(s: CoopState, play: (id: string) => void, here?: string): { el: HTMLElement; focus: HTMLElement | null; set(s: CoopState): void } {
   const marks = new Map<string, HTMLElement>();
   const cells = s.levels.map(l => {
-    const mark = h('span', { class: 'best' }), b = h('button', { type: 'button', class: `cell${l.id === here ? ' here' : ''}`, 'aria-current': l.id === here ? 'true' : null },
+    const mark = h('span', { class: 'best' }), b = h('button', { type: 'button', class: `cell${l.id === here ? ' here' : ''}`, 'aria-current': l.id === here ? 'true' : null, 'data-both': '' },
       h('span', { class: 'num' }, two(l.index)), h('span', { class: 'ttl' }, l.title), h('span', { class: 'tag' }, l.id === here ? 'You are here.' : l.tagline), mark);
     b.addEventListener('click', () => { sound('click'); play(l.id); });
     marks.set(l.id, mark); return b;
@@ -86,23 +86,16 @@ const WHY: Record<NonNullable<CoopState['why']>, [string, string]> = {
 export interface Lobby extends Screen { room(s: CoopState): void }
 export interface RoomActs {
   play(id: string): void; open(): void; join(code: string): void; leave(): void; sub(what: 'settings' | 'controls'): void;
-  /** came by a link or a code */ guest(): boolean; /** of this room, or of the one that did not open */ code(): string;
-  /** the invited player is past the door */ enter(): void;
+  /** a phone or a tablet: no keyboard, no mouse */ hand: boolean; /** came by a link or a code */ guest(): boolean; /** of this room, or of the one that did not open */ code(): string;
+  /** the invited player says yes */ enter(): void;
   /** the screen was built anew: hand the keyboard to it */ took(focus: HTMLElement | null): void;
 }
 type Face = 'door' | 'connecting' | 'failed' | 'waiting' | 'together';
 
 export function lobby(first: CoopState, o: RoomActs): Lobby {
   const el = h('div', { class: 'lobby' });
-  let s = first, face: Face | null = null, shown = '', inside = false, ready = false, armed = 0, focus: HTMLElement | null = null, held: HTMLElement | null = null, paint: (() => void) | null = null, body: HTMLElement | null = null;
-  /** nobody has touched this page: no sound and no mouse capture until they do */
-  const idle = () => navigator.userActivation?.hasBeenActive === false;
-  const pick = (): Face => {
-    if (s.phase === 'connecting') return o.guest() && !inside && idle() ? 'door' : 'connecting';
-    if (s.phase === 'together') return o.guest() && !inside && (ready || idle()) ? 'door' : 'together';
-    if (s.phase === 'lost') return face && face !== 'connecting' && face !== 'failed' ? face : s.mate ? 'together' : 'waiting';
-    return s.phase;
-  };
+  let s = first, face: Face | null = null, shown = '', armed = 0, focus: HTMLElement | null = null, held: HTMLElement | null = null, paint: (() => void) | null = null, body: HTMLElement | null = null;
+  const pick = (): Face => s.phase === 'invited' ? 'door' : s.phase === 'lost' ? face && face !== 'connecting' && face !== 'failed' ? face : s.mate ? 'together' : 'waiting' : s.phase;
 
   const leave = h('button', { type: 'button', class: 'backbtn' });
   const calm = () => { clearTimeout(armed); armed = 0; leave.classList.remove('armed'); leave.textContent = face === 'waiting' || face === 'together' ? 'Leave' : 'Back'; };
@@ -120,10 +113,10 @@ export function lobby(first: CoopState, o: RoomActs): Lobby {
 
   const FACES: Record<Face, () => HTMLElement> = {
     door() {
-      const status = h('p', { class: 'door-s', role: 'status' }), go = menu([{ label: 'Join', note: 'best with sound and a mouse', major: true, act: () => { inside = true; update(); } }]);
-      paint = () => { ready ||= s.phase === 'together'; status.hidden = ready; el.querySelector('.keys')!.textContent = ready ? 'Enter to join' : ''; go.hidden = !ready; status.textContent = s.phase === 'lost' ? 'Reconnecting…' : 'Finding the room…'; if (ready && !el.contains(document.activeElement)) { focus = go.firstElementChild as HTMLElement; took(); } };
-      const e = sheet('s-title s-door', 'Invitation', null, 'D/1', 'Enter to join', h('h1', { class: 'logo-wrap' }, logo({ animated: true, line: 300 })),
-        h('div', { class: 'door-t' }, h('p', { class: 'door-h' }, 'You are invited to play.'), h('p', null, what()), h('p', { class: 'door-y' }, rift(s.slot), `You hold ${COLOUR[s.slot]}.`)), h('div', { class: 'door-b' }, status, go));
+      paint = null; const go = o.hand ? menu([{ label: 'Join', note: 'here, all the same', act: () => o.enter() }]) : menu([{ label: 'Join', note: 'on the machine you want to play on', major: true, act: () => o.enter() }]);
+      if (o.hand) go.prepend(copyLine(() => s.link, 'for the computer', true));
+      const e = sheet('s-title s-door', 'Invitation', null, 'D/1', o.hand ? '' : 'Enter to join', h('h1', { class: 'logo-wrap' }, logo({ animated: true, line: 300 })),
+        h('div', { class: 'door-t' }, h('p', { class: 'door-h' }, 'You are invited to play.'), h('p', null, what()), h('p', { class: 'door-y' }, rift(0), rift(1), 'It takes a keyboard, a mouse and both of you.'), o.hand ? h('p', { class: 'door-c' }, 'Open this link on a computer, or choose Play together there and type ', h('b', null, s.code), '.') : null), h('div', { class: 'door-b' }, go));
       focus = go.firstElementChild as HTMLElement; return e;
     },
     connecting() {
@@ -155,8 +148,8 @@ export function lobby(first: CoopState, o: RoomActs): Lobby {
   };
   const took = () => { if (el.isConnected) o.took(focus); };
   const update = () => {
-    const f = pick(); if (f !== 'door' && o.guest()) o.enter();
-    const id = [f, s.slot, s.levels.length, f === 'failed' && s.why].join(), fresh = id !== shown;
+    const f = pick();
+    const id = [f, f === 'door' ? 0 : s.slot, s.levels.length, f === 'failed' && s.why].join(), fresh = id !== shown;
     if (fresh) { const was = face; face = f; shown = id; held = null; const e = FACES[f](); body = e.querySelector('.body'); if (!was) e.classList.add('enter'); el.replaceChildren(e); calm(); }
     paint?.();
     const lost = s.phase === 'lost' && f !== 'door';
@@ -173,29 +166,29 @@ export function lobby(first: CoopState, o: RoomActs): Lobby {
 }
 
 /** from the pause menu: the same ten, while the chamber goes on behind them */
-export function chambers(s: CoopState, play: (id: string) => void, back: () => void, here?: string): Screen {
-  const g = grid(s, play, here), b = h('button', { type: 'button', class: 'backbtn' }, 'Back'); b.addEventListener('click', () => { sound('back'); back(); });
-  const el = sheet('s-wide s-coop', 'Chambers for two', 'Chambers for two', 'D/2', 'Arrows to choose, Enter to go there, Esc to go back', h('p', { class: 'lead' }, 'Both of you go. This run is not kept.'), h('section', { class: 'act' }, h('div'), g.el));
-  el.querySelector('.head')!.prepend(b); return { el, back, focus: g.focus, room: g.set };
+export function chambers(first: CoopState, play: (id: string) => void, back: () => void, here?: string): Screen {
+  const g = grid(first, play, here), said = h('p', { class: 'lead', role: 'status' }), b = h('button', { type: 'button', class: 'backbtn' }, 'Back'); b.addEventListener('click', () => { sound('back'); back(); });
+  const el = sheet('s-wide s-coop', 'Chambers for two', 'Chambers for two', 'D/2', 'Arrows to choose, Enter to go there, Esc to go back', said, h('section', { class: 'act' }, h('div'), g.el));
+  el.querySelector('.head')!.prepend(b); const room = (s: CoopState) => { g.set(s); needBoth(el, s); const t = s.mate ? 'Both of you go. This run is not kept.' : 'Your partner is away. You choose again when both of you are here.'; if (said.textContent !== t) said.textContent = t; };
+  room(first); return { el, back, focus: first.mate ? g.focus : b, room };
 }
 
 export function pause(world: WorldView | null, first: CoopState, act: { resume(): void; restart(): void; open(s: 'chambers' | 'settings' | 'controls'): void; leave(): void }): Screen {
-  let s = first; const d = world?.def, state = h('p', { class: 'pstat', role: 'status' });
-  const set = (n: CoopState) => { s = n; const t = s.phase === 'lost' ? 'Reconnecting…' : s.holding === 'loading' ? 'Your partner is still loading.' : s.left ? 'Your partner has left. The invite link still works.' : s.holding === 'away' || !s.mate ? 'Your partner lost the connection.' : s.ping > SLOW ? `Your partner is on a slow line, ${ms(s.ping)}.` : 'Your partner is here.'; if (state.textContent !== t) state.textContent = t; };
-  set(s);
+  let s = first, el: HTMLElement | null = null; const d = world?.def, state = h('p', { class: 'pstat', role: 'status' });
+  const set = (n: CoopState) => { s = n; const t = s.phase === 'lost' ? 'Reconnecting…' : s.holding === 'loading' ? 'Your partner is still loading.' : s.left ? 'Your partner has left. The invite link still works.' : s.holding === 'away' || !s.mate ? 'Your partner lost the connection.' : s.ping > SLOW ? `Your partner is on a slow line, ${ms(s.ping)}.` : 'Your partner is here.'; if (state.textContent !== t) state.textContent = t; if (el) needBoth(el, n); };
   const m = menu([
-    { label: 'Resume', act: act.resume, major: true }, { label: 'Chambers for two', note: 'both of you go', act: () => act.open('chambers') }, { label: 'Restart chamber', note: 'for both of you', act: act.restart },
+    { label: 'Resume', act: act.resume, major: true }, { label: 'Chambers for two', note: 'both of you go', both: true, act: () => act.open('chambers') }, { label: 'Restart chamber', note: 'for both of you', both: true, act: act.restart },
     { label: 'Settings', act: () => act.open('settings') }, { label: 'Controls', act: () => act.open('controls') }, { label: 'Leave', note: 'your partner stays behind', act: act.leave },
   ]);
   m.insertBefore(copyLine(() => s.link, 'if your partner lost it'), m.children[3]);
-  const el = sheet('s-narrow s-pause s-cpause', 'Menu', null, 'P/6', 'Esc to resume', h('div', { class: 'gut' }, d ? h('span', { class: 'bignum' }, two(d.index)) : null),
+  el = sheet('s-narrow s-pause s-cpause', 'Menu', null, 'P/6', 'Esc to resume', h('div', { class: 'gut' }, d ? h('span', { class: 'bignum' }, two(d.index)) : null),
     h('header', { class: 'ptitle' }, h('h1', null, 'Not paused'), h('p', null, 'The chamber goes on while this is open.'), d && world ? h('p', { class: 'pstat' }, `${d.title}, ${clock(world.stats.time)} on the clock`) : null, state), m);
-  return { el, back: act.resume, room: set };
+  set(s); return { el, back: act.resume, room: set };
 }
 
 /** loading screen: first who holds what, then the rules that are new with two */
 export const coopTips = (def: LevelDef, slot: Slot, mark: string): string[] => {
   const g = (def as Partial<CoopState['levels'][number]>).coop?.guns;
-  return [...(g ? [holds(g[slot], g[1 - slot])] : []), 'One rift is a mark on a wall. Two are a door.', 'Both mouse buttons fire whatever you hold.', `${mark} or the middle mouse button points at something. Your partner sees where.`,
+  return [...(g ? [holds(g[slot], g[1 - slot])] : []), 'One rift is a mark on a wall. Two are a door.', ...(g?.[slot] === 'both' ? ['Left fires mint, right fires coral.'] : g?.[slot] === 'none' ? [] : ['Both mouse buttons fire whatever you hold.']), `${mark} or the middle mouse button points at something. Your partner sees where.`,
     'The lift leaves when both of you stand in it.', 'You cannot take a cube out of your partner’s hands. They can put it down for you.', 'You cannot bump into each other. You can still be in the way.'];
 };

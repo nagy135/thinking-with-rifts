@@ -12,7 +12,7 @@ export default coopLevel({
   hints: [
     'There is one beam in this chamber and it lives in the west. Everything that wants it in the east has to be asked for by both of you.',
     'A lens in the east turns the beam onto the first socket, and that earns the west a lens of its own. The lift wants the ring in the west and the second socket in the east at the same moment, from the same beam. So the beam has to go through the ring first and through the door afterwards.',
-    'West: set the lens into the beam and turn it north, through the ring. The beam now ends on the white face of the north wall: move the rift there. East: the second socket hides behind the machine house. Put the rift on the white face of the north wall, set the lens where the beam comes down, north of the house, and turn it to the socket.',
+    'Mint shoots the white face the beam ends on, coral the one on the other side of that wall. Coral sets the lens into the beam and turns it south, to socket I. That drops a lens for mint: into the beam with it, turned north, through the ring. Mint moves the rift to the north wall, where the beam ends now, coral to the white face of the north wall in the east. Coral sets the lens where the beam comes down, north of the machine house, and turns it west, to socket II. Then both go up to the lift.',
   ],
   build(b) {
     b.carve([4, F, 4], [70, 24, 56], { floor: 'graphite', walls: 'graphite', ceil: 'graphite' });

@@ -1,4 +1,4 @@
-import { coopLevel, type Vec3 } from '../types';
+import { coopLevel, type Echo, type Vec3 } from '../types';
 import type { LevelBuilder } from '../builder';
 import type { Bot } from '../../sim/bot';
 import { ACT3 } from '../themes';
@@ -34,12 +34,15 @@ export default coopLevel({
   id: 'm06', index: 6, title: 'Blind Side', tagline: 'Please describe what you see to somebody who does not believe you.',
   theme: ACT3, size: [64, 34, 80], par: { time: 100, rifts: 7 },
   hints: [
-    'One of you has six plates that look alike. The other one has a wall that says what they are for. Neither is of any use without the other, and without talking.',
-    'The light goes in through coral and comes out of whichever plate mint is on. Three lines on the board end at the locks 1, 2 and 3, the others put everything back. Count from the left. Behind the gates it is the other one who sees.',
-    'Plates from the left, as one faces them: the third, the first, the sixth. Then through the maze: right hand opening, left, right, left, straight on, right to the pale panel at the end. The one in the gallery opens the other rift in the closed cell below.',
+    'One of you has six plates that look alike. The other one has a wall that says what they are for. Neither is of any use without the other. No need to talk: whoever sees the wall can point at it, with {mark}.',
+    'The light goes in through coral and comes out of whichever plate mint is on. Three lines on the board end at the locks 1, 2 and 3, the others put everything back. When coral points at a socket on the board, the mark also appears on the plate it belongs to. Behind the gates it is mint who sees, from the gallery, and mint who points.',
+    'Coral shoots the white plate the beam ends on, then points at the sockets, from the left: the third, the first, the sixth. Mint shoots the plate with the mark, each time. Mint goes up to the gallery, coral into the maze: first opening on the right, then left, right, left, straight on, right to the pale panel at the end. Coral shoots that panel, mint the white wall in the closed cell below. Coral walks through and presses the pedestal.',
   ],
   coop: {
     spawns: [{ pos: [17, 8, 27], yaw: 74, pitch: 8 }, { pos: [47, 8, 27], yaw: 78, pitch: 8 }], guns: ['a', 'b'],
+    // a socket on the board is the plate at the same z in the blind room: pointing at the one marks the other. And whoever points into a cell of the maze from above means that cell, not the next one seen through its door
+    echoes: [...ROW.map((z) => ({ from: { min: [25.9, Y - 1, z - 1], max: [26.5, Y + 1, z + 1] }, to: { min: [6.1, Y - 0.7, z - 0.7], max: [6.1, Y + 0.7, z + 0.7] }, dir: '+x' })),
+      ...ROOMS.map(([i, j]) => ({ from: { min: [cx(i) - 0.5, 10.9, cz(j) - 0.5], max: [cx(i) + 3.5, 11.05, cz(j) + 3.5] }, to: { min: [cx(i) + 0.6, 8, cz(j) + 0.6], max: [cx(i) + 2.4, 8, cz(j) + 2.4] }, dir: '+y', pane: true }))] as Echo[],
     solutions: [
       function* (b) {
         yield* b.land(); yield* b.until(() => b.riftOpen('b', FEED), 'light', 20); yield* b.walk([17, 8, 22]);

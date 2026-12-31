@@ -12,6 +12,8 @@ export class Hints {
   readonly el = h('div', { class: 'hang hints', hidden: true });
   /** tiers read in this chamber so far; a demonstration counts as one more */
   private counts = [0, 0]; demo = false;
+  /** two players: what either of them has read. It stays when the chamber starts again, and with it the partner's part when their page is loaded again */
+  private both = [0, 0];
   /** 0 = the chamber's hints, 1 = those for its second half */
   private part: 0 | 1 = 0;
   /** the demonstration restarts the chamber: that one start must not reset the count */
@@ -28,11 +30,11 @@ export class Hints {
   get used(): number { return this.counts[0] + this.counts[1]; }
 
   start(def: LevelDef, keep: boolean): void {
-    if (!keep && !(this.carry && this.def?.id === def.id)) { this.counts = [0, 0]; this.demo = false; }
+    if (!keep && !(this.carry && this.def?.id === def.id)) { this.counts = [0, 0]; this.both = [0, 0]; this.demo = false; }
     this.carry = false; this.part = 0;
     this.def = def; this.close(true);
   }
-  private get tiers(): string[] { return (this.part ? this.def?.hintsLater?.hints : this.def?.hints) ?? []; }
+  private get tiers(): string[] { return (this.part ? this.def?.hintsLater?.hints : this.def?.hints)?.map(t => t.replace('{mark}', keyName(this.s.keys.mark))) ?? []; }
   private get read(): number { return Math.min(this.counts[this.part], this.tiers.length); }
 
   press(): void {
@@ -73,6 +75,7 @@ export class Hints {
     this.open = this.armed = false;
   }
   update(dt: number, w: WorldView | null): void {
+    const s = w?.stats; if (s?.hints && !w!.complete) this.both = s.hints = s.hints.map((n, i) => Math.max(n, this.counts[i], this.both[i]));
     const later = this.def?.hintsLater, part = later && w?.entities.get(later.when)?.on ? 1 : 0;
     if (part !== this.part) { this.part = part; if (this.open) this.close(); }
     if (this.open && !this.armed && this.left < READ - CALM) this.el.classList.add('calm');

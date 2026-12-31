@@ -45,7 +45,7 @@ export class Game {
     this.view = new GameView(canvas);
     this.ui = createUi(uiRoot, {
       onPlay: (i) => this.enter(i), onArrival: () => void this.arrive(), onResume: () => this.resume(), onRestart: () => this.again(), onQuitToMenu: () => { if (this.pair) this.pair.toLobby(); else this.menu(); },
-      onCoopOpen: () => this.room(), onCoopJoin: (code) => this.room(code), onCoopPlay: (id) => { void this.audio.unlock(); this.lock(); this.pair?.play(id); }, onCoopLeave: () => this.alone(), onCoopEnter: () => this.pair?.come(),
+      onCoopOpen: () => this.room(), onCoopJoin: (code) => this.room(code), onCoopPlay: (id) => { if (!this.pair?.both) return; void this.audio.unlock(); this.lock(); this.pair.play(id); }, onCoopLeave: () => this.alone(), onCoopEnter: () => this.pair?.come(),
       onNext: () => { if (this.pair) this.pair.next(); else if (this.index < LEVELS.length) this.enter(this.index + 1); else void this.ending(); }, onSettings: (s) => this.settings(s), onDemo: () => void this.demo(),
     });
     uiRoot.addEventListener('twr:sound', (e) => { const n = (e as CustomEvent).detail; if (n !== 'results') { void this.audio.unlock(); this.audio.ui(n); } });
@@ -56,16 +56,16 @@ export class Game {
     addEventListener('pointerdown', () => { if (this.mode === 'menu') this.greet(); }, { once: true });
     const l = params.get('level'); if (l) { const i = (LEVELS.find((x) => x.id === l) ?? LEVELS.find((x) => String(x.index) === l))?.index; if (i) { await this.play(i); return; } }
     // an invitation in the address, or a room this tab was in before it was loaded again
-    const code = /^[a-z0-9]{6}$/i.exec(params.get('join')?.trim() ?? '')?.[0].toUpperCase(); if (code) this.room(code); else if (Session.kept()) this.room(undefined, true);
+    const code = /^[a-z0-9]{6}$/i.exec(params.get('join')?.trim() ?? '')?.[0].toUpperCase(); if (code) this.room(code, false, true); else if (Session.kept()) this.room(undefined, true);
   }
 
   // ---------------------------------------------------------------- two players
   private pair: Together | null = null;
   /** in a chamber with somebody: it never stops, whatever this player's screen shows */
   private get duo() { return this.pair?.inChamber ? this.pair : null; }
-  private room(code?: string, back = false) {
+  private room(code?: string, back = false, ask = false) {
     this.pair?.leave(); const p: { it?: Together } = {}, mine = () => !p.it || this.pair === p.it;
-    this.pair = p.it = new Together(COOP, { load: (def, slot) => { if (mine()) void this.play(def.index, undefined, { def, slot }); }, lobby: () => { if (mine()) this.menu(); }, show: (s) => { if (s?.why === 'version' && this.renew()) return; if (mine() || !s) this.ui.coop(s); if (s?.code) this.unlink(); } }, code, back);
+    this.pair = p.it = new Together(COOP, { load: (def, slot, again) => { if (mine()) void this.play(def.index, undefined, { def, slot, again }); }, lobby: () => { if (mine()) this.menu(); }, show: (s) => { if (s?.why === 'version' && this.renew()) return; if (mine() || !s) this.ui.coop(s); if (s?.code && s.phase !== 'invited') this.unlink(); } }, code, back, ask);
     this.pair.onBeat = () => this.unseen();
   }
   /** the invitation has been used: loading the page again must bring back this place, not take a new one */
@@ -74,6 +74,11 @@ export class Game {
   private renew() { try { if (Date.now() - Number(sessionStorage.getItem('twr.renewed') ?? 0) < 60000) return false; sessionStorage.setItem('twr.renewed', String(Date.now())); } catch { return false; } location.reload(); return true; }
   private alone() { const p = this.pair; this.pair = null; p?.leave(); this.unlink(); if (this.mode !== 'menu') this.menu(); }
   private again() { if (this.duo) this.duo.again(); else void this.play(this.index); }
+  /** two players: one press of the restart key must not take the chamber from both, so it is held for a moment */
+  private held = 0;
+  private hold(dt: number, may: boolean) {
+    const key = this.ui.settings.keys.restart, on = may && this.keys.has(key); if (!on && !this.held) return; this.held = on ? this.held + dt : 0; this.ui.restartHold(Math.min(1, this.held / 0.7)); if (this.held >= 0.7) { this.held = 0; this.keys.delete(key); this.again(); }
+  }
   /** no pictures are asked for: the tab is hidden. The other player goes on, so this one's world does too */
   private unseen() { const t = performance.now(); if (!this.duo || (this.mode !== 'play' && this.mode !== 'pause') || !document.hidden && t - this.last < 200) return; const dt = Math.min(0.1, (t - this.last) / 1000); this.last = t; this.advance(dt, false); }
   /** the level in the chosen style; ?style= overrides the setting */
@@ -143,7 +148,7 @@ export class Game {
       const f = this.outside = new Arrival(this.view, reduced() || this.ui.settings.motion === 0, 'ending'); f.aside(); this.view.unload(); await f.prepare(); if (this.outside !== f) return; f.go(); await wait(0.1); if (this.outside === f) this.ui.arrival('clear');
     } catch (e) { console.error(e); if (live()) this.inside(); }
   }
-  async play(index: number, flight?: Promise<void>, pair?: { def: LevelDef; slot: Slot }) {
+  async play(index: number, flight?: Promise<void>, pair?: { def: LevelDef; slot: Slot; again: boolean }) {
     this.inside();
     const def = pair?.def ?? LEVELS.find((l) => l.index === index); if (!def) return; const token = ++this.token; this.index = index; this.demoing = false; this.driver = null; void this.audio.unlock();
     const quiet = () => { this.mode = 'loading'; this.hush(); this.audio.menuMusic(false); this.audio.stopLevel(); }; let far: [number, string] = [0, 'opening the chamber'], ready = false;
@@ -153,7 +158,7 @@ export class Game {
     this.pacer.late = 0; // the hitches of loading are no load
     if (this.pacer.interval < 1 / 100) this.view.scaler.scale = Math.min(this.view.scaler.scale, 0.85); // a fast screen: start with room to spare, the scaler adds pixels once it has seen that they fit
     w.drain(); this.view.hideTool = false; this.mode = 'play'; this.acc = 0; this.stuckT = 0; this.stuckN = 0; this.quiet = 0; this.flingT = -60; this.gravT = -45; this.plumbT = -60; this.lost = this.restored = this.taught = false; this.riding = 0; this.signed = null; this.fizz = 0; this.sysAt = 70 + Math.random() * 60; this.still(); this.pulse = { a: false, b: false, use: false, clear: false, jump: false, mark: false }; this.keys.clear(); this.look = [0, 0];
-    this.ui.startLevel(w); this.audio.startLevel(w); this.say(`${def.id}_sys`, 3); this.say(`${def.id}_intro`, 3);
+    this.ui.startLevel(w); if (pair?.again) this.ui.toast('Your partner started the chamber again.', true); this.audio.startLevel(w); this.say(`${def.id}_sys`, 3); this.say(`${def.id}_intro`, 3);
     if (!document.hasFocus() && !params.has('nolock')) this.pause();
   }
 
@@ -161,7 +166,7 @@ export class Game {
   private pause() { if (this.mode !== 'play') return; this.mode = 'pause'; this.awake = 1; this.ui.pause(true); document.exitPointerLock?.(); }
   /** the moment a chamber is done it counts, even for someone who leaves during the ride. A demonstration only opens the next one */
   private signOff(w: World) {
-    if (this.duo) { this.signed = { old: null }; this.duo.finished(w.def.id); return; } const def = w.def, old = this.progress.best[def.id] ?? null, r = (x: number) => Math.round(x * 10) / 10; this.signed = { old }; if (god && def.index > this.progress.unlocked) return; this.progress.unlocked = Math.max(this.progress.unlocked, Math.min(LEVELS.length, def.index + 1)); if (this.demoing) { this.save(); return; }
+    const r = (x: number) => Math.round(x * 10) / 10; if (this.duo) { const s = w.stats; this.signed = { old: this.duo.finished(w.def.id, { time: r(s.time), rifts: s.rifts, deaths: s.deaths, hints: (s.hints ?? []).reduce((a, b) => a + b, 0) }) }; return; } const def = w.def, old = this.progress.best[def.id] ?? null; this.signed = { old }; if (god && def.index > this.progress.unlocked) return; this.progress.unlocked = Math.max(this.progress.unlocked, Math.min(LEVELS.length, def.index + 1)); if (this.demoing) { this.save(); return; }
     const now: LevelBest = { time: r(w.stats.time), rifts: w.stats.rifts, hints: this.ui.hintsUsed, deaths: w.stats.deaths };
     this.progress.best[def.id] = old ? { time: Math.min(old.time, now.time), rifts: Math.min(old.rifts, now.rifts), hints: Math.min(old.hints, now.hints), deaths: Math.min(old.deaths, now.deaths) } : now; this.save();
   }
@@ -246,7 +251,7 @@ export class Game {
       if (this.mode === 'finale' && e.code === 'Escape') { this.menu(); return; }
       if (e.repeat) return; if (this.demoing && this.mode === 'play' && e.code !== 'Escape' && !e.metaKey) { this.takeOver(); return; } this.keys.add(e.code);
       if (this.mode === 'play') {
-        if (e.code === k.use) this.pulse.use = true; else if (e.code === k.clear) this.pulse.clear = true; else if (e.code === k.jump) this.pulse.jump = true; else if (e.code === k.hint) { this.ui.hint(); if (!this.demoing && this.quiet > 6) this.say(pick('hint')); } else if (e.code === k.mark && this.duo) this.pulse.mark = true; else if (e.code === k.restart) this.again(); else if (e.code === 'Escape' || e.code === 'KeyP') this.pause();
+        if (e.code === k.use) this.pulse.use = true; else if (e.code === k.clear) this.pulse.clear = true; else if (e.code === k.jump) this.pulse.jump = true; else if (e.code === k.hint) { this.ui.hint(); if (!this.demoing && this.quiet > 6) this.say(pick('hint')); } else if (e.code === k.mark && this.duo) this.pulse.mark = true; else if (e.code === k.restart) { if (!this.duo) this.again(); else if (this.duo.both) this.ui.restartHold(0.01); } else if (e.code === 'Escape' || e.code === 'KeyP') this.pause();
       }
     });
     addEventListener('keyup', (e) => { if (e.code.startsWith('Meta')) this.keys.clear(); else this.keys.delete(e.code); }); // macOS sends no keyup for keys let go while Cmd is down
@@ -295,7 +300,7 @@ export class Game {
     } else if (w && this.mode === 'pause') { w.alpha = 1; if (this.awake > 0) { this.awake -= dt; this.view.render(dt); } } // the picture stands still: drawing it again and again only heats the machine
     else if (w && this.mode === 'results') { w.alpha = 1; duo?.send(); w.faceDoor(1 - Math.exp(-dt * 2.4)); this.view.render(dt); }
     else if (w && this.mode === 'menu') { this.acc = Math.min(this.acc + dt, 0.05); while (this.acc >= TICK) { this.acc -= TICK; w.step(noInput()); } w.alpha = this.acc / TICK; w.drain(); this.view.render(dt); }
-    this.ui.update(dt);
+    if (duo) this.hold(dt, duo.both && this.mode === 'play' && !w?.complete); this.ui.update(dt);
   }
   onFrame: ((dt: number, w: World) => void) | null = null;
   /** test hook: let the level's scripted solution drive the player in the real game */

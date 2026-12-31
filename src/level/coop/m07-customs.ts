@@ -29,7 +29,7 @@ export default coopLevel({
   hints: [
     'The curtains in the gates take every cube, and of the rifts only the one that belongs to whoever walks through. The other one never notices.',
     'First: one goes ahead with empty hands and opens the way for the one with the cube. Later the plate over the far loft can only be seen from the gallery, and the lid of the shaft closes your own rift, not that of the other one.',
-    'One stands on the gallery and opens a rift over the far loft, through the slot above the gate, and then stays put. The other one jumps into the shaft with the cube and only then shoots the floor underfoot. Set the cube on the plate up there; the one on the gallery walks to the lift.',
+    'Coral walks through the gate with empty hands and shoots the high white wall above the plate. Mint shoots the white wall behind the start, takes the cube, walks in and puts it on the plate: a new cube falls. Mint climbs to the gallery, shoots the plate over the far loft, through the slot above the gate, and stays there. Coral jumps into the shaft with the new cube and only then shoots the floor underfoot. Set the cube on the plate up there, then both walk to the lift.',
   ],
   coop: {
     spawns: [{ pos: [9, 8, 24.4], yaw: 270, pitch: 3 }, { pos: [9, 8, 27.6], yaw: 270, pitch: 3 }], guns: ['a', 'b'],

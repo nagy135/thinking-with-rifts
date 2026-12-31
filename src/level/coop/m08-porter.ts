@@ -13,7 +13,7 @@ const def = coopLevel({
   hints: [
     'The one in the cab opens every door, the one outside does all the walking. Say where you want to go before you ask how. What stands on the lower dock across the hall, and what lies next to where the porter started?',
     'A tilted plate throws whoever falls into the patch below it. From the ledge the fall is good for the lower dock. The cube there belongs on the plate at the start, and that opens the roof: a fall that never ends gets faster and faster.',
-    'Porter: ledge, then the hole in it. Operator: one rift on the ground under the hole, one on the tilted plate. Bring the cube back through the ground patch to the plate at the start. Then join the ground patch to the roof above it, let the porter fall round a few times, and move the roof\'s rift to the tilted plate while they fall. The lever on the upper dock lets the operator out.',
+    'The operator has both rifts, left button mint, right button coral, the porter none. Mint on the white wall at the start, coral above the ledge: the porter walks up. Mint on the ground under the hole, coral on the tilted plate: the porter drops in and finds the cube. Coral to the wall at the start: the cube comes back through the ground patch, onto the plate. Coral to the roof above the hole: the porter falls round and round. Then coral to the tilted plate. The lever up there frees the operator: mint on the white wall near it, coral in the cab.',
   ],
   coop: {
     guns: ['both', 'none'], spawns: [{ pos: [28.6, 27, 28.8], yaw: 24, pitch: -30 }, { pos: [18, 8, 9], yaw: 206, pitch: 16 }],

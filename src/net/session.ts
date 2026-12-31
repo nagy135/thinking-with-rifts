@@ -3,7 +3,8 @@ import type { Slot } from '../level/types';
 import { PROTOCOL, RELAYED, type FromRelay, type ToMate, type ToRelay } from './protocol';
 
 export type Why = 'unknown' | 'full' | 'version' | 'busy' | 'offline' | 'replaced';
-export type Phase = 'connecting' | 'waiting' | 'together' | 'lost' | 'failed';
+/** invited = came by a link and has not said yes: no place is taken yet */
+export type Phase = 'invited' | 'connecting' | 'waiting' | 'together' | 'lost' | 'failed';
 interface Place { code: string; slot: Slot; key: string }
 
 const KEEP = 'twr.room', local = ['localhost', '127.0.0.1'].includes(location.hostname);
@@ -22,7 +23,7 @@ export class Session {
   /** the place this tab had before it was loaded again */
   static kept = kept;
   open() { this.connect({ t: 'create', v: PROTOCOL }); }
-  join(code: string) { const p = kept(); this.connect(p?.code === code ? { t: 'back', v: PROTOCOL, ...p } : { t: 'join', v: PROTOCOL, code }); }
+  join(code: string) { this.phase = 'connecting'; const p = kept(); this.connect(p?.code === code ? { t: 'back', v: PROTOCOL, ...p } : { t: 'join', v: PROTOCOL, code }); }
   resume(p: Place) { this.place = p; this.connect({ t: 'back', v: PROTOCOL, ...p }); }
 
   private set(phase: Phase, why?: Why) { this.phase = phase; this.why = why; this.on.change(); }

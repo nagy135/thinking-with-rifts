@@ -82,18 +82,18 @@ export interface UiCallbacks {
   onDemo(): void;
   /** co-op: open a room; join one by its code; play a chamber (both go there); leave the room */
   onCoopOpen(): void; onCoopJoin(code: string): void; onCoopPlay(id: string): void; onCoopLeave(): void;
-  /** co-op: the invited player has read the invitation and comes in. May be called again */
+  /** co-op: the invited player has read the invitation and comes in */
   onCoopEnter(): void;
 }
 /** co-op: what the lobby and the HUD show. The glue hands over a new object whenever something changes */
 export interface CoopState {
-  phase: 'connecting' | 'waiting' | 'together' | 'lost' | 'failed';   // waiting = room open, nobody else yet; lost = we are reconnecting; failed = see `why`
+  phase: 'invited' | 'connecting' | 'waiting' | 'together' | 'lost' | 'failed';   // invited = came by a link, has not said yes; waiting = room open, nobody else yet; lost = we are reconnecting; failed = see `why`
   slot: Slot; code: string; /** the invite link */ link: string;
   /** is the other one connected */ mate: boolean;
   /** round trip to the other one, ms; 0 = unknown */ ping: number;
   /** replaced = this place was opened in another tab */ why?: 'unknown' | 'full' | 'version' | 'busy' | 'offline' | 'replaced';
   levels: CoopDef[]; /** ids of chambers finished together, on this machine */ done: string[];
-  /** waiting: the other one has opened the link and is reading */ arriving?: boolean; /** the other one left for good */ left?: boolean;
+  /** the other one left for good */ left?: boolean;
   /** the other one is still loading, or has not come back: the chamber waits */ holding?: 'loading' | 'away';
 }
 export interface Settings {
@@ -120,7 +120,9 @@ export interface UiApi {
   ending(progress: Progress): void;
   /** the last scene: nothing on screen but subtitles and, if given, one line of instruction */
   finale(prompt: string | null): void;
-  toast(text: string): void;
+  toast(text: string, /** without waiting for the chamber's card */ now?: boolean): void;
+  /** co-op: how long the restart key has been held, 0..1 of what it takes */
+  restartHold(part: number): void;
   /** co-op: null = playing alone. Outside a chamber this shows the lobby; inside one it only updates HUD and pause menu */
   coop(state: CoopState | null): void;
   readonly visible: 'menu' | 'loading' | 'game' | 'pause' | 'results' | 'ending';

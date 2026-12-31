@@ -206,7 +206,7 @@ export class GameView implements View {
       else if (e.t === 'launch' && e.who === 'player') this.trauma = Math.max(this.trauma, 0.55);
       else if (e.t === 'bounce' && e.who === 'player') this.trauma = Math.max(this.trauma, 0.4);
       else if (e.t === 'hurt') this.trauma = Math.max(this.trauma, 0.5);
-      else if (e.t === 'mark') s.signs?.mark(e.by, e.pos, e.normal);
+      else if (e.t === 'mark') s.signs?.mark(e.by, e.pos, e.normal, e.echo);
     }
   }
 

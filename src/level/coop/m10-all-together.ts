@@ -11,7 +11,7 @@ const def = coopLevel({
   hints: [
     'The way over is one machine in three steps: a bridge for the one, a stream for the other, a fall for both. Look where each beam ends, and who of you can reach that place with a rift.',
     'The gate behind the start gives back whatever goes in at the other end. First the bridge, while one of you stays on the plate. Then the stream from the tower. In the tower both plates open the shaft, and the same stream comes up through its floor.',
-    'Mint on the gate, coral where the bridge ends; cross, start the stream, coral where the stream ends. Step on both plates in the tower, mint on the floor of the shaft, ride up. From the prow put coral on the tilted plate below, then both jump down the shaft. On the crown stand on both plates at the same time.',
+    'Mint stands on the plate and shoots the gate, coral shoots the white wall where the bridge ends and crosses. Over there coral starts the stream at the pedestal and shoots the white wall where it ends: mint steps in and follows. One plate each in the tower, then mint shoots the floor of the shaft, and both ride up. From the prow coral shoots the tilted plate below, then both jump down the shaft. On the crown stand on both plates at the same time, and the lift opens.',
   ],
   coop: {
     guns: ['a', 'b'], spawns: [{ pos: [11, 14, 67.5], yaw: 340, pitch: 2 }, { pos: [14, 14, 68.5], yaw: 336, pitch: 2 }],

@@ -27,13 +27,13 @@ export class Coop {
   private lag = NaN; private offs: number[] = []; private hops = 0; private heard = -1;
   /** the end has been told: afterwards the clock stands still, so it must not wait for the next frame */
   private over = false;
-  /** the other one's shots and falls, for the results */
-  theirs = [0, 0];
-  /** this player's own part, kept when the results add both up */
-  own: number[] | null = null;
+  /** what the other one has counted in the world it plays now, and in those it played before its page was loaded again */
+  private theirs = [0, 0]; private past = [0, 0];
+  /** slot 0, once the chamber is finished: the one result, see `sum` */
+  private result: number[] | null = null;
 
   constructor(private w: World, readonly slot: Slot) {
-    this.over = slot === 1;
+    this.over = slot === 1; w.stats.hints = [0, 0];
     const s = w.def.coop!.spawns[1 - slot], pos = v3(s.pos); pos.y += PLAYER_H / 2 + 0.01; const view = new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), s.yaw * Math.PI / 180);
     this.mate = { slot: (1 - slot) as Slot, here: false, h: PLAYER_H, pos, prevPos: pos.clone(), vel: new Vector3(), down: new Vector3(0, -1, 0), yaw: s.yaw * Math.PI / 180, pitch: 0, view, eye: pos.clone(), onGround: true, health: 1, dead: false, holding: null, useTarget: null, inFunnel: false, aimOk: false, aim: { a: 'wall', b: 'wall' } };
   }
@@ -103,15 +103,21 @@ export class Coop {
 
   /** the other one's world has been built anew: its clock starts at 0 and it knows nothing. Slot 0 takes over the cubes it answered for */
   renewed() {
-    this.heard = -1; this.track.poses.length = 0; this.track.seenHops = -1; this.offs.length = 0; this.lag = NaN; this.due.length = 0; this.mate.here = false; this.mate.holding = null;
+    this.past = this.past.map((n, i) => n + this.theirs[i]); this.theirs = [0, 0]; this.heard = -1; this.track.poses.length = 0; this.track.seenHops = -1; this.offs.length = 0; this.lag = NaN; this.due.length = 0; this.mate.here = false; this.mate.holding = null;
     for (const { e, k } of this.cubes) { k.poses.length = 0; k.seenHops = -1; if (this.slot === 0 && !this.mine(e)) this.claim(e); } this.resync();
   }
+
+  /** what has been counted so far, as it goes over the line: rifts, falls, seconds, hints read in each half */
+  private count() { const s = this.w.stats; return [s.rifts, s.deaths, r3(s.time), ...s.hints!]; }
+  /** One result for two. Slot 0 adds both up when the chamber is finished, and from then on nothing changes it; slot 1 shows what it is told, whenever it hears of it */
+  sum() { if (this.slot || this.result) return; const n = this.count(); for (const i of [0, 1]) n[i] = Math.max(0, n[i] + this.past[i] + this.theirs[i]); this.settle(this.result = n); }
+  private settle([rifts, deaths, time, ...hints]: number[]) { this.w.stats = { rifts, deaths, time, hints }; }
 
   /** the next frame for the other one, or null if it is not time yet. Call it once per picture */
   send(): Frame | null {
     const w = this.w, t = w.time; if (t - this.last < (this.urgent ? TICK * 1.5 : RATE) - 1e-6 && !(w.complete && !this.over)) return null; const all = t - this.lastAll > 1; this.last = t; this.urgent = false; if (all) this.lastAll = t;
     const p = w.player, q = p.view, g = p.onGround ? w.ridden() : null, pos = g ? p.pos.clone().sub(g.pos) : p.pos;
-    const f: Frame = { t: r4(t), p: [r3(pos.x), r3(pos.y), r3(pos.z), r3(p.vel.x), r3(p.vel.y), r3(p.vel.z), axis(p.down), r4(p.yaw), r4(p.pitch), r4(q.x), r4(q.y), r4(q.z), r4(q.w), (p.onGround ? 1 : 0) | (p.dead ? 2 : 0) | (p.inFunnel ? 4 : 0), w.hullHeight, this.hops], n: this.own ?? [w.stats.rifts, w.stats.deaths] };
+    const f: Frame = { t: r4(t), p: [r3(pos.x), r3(pos.y), r3(pos.z), r3(p.vel.x), r3(p.vel.y), r3(p.vel.z), axis(p.down), r4(p.yaw), r4(p.pitch), r4(q.x), r4(q.y), r4(q.z), r4(q.w), (p.onGround ? 1 : 0) | (p.dead ? 2 : 0) | (p.inFunnel ? 4 : 0), w.hullHeight, this.hops], n: this.count() };
     if (g) f.on = g.id; if (p.holding) f.hold = p.holding;
     for (const id of ['a', 'b'] as RiftId[]) { const s = this.rift[id], r = w.rifts[id]; if (s.seq && (s.told !== s.seq || all)) { (f.r ??= []).push([id, s.seq, s.by, r.open ? 1 : 0, vv(r.pos), vv(r.normal), vv(r.up), w.host[id]]); s.told = s.seq; } }
     this.cubes.forEach(({ e, k }, i) => {
@@ -121,7 +127,7 @@ export class Coop {
     if (this.slot === 0) {
       const sig = this.sensors.map((e) => e.type === 'pedestal' && e.on && e.value > 0 ? 1 + Math.ceil(e.value * 5) / 5 : e.type === 'sentry' ? (e.alive ? 1 : 0) : e.on ? 1 : 0), key = sig.join();
       if (key !== this.lastSig || all || this.movers.length && t - this.sigAt > 0.25) { this.lastSig = key; this.sigAt = t; f.s = [...sig, ...this.movers.flatMap((e) => [r4(e.s), e.dirSign, r3(e.timer)])]; }
-      if (w.complete) { f.done = 1; this.over = true; }
+      if (w.complete && this.result) { f.done = this.result; this.over = true; }
     }
     if (this.used.length) { f.u = this.used; this.used = []; } if (this.outE.length) { f.v = this.outE; this.outE = []; } return f;
   }
@@ -133,7 +139,8 @@ export class Coop {
     const off = w.time - f.t; this.offs.push(off); if (this.offs.length > 45) this.offs.shift(); const want = Math.max(...this.offs) + RATE + 0.008; this.lag = Number.isNaN(this.lag) || Math.abs(want - this.lag) > 0.6 ? want : this.lag + Math.min(0.01, Math.max(-0.0015, want - this.lag));
     const put = (k: Track, x: Pose) => { const P = k.poses; if (P.length && P[P.length - 1].t >= x.t) return; P.push(x); if (P.length > HISTORY) P.shift(); };
     put(this.track, { t: f.t, pos: v3(p), vel: v3(p.slice(3)), down: p[6], yaw: p[7], pitch: p[8], q: new Quaternion(p[9], p[10], p[11], p[12]).normalize(), flags: p[13], h: p[14], hops: p[15], on: typeof f.on === 'string' ? f.on : undefined, hold: typeof f.hold === 'string' && w.entities.has(f.hold) ? f.hold : null });
-    if (Array.isArray(f.n) && fine(...f.n)) this.theirs = f.n;
+    // hints: read by either is read by both. The clock is slot 0's: a page loaded again starts at 0 and takes it over
+    if (counted(f.n) && !w.complete) { const s = w.stats, [rifts, deaths, time, ...hints] = f.n; this.theirs = [rifts, deaths]; s.hints = s.hints!.map((n, i) => Math.max(n, hints[i])); if (this.slot === 1) s.time = Math.max(s.time, time); }
     if (Array.isArray(f.r)) {
       let gone: RiftId | null = null, moved = false; const gun: Gun = w.def.coop!.guns[this.mate.slot];
       for (const [id, seq, by, open, pos, n, up, host] of f.r) {
@@ -155,11 +162,13 @@ export class Coop {
       this.sensors.forEach((e, i) => { const x = f.s![i]; if (x === undefined) return; if (e.type === 'sentry') { if (!x) w.topple(e); return; } e.led = x > 0; if (e.type === 'pedestal') { if (x > 1) e.value = x - 1; } });
       this.movers.forEach((e, i) => { const j = this.sensors.length + i * 3, s = f.s![j]; if (s === undefined) return; const len = w.travel(e), d = s - e.s; if (Math.abs(d) * len.way > len.speed * 0.4 + 0.15) { e.nudge = d * 0.25; e.dirSign = f.s![j + 1]; e.timer = f.s![j + 2]; } });
     }
-    if (this.slot === 1 && f.done && !w.complete) w.finish();
+    if (this.slot === 1 && counted(f.done) && !w.complete) { this.settle(f.done.map((n) => Math.max(0, n))); w.finish(); }
     if (this.slot === 0 && Array.isArray(f.u)) for (const id of f.u) { const e = w.entities.get(id) as Ent | undefined; if (e?.type === 'pedestal') w.pressed(e); else if (e?.type === 'sentry') w.topple(e); }
     if (Array.isArray(f.v)) for (const x of f.v.slice(0, 32)) { const e = unpack(x); if (!e) continue; if (e.t === 'mark') w.emit({ ...e, by: this.mate.slot }); else if (e.t === 'shoot') w.emit({ t: 'mate', e, pos: e.from.clone() }); else if (DEEDS.has(e.t) && (!('who' in e) || e.who === 'player')) this.due.push({ t: f.t, e }); else if (CUBES.has(e.t) && w.entities.has('id' in e ? (e as any).id : (e as any).who)) w.emit(e); }
   }
 }
+/** a tally somebody else sent. Rifts may be below 0: a world built anew takes back one it never fired */
+const counted = (n: unknown): n is number[] => Array.isArray(n) && n.length === 5 && fine(...n) && n.every((x, i) => Math.abs(x) < 1e6 && (i < 1 || x >= 0) && (i === 2 || Number.isInteger(x)));
 /** events as plain data: vectors become arrays under a marked name */
 function pack(e: SimEvent): unknown { const o: Record<string, unknown> = {}; for (const [k, v] of Object.entries(e)) if (v instanceof Vector3) o['$' + k] = vv(v); else if (v !== undefined) o[k] = typeof v === 'number' ? r3(v) : v; return o; }
 function unpack(x: unknown): SimEvent | null {
