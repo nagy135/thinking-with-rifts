@@ -96,7 +96,7 @@ export default coopLevel({
     );
   },
   coop: {
-    spawns: [{ pos: [6.6, F, 42.2], yaw: -66 }, { pos: [6.6, F, 15.8], yaw: -114 }],
+    spawns: [{ pos: [6.6, F, 42.2], yaw: -120, pitch: -6 }, { pos: [6.6, F, 15.8], yaw: -80, pitch: -4 }], // each looks at their first task, plate and gate, and walking straight on does not end in the gorge
     guns: ['a', 'b'],
     solutions: [
       function* (b) {

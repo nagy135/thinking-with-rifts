@@ -28,8 +28,8 @@ export default coopLevel({
   build(b) {
     b.carve([4, 2, 4], [72, 38, 52], { floor: 'concrete', walls: 'graphite', ceil: 'graphite' });
     // the wall between, open above. Its east face is the white one
-    b.fill([22, 2, 4], [25, 25, 52], 'graphite').paint('+x', [25, 18, 19], [26, 24, 37], 'ceramic'); // so high and so wide that every place on it reaches the far deck
-    for (const [y0, y1, z0, z1, m] of [[17.75, 18, 18.7, 37.3, 'brass'], [24, 24.3, 18.7, 37.3, 'brass'], [18, 24, 18.7, 19, 'brass'], [18, 24, 37, 37.3, 'brass'], [17.42, 17.57, 19, 37, 'glow']] as const) b.box([25, y0, z0], [m === 'glow' ? 25.08 : 25.25, y1, z1], m);
+    b.fill([22, 2, 4], [25, 25, 52], 'graphite').paint('+x', [25, 18, 19], [26, 23, 37], 'ceramic'); // so high and so wide that every place on it reaches the far deck, and no higher: a metre more, and one fall with a jump at the right moment does
+    for (const [y0, y1, z0, z1, m] of [[17.75, 18, 18.7, 37.3, 'brass'], [23, 23.3, 18.7, 37.3, 'brass'], [18, 23, 18.7, 19, 'brass'], [18, 23, 37, 37.3, 'brass'], [17.42, 17.57, 19, 37, 'glow']] as const) b.box([25, y0, z0], [m === 'glow' ? 25.08 : 25.25, y1, z1], m);
     b.box([21.9, 25, 4], [25.1, 25.2, 52], 'brass');
     // west: the deck and its well
     b.fill([4, 13, 4], [22, D, 52], 'graphite').carve([11, 13, 25], [15, D, 30], { walls: 'graphite' });
@@ -51,8 +51,11 @@ export default coopLevel({
     for (const [z0, z1] of [[14, 41], [44, 50]]) { b.carve([22, D, z0], [25, 17, z1], { walls: 'graphite', floor: 'graphite', ceil: 'graphite' }).glass([22, D, z0], [22.12, 17, z1]).glass([24.88, D, z0], [25, 17, z1]).box([23.4, 16.95, z0 + 0.4], [23.6, 17, z1 - 0.4], 'glow'); for (const x of [21.9, 24.9]) { b.box([x, D, z0 - 0.15], [x + 0.2, 17.15, z0], 'brass').box([x, D, z1], [x + 0.2, 17.15, z1 + 0.15], 'brass').box([x, 17, z0], [x + 0.2, 17.15, z1], 'brass'); if (z1 < 44) for (const z of [20.7, 34.2]) b.box([x, D, z], [x + 0.2, 17, z + 0.12], 'brass'); } }
 
     // the far deck
-    b.fill([55, 2, 18], [72, B, 38], 'graphite').box([54.96, B - 0.3, 18], [55.2, B + 0.02, 38], 'brass').box([54.95, B - 1.4, 18.5], [55, B - 1, 37.5], 'glow');
-    for (const [z0, z1, l0, l1] of [[17.96, 18.2, 17.95, 18], [37.8, 38.04, 38, 38.05]]) b.box([55.2, B - 0.3, z0], [72, B + 0.02, z1], 'brass').box([55.5, B - 1.4, l0], [71.5, B - 1, l1], 'glow');
+    b.fill([55, 2, 18], [72, B, 38], 'graphite').box([54.96, B - 0.3, 18], [55.2, B + 0.02, 38], 'brass');
+    // its light lies in coves, too low to stand in: a strip on the face would be a step for whoever fell short
+    for (const [x0, z0, x1, z1] of [[55, 19, 56, 37], [57, 18, 72, 19], [57, 37, 72, 38]] as const) b.carve([x0, B - 2, z0], [x1, B - 1, z1], { walls: 'graphite', floor: 'graphite', ceil: 'graphite' });
+    b.box([55.6, B - 1.65, 19], [56, B - 1.25, 37], 'glow').box([57, B - 1.65, 18.6], [72, B - 1.25, 19], 'glow').box([57, B - 1.65, 37], [72, B - 1.25, 37.4], 'glow');
+    for (const [z0, z1] of [[17.96, 18.2], [37.8, 38.04]]) b.box([55.2, B - 0.3, z0], [72, B + 0.02, z1], 'brass');
     for (const [x0, x1] of [[57, 57.15], [69.8, 69.95]]) b.box([x0, B, 24], [x1, B + 0.025, 31], 'glow'); for (const [z0, z1] of [[24, 24.15], [30.85, 31]]) b.box([57.15, B, z0], [69.8, B + 0.025, z1], 'glow');
     b.carve([55, 4, 22], [61, 9, 34], { walls: 'graphite', floor: 'graphite', ceil: 'glow' }).glass([55, 4, 22], [55.15, 9, 34]).box([54.9, 9, 21.8], [55.2, 9.2, 34.2], 'brass').box([54.9, 3.8, 21.8], [55.2, 4, 34.2], 'brass');
     liftFrame(b, 69.4, B, 34.5); greatWindow(b, '-x', 71, 6, 50, 4, 24, 36);

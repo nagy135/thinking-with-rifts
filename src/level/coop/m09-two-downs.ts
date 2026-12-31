@@ -11,7 +11,7 @@ const def = coopLevel({
   hints: [
     'One of you walks where the other one hangs pictures. Every plate listens only to somebody, or something, that falls towards it. Who of you could fall to the ceiling, and who to the wall with the window?',
     'Whoever walks out of a rift stands the way its owner stood. If the owner fired it at the floor under their own feet, you fall towards the place they fired from. And a weight keeps the down of the last hand that held it: pass it on where your two floors meet.',
-    'Coral steps on the plate on the wall: two weights drop behind the start, for mint. Coral climbs above the framed patch and fires down at it. Mint fires at the low pale wall, walks in with a weight, leaves it on the plate on the ceiling, falls back through the west curtain and lays the other weight into the lit corner. Coral takes it. Mint stands between the ground patch and the window and fires at the patch. Coral fires at the pale strip, walks in and leaves the weight on the plate on the north wall. The curtain again, then the lift.',
+    'Coral steps on the first plate on the wall: two weights drop for mint. Coral climbs above the framed patch and fires down at it. Mint fires at the low pale wall, walks in with a weight, leaves it on the ceiling plate, falls back through the west curtain and lays the other one into the lit corner. Coral lays it on the plate above, which opens the shutter, and takes it again. Mint fires at the ground patch from the window side. Coral fires behind the shutter, walks in and leaves the weight on the north plate. The curtain, then the lift.',
   ],
   coop: {
     guns: ['a', 'b'], spawns: [{ pos: [17, 4, 39], yaw: -14 }, { pos: [35, 20, 49], yaw: 0 }],
@@ -34,6 +34,7 @@ const def = coopLevel({
         yield* b.walk([40, 21, 22]); yield* b.walk([40, 23, 14]); yield* b.shoot('b', PE);
         yield* b.until(() => b.on('pt'), 'the plate on the ceiling', 60);
         yield* b.walk([40, 20, 24]); yield* b.walk([40, 7.5, 30]); yield* b.until(() => !b.ent('c2').held && b.ent('c2').pos.x > 36 && b.ent('c2').pos.y < 5, 'the second weight', 60); yield* b.wait(0.5); yield* b.walk([40, 6.2, 30]); yield* b.grab('c2');
+        yield* b.walk([40, 8.8, 30]); yield* b.look([39.6, 11, 30]); yield* b.push(0, 0.1); yield* b.drop(); yield* b.until(() => b.on('lent'), 'my own plate', 6); yield* b.wait(0.3); yield* b.grab('c2'); yield* b.walk([40, 12, 32]);
         yield* b.walk([40, 13, 36]); yield* b.shoot('b', ST); yield* b.until(() => b.riftOpen('a', G, 2), 'their patch', 30); yield* b.wait(0.3);
         yield* b.enter('b'); yield* b.land(); if (b.p.down.z > -0.9) b.fail('not on the north wall');
         yield* b.walk([30.6, 18.6, 4]); yield* b.look([32, 20, 4.4]); yield* b.drop(); yield* b.until(() => b.on('pn'), 'the plate on the north wall', 6);
@@ -58,6 +59,9 @@ const def = coopLevel({
     for (const x of [19.1, 20.8]) { line([x, 4, 12], [x + 0.1, 4.03, 19.4]); line([x, 4, 24.6], [x + 0.1, 4.03, 31]); } for (const z of [12, 31]) line([19.1, 4, z], [20.9, 4.03, z + 0.1]);
     // ---- where the two floors meet: a lit corner with the same mark on both
     for (const z of [28, 32]) { line([35.5, 4, z - 0.05], [40, 4.03, z + 0.05]); line([39.97, 4, z - 0.05], [40, 8, z + 0.05]); } line([35.5, 4, 28], [35.6, 4.03, 32]); line([39.97, 7.9, 28], [40, 8, 32]);
+    // over the corner a plate for a weight that already falls to this wall, so for one that was handed over. From it a line of light to the shutter in front of the pale strip
+    for (const [y0, y1, z0, z1] of [[9.4, 9.5, 28.4, 31.6], [12.5, 12.6, 28.4, 31.6], [9.5, 12.5, 28.4, 28.5], [9.5, 12.5, 31.5, 31.6]]) line([39.97, y0, z0], [40, y1, z1]); line([39.97, 8, 29.95], [40, 9.4, 30.05]);
+    line([39.97, 12.6, 29.95], [40, 14.3, 30.05]); line([39.97, 14.2, 30.05], [40, 14.3, 43.4]);
     // ---- the wall with the window is a floor for whoever is thrown there; the pane runs under their feet
     greatWindow(b, '+z', 4, [7, 27], [11, 34], { ribs: [17], corner: 5 });
     b.paint('-y', [9, 35, 24], [19, 36, 41], 'void').paint('-y', [25, 35, 24], [35, 36, 41], 'void'); for (const x of [8.7, 19, 24.7, 35]) trim([x, 35.85, 23.7], [x + 0.3, 36, 41.3]); for (const z of [23.7, 32.3, 41]) for (const x of [9, 25]) trim([x, 35.85, z], [x + 10, 36, z + 0.3]);
@@ -91,6 +95,7 @@ const def = coopLevel({
       { type: 'field', id: 'sieve', box: { min: [31, 4, 44.05], max: [38, 9, 44.25] }, cubes: true },
       { type: 'plumb', id: 'west', box: { min: [4, 4, 4], max: [7, 36, 44] }, down: '-y' },
       { type: 'button', id: 'ew', pos: [40, 10, 34], dir: '-x', accepts: 'player' }, { type: 'latch', id: 'box', set: 'ew' },
+      { type: 'button', id: 'pe', pos: [40, 11, 30], dir: '-x', accepts: 'cube' }, { type: 'latch', id: 'lent', set: 'pe' }, { type: 'door', id: 'shutter', box: { min: [36, 10, 43.55], max: [40, 16, 43.8] }, through: 'z', when: 'lent' },
       { type: 'pedestal', id: 'r1', pos: [11.4, 4, 42.4], dir: '+y', hold: 1.5 }, { type: 'pedestal', id: 'r2', pos: [20.6, 4, 42.4], dir: '+y', hold: 1.5 },
       { type: 'dropper', id: 'd1', pos: [14, 12, 42.2], dir: '-y', kind: 'weighted', cube: 'c1', when: 'box & !r1' }, { type: 'dropper', id: 'd2', pos: [18, 12, 42.2], dir: '-y', kind: 'weighted', cube: 'c2', when: 'box & !r2' },
       { type: 'button', id: 'pt', pos: [22, 36, 14], dir: '-y', accepts: 'cube' }, { type: 'button', id: 'pn', pos: [32, 20, 4], dir: '+z', accepts: 'cube' },
@@ -100,6 +105,7 @@ const def = coopLevel({
       { type: 'sign', id: 'num', pos: [16, 20, 44], dir: '-z', icon: 'number', size: 6 },
       { type: 'sign', id: 's_ew', pos: [40, 12.4, 33.2], dir: '-x', icon: 'button', size: 1.4 }, { type: 'sign', id: 's_ew2', pos: [40, 12.4, 34.8], dir: '-x', icon: 'cube', size: 1.4 },
       { type: 'sign', id: 's_h1', pos: [36.6, 4.02, 30], dir: '+y', icon: 'cube', size: 1.4 }, { type: 'sign', id: 's_h2', pos: [40, 6.9, 30], dir: '-x', icon: 'cube', size: 1.4 },
+      { type: 'sign', id: 's_pe1', pos: [40, 13.4, 28.9], dir: '-x', icon: 'cube', size: 1.2 }, { type: 'sign', id: 's_pe2', pos: [40, 13.4, 31.1], dir: '-x', icon: 'rift', size: 1.2 },
       { type: 'sign', id: 's_g1', pos: [40, 14, 17.4], dir: '-x', icon: 'gravity', size: 2 }, { type: 'sign', id: 's_g2', pos: [23.2, 4.02, 22], dir: '+y', icon: 'gravity', size: 2 },
       { type: 'sign', id: 's_t', pos: [22, 36, 16.8], dir: '-y', icon: 'button', size: 1.8 }, { type: 'sign', id: 's_n', pos: [32, 23, 4], dir: '+z', icon: 'button', size: 1.8 },
       { type: 'sign', id: 's_w1', pos: [4, 6.6, 24], dir: '+x', icon: 'plumb', size: 2.4 }, { type: 'sign', id: 's_w2', pos: [4, 26.6, 12], dir: '+x', icon: 'plumb', size: 2.4 }, { type: 'sign', id: 's_w3', pos: [8.4, 7.6, 44], dir: '-z', icon: 'plumb', size: 1.4 },

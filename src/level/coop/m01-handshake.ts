@@ -60,6 +60,11 @@ export default coopLevel({
       // wall of glass towards the pit: too high to climb, low enough to shoot over
       glass(s, [29, 4, 14.05], [29.15, 6.5, 56]); box(s, [28.95, 6.5, 14.05], [29.2, 6.62, 56], 'brass'); box(s, [28.95, 4, 14.05], [29.2, 4.15, 56], 'brass');
       for (const z of [14.1, 24.5, 35, 45.5, 55.85]) box(s, [28.95, 4.15, z], [29.2, 6.5, z + 0.15], 'brass');
+      // where to stand for the shot over the glass: a line from the start, a lit square, a hand that points at the white face over the other hall. Flat, nobody trips over it
+      box(s, [17.95, 4, 34.9], [18.05, 4.02, 41], 'brass');
+      for (const [x0, x1, z0, z1] of [[17.1, 18.9, 33.1, 33.18], [17.1, 18.9, 34.82, 34.9], [17.1, 17.18, 33.18, 34.82], [18.82, 18.9, 33.18, 34.82]]) box(s, [x0, 4, z0], [x1, 4.02, z1], 'glow');
+      const to = Math.atan2(30, 26), ray = (r0: number, r1: number, w: number, m: 'brass' | 'glow') => { const q = (r0 + r1) / 2; b.panel([X(s, 18 + Math.sin(to) * q), 4.02, 34 - Math.cos(to) * q], (s ? 1 : -1) * to * 180 / Math.PI, 90, w, r1 - r0, m, 0.02); };
+      ray(1.45, 3.6, 0.1, 'brass'); ray(3.7, 4.1, 0.34, 'glow');
       // light
       b.paint('-y', ...cells(s, [8, 25, 20], [11, 26, 52]), 'glow'); box(s, [7.8, 25.7, 19.8], [8, 26, 52.2], 'brass'); box(s, [11, 25.7, 19.8], [11.2, 26, 52.2], 'brass');
       b.light({ kind: 'spot', pos: [X(s, 28), 22, 12], dir: [s ? 0.75 : -0.75, -0.72, -0.18], angle: 20, color: '#fff3dd', intensity: 330 });

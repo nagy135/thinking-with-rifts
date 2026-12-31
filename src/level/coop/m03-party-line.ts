@@ -1,18 +1,22 @@
 import { Vector3 } from 'three';
-import { coopLevel } from '../types';
+import { coopLevel, type Vec3 } from '../types';
+import type { Bot } from '../../sim/bot';
 import { ACT2 } from '../themes';
 import { frame, gate } from '../parts';
 
 // West and east room, a thick wall between them with a walk on top: from the gallery in the south to the lift in the north.
 // The one beam burns in the west along z = 30. Nothing but a pair of rifts brings it east.
 const F = 4, G = 10, Y = F + 0.4;
+/** onto a pad, hands off the keys while it throws */
+function* thrown(b: Bot, pad: Vec3) { const it = b.walk(pad); while (b.p.onGround && !it.next().done) yield; b.stop(); yield* b.land(); if (b.feet.y < G - 0.1) b.fail('not up'); }
+
 export default coopLevel({
   id: 'm03', index: 3, title: 'Party Line', tagline: 'One line, two extensions. Please do not hang up.',
   theme: ACT2, size: [74, 30, 60], par: { time: 170, rifts: 5 },
   hints: [
     'There is one beam in this chamber and it lives in the west. Everything that wants it in the east has to be asked for by both of you.',
     'A lens in the east turns the beam onto the first socket, and that earns the west a lens of its own. The lift wants the ring in the west and the second socket in the east at the same moment, from the same beam. So the beam has to go through the ring first and through the door afterwards.',
-    'Mint shoots the white face the beam ends on, coral the one on the other side of that wall. Coral sets the lens into the beam and turns it south, to socket I. That drops a lens for mint: into the beam with it, turned north, through the ring. Mint moves the rift to the north wall, where the beam ends now, coral to the white face of the north wall in the east. Coral sets the lens where the beam comes down, north of the machine house, and turns it west, to socket II. Then both go up to the lift.',
+    'Mint shoots the white face the beam ends on, coral the one on the other side of that wall. Coral sets the lens into the beam and turns it south, to socket I. That drops a lens for mint: into the beam with it, turned north, through the ring. Mint moves the rift to the north wall, where the beam ends now, coral to the white face of the north wall in the east. Coral sets the lens where the beam comes down, north of the machine house, and turns it west, to socket II. Then a pad in each room throws you up to the lift.',
   ],
   build(b) {
     b.carve([4, F, 4], [70, 24, 56], { floor: 'graphite', walls: 'graphite', ceil: 'graphite' });
@@ -57,6 +61,8 @@ export default coopLevel({
     // a gate round the ring, so that it is found from across the room. Near the beam: a lens put down lands a degree or two off
     for (const x of [16.85, 19]) b.box([x, F, 22.92], [x + 0.15, 5.6, 23.08], 'brass'); b.box([16.85, 5.6, 22.9], [19.15, 5.75, 23.1], 'brass').box([17, 5.54, 22.95], [19, 5.6, 23.05], 'glow');
     gate(b, '+z', 7.1, 37, G, 1.2, 3.25, 0.9);
+    // the short way up, once the lift is open: a pad in each room, set into a square of brass
+    for (const [x, z] of [[26, 19], [52, 14.5]]) for (const [a0, a1, c0, c1] of [[-1.3, 1.3, -1.3, -1.18], [-1.3, 1.3, 1.18, 1.3], [-1.3, -1.18, -1.18, 1.18], [1.18, 1.3, -1.18, 1.18]]) b.box([x + a0, F, z + c0], [x + a1, F + 0.02, z + c1], 'brass');
     for (const [x, z, dx] of [[18, 22, 0], [12, 34, 0], [60, 34, 0]] as const) b.light({ kind: 'spot', pos: [x, 22, z], dir: [dx, -1, 0], angle: 34, color: '#ffe9c4', intensity: 210 });
     b.light({ kind: 'spot', pos: [47, 20, 11], dir: [-0.5, -1, 0], angle: 34, color: '#ffe9c4', intensity: 230 }).light({ kind: 'spot', pos: [62, 20, 12], dir: [0, -0.9, -0.6], angle: 26, color: '#ffe9c4', intensity: 230 }).light({ kind: 'spot', pos: [19, 20, 12], dir: [0, -0.9, -0.6], angle: 30, color: '#ffe9c4', intensity: 230 });
     b.light({ kind: 'spot', pos: [37, 23, 14], dir: [0, -1, -0.4], angle: 22, color: '#ffe9c4', intensity: 200 });
@@ -70,13 +76,15 @@ export default coopLevel({
       { type: 'dropper', id: 'tubeE', pos: [60, 24, 26], dir: '-y', kind: 'lens', cube: 'lensE', when: '!againE' }, { type: 'pedestal', id: 'againE', pos: [66, F, 25], dir: '+y', hold: 1 },
       { type: 'dropper', id: 'tubeW', pos: [12, 24, 35], dir: '-y', kind: 'lens', cube: 'lensW', when: 'heard & !againW' }, { type: 'pedestal', id: 'againW', pos: [7, F, 24], dir: '+y', hold: 1 },
       { type: 'exit', id: 'exit', pos: [37, G, 6.2], dir: '+z', when: 'joined' },
+      { type: 'pad', id: 'upW', pos: [26, F, 19], dir: '+y', target: [36, G, 13.5], apex: 2.5, when: 'joined' }, { type: 'pad', id: 'upE', pos: [52, F, 14.5], dir: '+y', target: [38, G, 13.5], apex: 2.5, when: 'joined' },
+      { type: 'sign', id: 's_upW', pos: [34, 6.9, 13.2], dir: '-x', icon: 'pad', text: 'up to the lift', size: 1.8 }, { type: 'sign', id: 's_upE', pos: [40, 6.9, 13.8], dir: '+x', icon: 'pad', text: 'up to the lift', size: 1.5 },
       { type: 'sign', id: 'num', pos: [37, 15.6, 56], dir: '-z', icon: 'number', size: 5 },
       { type: 'sign', id: 's_line', pos: [4, 6.6, 28.2], dir: '+x', icon: 'laser', size: 1.5 },
       { type: 'sign', id: 's_first', pos: [54, 6.3, 44], dir: '-z', icon: 'receiver', text: 'I: a lens for the west', size: 2.2 }, { type: 'sign', id: 's_second', pos: [40, 6.6, 11], dir: '+x', icon: 'receiver', text: 'II: lift, with the ring', size: 2.2 },
       { type: 'sign', id: 's_ring', pos: [18, F + 0.02, 25.2], dir: '+y', icon: 'relay', text: 'lift, with socket II', size: 1.8 },
       { type: 'sign', id: 's_nE', pos: [66, F + 0.02, 27], dir: '+y', icon: 'lens', text: 'new lens', size: 1.4 }, { type: 'sign', id: 's_nW', pos: [7, F + 0.02, 26], dir: '+y', icon: 'lens', text: 'new lens', size: 1.4 },
       { type: 'sign', id: 's_exit', pos: [37, G + 0.02, 12], dir: '+y', icon: 'exit', size: 1.8 },
-      { type: 'trigger', id: 'told1', when: 'heard', toast: 'The west has a lens now.' }, { type: 'trigger', id: 'told2', when: 'joined', toast: 'The lift is open. It stays open.' },
+      { type: 'trigger', id: 'told1', when: 'heard', toast: 'The west has a lens now.' }, { type: 'trigger', id: 'told2', when: 'joined', toast: 'The lift is open and stays open. The pads throw you up to it.' },
       { type: 'prop', id: 'd1', model: 'ringdrive', pos: [47.5, 9.1, 19.5], yaw: 90, scale: 0.55 },
       { type: 'prop', id: 'be1', model: 'bench', pos: [14, G, 54.4], yaw: 180 }, { type: 'prop', id: 'be2', model: 'bench', pos: [60, G, 54.4], yaw: 180 }, { type: 'prop', id: 'pl1', model: 'planter', pos: [18, G, 54.7], yaw: 180 }, { type: 'prop', id: 'pl2', model: 'planter', pos: [56, G, 54.7], yaw: 180 },
       { type: 'prop', id: 't1', model: 'terminal', pos: [31, G, 54.4], yaw: 180 }, { type: 'prop', id: 't2', model: 'terminal', pos: [43, G, 54.4], yaw: 180 },
@@ -91,7 +99,7 @@ export default coopLevel({
         yield* b.until(() => b.on('heard'), 'the first socket', 60); yield* b.until(() => b.ent('lensW').alive && b.ent('lensW').pos.y < F + 0.6, 'my lens'); const c = b.ent('lensW').pos; yield* b.walk([c.x + 1.6, F, c.z]); yield* b.grab('lensW');
         yield* b.walk([18, F, 34]); yield* b.face(0, -25); yield* b.walk([18, F, 31.45], { strafe: true, tol: 0.03 }); yield* b.wait(0.7); yield* b.drop(); yield* b.until(() => b.on('ring'), 'the ring');
         yield* b.shoot('a', [18, F + 1.2, 4], 0.5); yield* b.until(() => b.on('joined'), 'both ends', 60);
-        yield* b.walk([14, F, 34]); yield* b.walk([7, F, 35.5]); yield* b.walk([7, G, 47], { timeout: 20 }); yield* b.walk([37, G, 47]); yield* b.walk([37, G, 12]); yield* b.exit();
+        yield* b.walk([20.5, F, 31]); yield* thrown(b, [26, F, 19]); yield* b.exit();
       },
       function* (b) {
         yield* b.walk([67, G, 47]); yield* b.walk([67, G, 44.4]); yield* b.walk([67, F, 35.5]); yield* b.until(() => b.ent('lensE').pos.y < F + 0.6, 'the lens'); let c = b.ent('lensE').pos;
@@ -102,7 +110,7 @@ export default coopLevel({
         yield* b.grab('lensE'); yield* b.walk([57.5, F, 24]); yield* b.walk([57.5, F, 14]); yield* b.shoot('b', [62, F + 1.2, 4], 0.8);
         yield* b.until(() => b.on('ring') && b.riftOpen('a', [18, F + 1.2, 4], 1), 'the west to send it round', 60); yield* b.until(() => !!b.ent('lensW').beams.length && b.ent('lensW').beams.length > 1, 'the beam', 10); const x = b.ent('lensW').beams.at(-1)!.from.x;
         yield* b.walk([x + 3.5, F, 13]); yield* b.walk([x + 3.5, F, 11]); yield* b.look(new Vector3(40, Y, 11)); yield* b.face(90, -25); yield* b.walk([x + 1.45, F, 11], { strafe: true, tol: 0.03 }); yield* b.wait(0.7); yield* b.drop(); yield* b.until(() => b.on('joined'), 'both ends', 20);
-        yield* b.walk([67, F, 13]); yield* b.walk([67, F, 35.5]); yield* b.walk([67, G, 47], { timeout: 20 }); yield* b.walk([37.6, G, 47]); yield* b.walk([37.6, G, 12]); yield* b.exit();
+        yield* b.walk([x + 1.6, F, 13.6]); yield* thrown(b, [52, F, 14.5]); yield* b.exit();
       },
     ],
   },
