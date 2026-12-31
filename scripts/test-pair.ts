@@ -84,6 +84,10 @@ const scenes: CoopDef[] = [
   room('sill', () => {}, [
     function* (b) { yield* b.until(() => b.ent('exit').t > 0.75, 'open'); yield* b.walk([28, 2, 14.5]); yield* b.walk([28, 2, 15.8], { tol: 0.03 }); yield* b.until(() => b.world.inLift('mate'), 'the other one inside'); ok(b, !b.world.inLift('me'), 'a doorway is not a lift'); yield* b.wait(1); ok(b, !b.world.complete, 'not yet'); yield* b.walk([28, 2, 16.05], { tol: 0.02 }); ok(b, b.world.inLift('me'), 'on the sill counts'); yield* b.until(() => b.world.complete, 'the end', 2); },
     function* (b) { yield* b.until(() => b.ent('exit').t > 0.75, 'open'); yield* b.walk([28.4, 2, 14.5]); yield* b.walk([28.4, 2, 17]); ok(b, b.world.inLift('me') && !b.world.inLift('mate'), 'waiting for the other one'); yield* b.until(() => b.world.complete, 'the end'); }], pair),
+  // the news of a toppled sentry is lost with the line: the second player says it again once the line is back
+  room('guard', (b) => b.add({ type: 'sentry', id: 'g', pos: [28, 2, 6], yaw: 0 }), [
+    function* (b) { yield* b.until(() => !b.ent('g').alive, 'toppled here too', 4); yield* b.exit(); },
+    function* (b) { yield* b.wait(0.5); const w = b.world, c = w.coop!; w.topple(w.entities.get('g') as Parameters<World['topple']>[0]); (c as unknown as { used: string[] }).used.length = 0; yield* b.wait(0.6); ok(b, both[0].ent('g').alive, 'the news was lost'); c.resync(); yield* b.exit(); }], pair),
 ];
 const args = process.argv.slice(2), trace = args.includes('--trace'), want = args.filter((a) => !a.startsWith('-')); let bad = 0;
 for (const s of scenes) if (!want.length || want.includes(s.id)) for (const [lag, jitter, late] of [[0, 0, 0], [40, 20, 30], [120, 80, 200]]) {

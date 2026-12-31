@@ -99,7 +99,7 @@ export class Coop {
   /** slot 1 pressed or toppled something: slot 0 makes it so */
   tell(id: string) { if (this.slot === 1) { this.used.push(id); this.urgent = true; } }
   /** after a broken line: say everything again */
-  resync() { this.over = this.slot === 1; this.lastAll = -1; this.urgent = true; this.lastSig = ''; for (const c of this.cubes) c.k.sent = ''; this.rift.a.told = this.rift.b.told = -1; }
+  resync() { this.over = this.slot === 1; this.lastAll = -1; this.urgent = true; this.lastSig = ''; for (const c of this.cubes) c.k.sent = ''; this.rift.a.told = this.rift.b.told = -1; for (const e of this.sensors) if (e.type === 'sentry' && !e.alive) this.tell(e.id); }
 
   /** the other one's world has been built anew: its clock starts at 0 and it knows nothing. Slot 0 takes over the cubes it answered for */
   renewed() {
