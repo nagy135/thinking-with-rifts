@@ -38,12 +38,14 @@ export class Together {
   }
   private changed() {
     if (this.shut) return; const out = this.line.phase === 'failed' && !!this.def; if (out) this.def = this.world = null;
+    // somebody new, or somebody who had said goodbye: what the last two have finished is not theirs
+    if (!this.line.mate) this.gone ||= this.line.left; else if (this.gone) { this.gone = false; if (this.world?.complete) { if (this.slot === 0) this.toLobby(); else this.out(); } }
     if (!this.line.mate) { this.agreed = false; if (this.world?.mate) this.world.mate.here = false; if (this.line.left) this.ready[1 - this.slot] = false; }
     this.greet(); this.host.show(this.state()); if (out) this.host.lobby();
   }
 
   // ---- meeting: after every (re)connection both say which run they are in
-  private met = false;
+  private met = false; private gone = false;
   private greeting(reply = false): ToMate { return { k: 'hello', e: this.e, level: this.def?.id, build: this.build, reply: reply || undefined }; }
   private greet() { if (!this.line.mate) { this.met = false; return; } if (!this.met) { this.met = true; this.line.say(this.greeting()); } }
   private hello(m: Extract<ToMate, { k: 'hello' }>) {

@@ -60,7 +60,7 @@
 .matearrow { position: absolute; left: 0; top: 0; width: 0; height: 0; } .matearrow svg { position: absolute; left: -.85rem; top: -.85rem; width: 1.7rem; height: 1.7rem; fill: var(--c); stroke: rgba(6, 7, 10, .75); stroke-width: 1.6; paint-order: stroke; stroke-linejoin: round; }
 .matearrow span { position: absolute; left: 0; top: 1rem; transform: translateX(-50%); font-size: .85rem; white-space: nowrap; text-shadow: 0 0 .3rem rgba(6, 7, 10, .95), 0 0 .12rem rgba(6, 7, 10, .9); }
 .matearrow.pointed svg { left: -1.5rem; top: -1.5rem; width: 3rem; height: 3rem; fill: none; stroke: var(--c); stroke-width: 1.9; stroke-linecap: round; filter: drop-shadow(0 0 .2rem rgba(6, 7, 10, .9)); animation: pointed .8s ease-in-out infinite alternate; } .pointed .mid { fill: var(--c); } @keyframes pointed { from { opacity: 1; } to { opacity: .6; } }
-.cross .theirs { opacity: .42; } .cross .theirs .n { opacity: 0; }
+.cross.cross g.theirs { opacity: .42; } .cross .theirs .n { opacity: 0; }
 .duo .intro { width: min(26rem, 60vw); } .duo .intro .tag { text-wrap: pretty; } .in-hold { font-size: 1.05rem; line-height: 1.35; text-wrap: balance; padding-top: .55rem !important; color: var(--acc); } .twr:not([data-look=meridian]) .in-hold { color: var(--brass-d); }
 .hold { --drop: 6vh; } .hold .slip { min-width: 16rem; }
 .again { left: 50%; top: calc(50% + 6rem); transform: translateX(-50%); white-space: nowrap; overflow: hidden; } .again i { position: absolute; inset: 0; z-index: -1; background: var(--brass); opacity: .45; transform: scaleX(0); transform-origin: 0 0; }

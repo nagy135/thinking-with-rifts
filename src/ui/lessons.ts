@@ -30,7 +30,7 @@ export class Lessons {
     const k = (id: keyof Settings['keys']) => keyName(s.keys[id]), walk = () => { const n = [k('forward'), k('left'), k('back'), k('right')]; return `${n.join(n.every(x => x.length === 1) ? '' : ', ')} to walk`; }, has = (x: Skill) => this.known.has(x);
     this.list = [
       { of: ['ride'], solo: true, once: true, polite: 0, while: w => !!this.stream(w, 6), when: w => w.player.inFunnel || !!this.stream(w, 2.2), text: () => 'Let go of the keys in the stream, it carries you.' },
-      { of: ['out'], solo: true, once: true, polite: 0, while: w => w.player.inFunnel, when: w => w.player.inFunnel && this.landing(w), text: () => `Step sideways to get out: ${k('left')} or ${k('right')}.` },
+      { of: ['out'], solo: true, once: true, polite: 0, while: w => w.player.inFunnel, when: w => w.player.inFunnel && this.exits(w).length > 0, text: () => `Walk out of the stream: ${this.exits(this.world!).map(k).join(' or ')}.` },
       { of: ['walk', 'look'], polite: 2.5, when: () => this.t > 0.6, text: () => has('walk') ? 'Move the mouse to look around.' : has('look') ? `${walk()}.` : `${walk()}, mouse to look.` },
       { of: ['fire'], polite: 6, when: w => this.t > 8 && (w.gun === 'a' || w.gun === 'b'), text: () => `Either mouse button fires your ${this.world?.gun === 'a' ? 'mint' : 'coral'} rift. Pale walls only.` },
       { of: ['both'], polite: 6, when: w => this.t > 8 && w.gun === 'both', text: () => 'Left mouse: mint rift. Right mouse: coral rift. Pale walls only.' },
@@ -55,7 +55,7 @@ export class Lessons {
   events(ev: SimEvent[]): void {
     const w = this.world; if (!w || this.hud.isDemo) return;
     for (const e of ev) {
-      if (e.t === 'shoot') { this.did('fire'); if (w.gun === 'both') { this.shots.add(e.rift); if (this.shots.size > 1) this.did('both'); } }
+      if (e.t === 'shoot') { if (!e.ok) continue; this.did('fire'); if (w.gun === 'both') { this.shots.add(e.rift); if (this.shots.size > 1) this.did('both'); } }
       else if (e.t === 'jump') this.did('jump'); else if (e.t === 'grab') this.did('take'); else if (e.t === 'drop') { if (this.held > 0.3) this.did('put'); }
       else if (e.t === 'mark' && e.by === w.slot && !e.echo) this.did('mark');
     }
@@ -98,11 +98,13 @@ export class Lessons {
     }
     return null;
   }
-  /** the stream is about to end, or stands still, and there is a floor beside it: over water nobody is told to step out */
-  private landing(w: WorldView): boolean {
-    const p = w.player, s = this.stream(w, 1.2); if (!s || this.stopped < 0.5 && s.left > 1.6) return false;
-    const side = new Vector3(1, 0, 0).applyQuaternion(p.view); side.addScaledVector(p.down, -side.dot(p.down)).addScaledVector(s.dir, -side.dot(s.dir)); if (side.length() < 0.5) return false; side.normalize();
-    return [1.6, -1.6].some(k => { for (let y = 0; y < 7; y += 0.5) { const q = this.b.copy(p.pos).addScaledVector(side, k).addScaledVector(p.down, y); if (this.wet(w, q)) return false; if (w.level.isSolid(Math.floor(q.x), Math.floor(q.y), Math.floor(q.z))) return y > 0.5; } return false; });
+  /** the stream is about to end, or stands still: the keys that lead out of it onto a floor, seen from where the player looks. Over water nobody is told to step out */
+  private exits(w: WorldView): ('left' | 'right' | 'forward' | 'back')[] {
+    const p = w.player, s = this.stream(w, 1.2); if (!s || this.stopped < 0.5 && s.left > 1.6) return [];
+    return (['left', 'right', 'forward', 'back'] as const).filter(key => {
+      const side = new Vector3(key === 'left' ? -1 : key === 'right' ? 1 : 0, 0, key === 'forward' ? -1 : key === 'back' ? 1 : 0).applyQuaternion(p.view); side.addScaledVector(p.down, -side.dot(p.down)); if (side.length() < 0.1) return false; side.normalize();
+      side.addScaledVector(s.dir, -side.dot(s.dir)); if (side.length() < 0.78) return false; side.normalize(); // the stream pulls back to its middle: a key that points half along it does not get out
+      for (let y = 0; y < 7; y += 0.5) { const q = this.b.copy(p.pos).addScaledVector(side, 1.6).addScaledVector(p.down, y); if (this.wet(w, q)) return false; if (w.level.isSolid(Math.floor(q.x), Math.floor(q.y), Math.floor(q.z))) return y > 0.5; } return false; }).slice(0, 2);
   }
   private wet(w: WorldView, q: Vector3): boolean { for (const { def: d } of w.entities.values()) if (d.type === 'hazard' && q.x > d.box.min[0] && q.x < d.box.max[0] && q.y > d.box.min[1] && q.y < d.box.max[1] && q.z > d.box.min[2] && q.z < d.box.max[2]) return true; return false; }
 }

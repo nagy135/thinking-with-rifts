@@ -274,7 +274,8 @@ export function results(world: WorldView, hints: number, demo: boolean, best: Le
       hasNext ? { label: 'Next chamber', note: next ? `${two(next.index)}, ${next.title}` : undefined, act: act.next, major: true } : { label: 'Finish', act: act.next, major: true },
       { label: 'Run it again', act: act.again }, { label: 'Leave to menu', act: act.quit },
     ], 450));
-  const room = (s: CoopState) => { if (!duo || !state) return; state.textContent = s.phase === 'lost' ? 'Reconnecting…' : s.mate ? '' : s.left ? 'Your partner has left. The invite link still works.' : 'Your partner lost the connection.'; duo.invite.hidden = s.mate || s.phase === 'lost'; needBoth(el, s); };
+  const room = (s: CoopState) => { if (!duo || !state) return; state.textContent = s.phase === 'lost' ? 'Reconnecting…' : s.mate ? '' : s.left ? 'Your partner has left. The invite link still works.' : 'Your partner lost the connection.'; const held = document.activeElement; duo.invite.hidden = s.mate || s.phase === 'lost'; needBoth(el, s);
+    if (s.mate && (held === duo.invite || el.isConnected && held === document.body)) el.querySelector<HTMLElement>('.item.major')?.focus({ preventScroll: true }); };
   if (duo) { const m = el.querySelector('.menu')!; m.insertBefore(duo.invite, m.lastElementChild); room(duo.now); }
   return { el, room };
 }

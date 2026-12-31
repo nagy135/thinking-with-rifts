@@ -245,7 +245,7 @@
 .cross g.none { opacity: .3; } .cross g.none path { stroke-dasharray: 2 5; }
 .why { position: absolute; left: 50%; top: calc(50% + 3.4rem); transform: translateX(-50%); padding: .2rem .7rem; font-size: .95rem; color: var(--ink); background: var(--film-a); border-radius: .2rem; opacity: 0; white-space: nowrap; }
 .cross.bad .ca path { transform: translateX(-6px); } .cross.bad .cb path { transform: translateX(6px); }
-.cross.hold { transform: scale(.8); } .cross .off, .cross.gone { opacity: 0; } .cross.nogun .no { opacity: 0; } .cross.nogun .dot { opacity: 1; }
+.cross.hold { transform: scale(.8); } .cross g.off, .cross.gone { opacity: 0; } .cross.nogun .no { opacity: 0; } .cross.nogun .dot { opacity: 1; }
 .prompt { position: absolute; left: calc(50% + 2.4rem); top: calc(50% + 1.8rem); display: flex; align-items: center; gap: .6rem; font-size: 1.1rem; padding: .35rem .8rem .35rem .4rem; background: rgba(19, 33, 43, .8); border-radius: .35rem; opacity: 0; transition: opacity .12s; }
 .prompt.on { opacity: 1; }
 .plumb { position: absolute; left: 1.8rem; bottom: 1.6rem; width: 6.6rem; height: 6.6rem; display: none; } .plumb.on { display: block; }

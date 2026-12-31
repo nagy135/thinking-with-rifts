@@ -126,7 +126,7 @@ export const createUi = ((root: HTMLElement, cb: UiCallbacks): UiApi & UiExtras 
     },
     startLevel(w) {
       // restarting the same unfinished chamber keeps the hint count
-      hints.start(w.def, world?.def.id === w.def.id && !world.complete);
+      hints.start(w.def, world?.def.id === w.def.id && !world.complete, world?.stats.hints);
       root.dataset.look = w.def.theme.look; world = w; go('game'); show(null); hud.start(w); lessons.start(w); sound('intro');
     },
     update(dt) {

@@ -29,8 +29,10 @@ export class Hints {
   get isOpen(): boolean { return this.open; }
   get used(): number { return this.counts[0] + this.counts[1]; }
 
-  start(def: LevelDef, keep: boolean): void {
+  /** `had`: what the world before this one knew, also if the pause menu was open when the news came */
+  start(def: LevelDef, keep: boolean, had?: number[]): void {
     if (!keep && !(this.carry && this.def?.id === def.id)) { this.counts = [0, 0]; this.both = [0, 0]; this.demo = false; }
+    if (keep && had) this.both = this.both.map((n, i) => Math.max(n, had[i] ?? 0));
     this.carry = false; this.part = 0;
     this.def = def; this.close(true);
   }
