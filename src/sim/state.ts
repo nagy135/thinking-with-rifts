@@ -121,6 +121,8 @@ export interface WorldView {
   /** events since the last drain; the game loop hands them to render, audio and ui once per frame */
   events: SimEvent[];
   complete: boolean;
+  /** co-op: does the lift count this player as inside? The chamber ends when it does for both. (Mock worlds have no lift) */
+  inLift?(who: 'me' | 'mate'): boolean;
   /** ending: 0 = as always, 1 = nobody holds Down and everything drifts, 2 = the player has chosen a new Down */
   adrift?: 0 | 1 | 2;
   stats: { time: number; rifts: number; deaths: number };

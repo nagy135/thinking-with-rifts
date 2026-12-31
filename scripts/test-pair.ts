@@ -3,8 +3,9 @@ import { Vector3 } from 'three';
 import { ACT1 } from '../src/level/themes';
 import { coopLevel, type CoopDef } from '../src/level/types';
 import type { Bot } from '../src/sim/bot';
-import { runPair } from '../src/sim/pair';
-import type { World } from '../src/sim/world';
+import { Pair, runPair } from '../src/sim/pair';
+import { overlap } from '../src/sim/rift';
+import { World } from '../src/sim/world';
 
 type G = Generator<void, void, void>; type Two = [(b: Bot) => G, (b: Bot) => G];
 /** two rooms, 4..16 and 20..32 along x, with a glass wall between; pale walls at both ends */
@@ -14,6 +15,32 @@ const room = (id: string, extra: (b: Parameters<CoopDef['build']>[0]) => void, s
   build(b) { b.carve([4, 2, 4], [16, 12, 20]).carve([20, 2, 4], [32, 12, 20]).paint('+z', [4, 2, 4], [16, 10, 5], 'ceramic').paint('+z', [20, 2, 4], [32, 10, 5], 'ceramic').paint('-z', [20, 2, 19], [32, 10, 20], 'ceramic').paint('+y', [4, 2, 4], [16, 3, 10], 'ceramic'); extra(b); if (!b.entities.some((e) => e.type === 'exit')) b.add({ type: 'exit', id: 'exit', pos: [28, 2, 17], dir: '-z' }); },
 });
 const ok = (b: Bot, x: boolean, what: string) => { if (!x) b.fail(what); }, near = (a: Vector3, p: number[], r: number) => a.distanceTo(new Vector3(...p)) < r;
+/** both worlds of the running scene, the first one's clock (the second one starts late), and how many of their shots fizzled */
+let both: World[] = [], now = 0, fizz = [0, 0];
+const at = (t: number) => () => now >= t;
+/** the two worlds show the same rifts, and no two on one spot */
+const agree = (b: Bot, what: string) => {
+  const [p, q] = both.map((w) => w.rifts); for (const id of ['a', 'b'] as const) ok(b, p[id].open === q[id].open && (!p[id].open || p[id].pos.distanceTo(q[id].pos) < 0.002 && p[id].up.dot(q[id].up) > 0.99), `${what}: the same ${id} in both worlds, not ${[p, q].map((r) => r[id].open ? r[id].pos.toArray().map((x) => x.toFixed(2)) : 'closed').join(' and ')}`);
+  ok(b, !(p.a.open && p.b.open && overlap(p.a, p.b)), `${what}: two rifts on one spot`);
+};
+const heading = (w: World, id: string) => { const f = new Vector3(0, 0, -1).applyQuaternion(w.ent(id).quat); return Math.atan2(-f.x, -f.z) * 180 / Math.PI; }, turn = (a: number, b: number) => Math.abs(((a - b) % 360 + 540) % 360 - 180);
+/** both shoot at the same moment. The second player fires again, elsewhere, before a slow line brings the news */
+const duel = (x: number[], again?: number[]) => function* (b: Bot): G {
+  const s = b.world.slot; let t = 3;
+  for (const [i, off] of x.entries()) {
+    yield* b.look([off, 3.2, 4]); yield* b.until(at(t), 'the moment'); const was = [...fizz]; yield* b.snapShot('a'); if (again) { yield* b.look([again[i], 3.2, 4]); yield* b.snapShot('a'); }
+    yield* b.until(at(t + 1.5), 'the news'); agree(b, `round ${i}`); if (s === 0) ok(b, b.riftOpen('a'), `round ${i}: mint stays`); else if (!again) ok(b, !b.riftOpen('b') && fizz[1] === was[1] + 1 && fizz[0] === was[0], `round ${i}: coral fizzles, for its own player only (${fizz})`); else ok(b, b.riftOpen('b'), `round ${i}: coral stands`);
+    t += 2.5;
+  }
+  yield* b.exit();
+};
+const pair = { spawns: [{ pos: [24, 2, 12], yaw: 0 }, { pos: [28, 2, 12], yaw: 0 }] } as Partial<CoopDef['coop']>;
+/** shots without rhyme or reason, both at a wall with room for four rifts */
+const wild = (seed: number) => function* (b: Bot): G {
+  const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647, s = b.world.slot;
+  for (let round = 1; round <= 5; round++) { while (now < round * 5) { yield* b.look([23.5 + rnd() * 5, 3.2 + rnd() * 2, 4]); yield* b.snapShot('a'); if (rnd() < 0.15) { b.input.closeRifts = true; yield; b.input.closeRifts = false; } if (rnd() < 0.1) b.world.coop!.resync(); yield* b.wait(rnd() * 0.3); } yield* b.wait(1.5); if (s === 0) agree(b, `after ${round * 5} s`); yield* b.until(at(round * 5 + 2), 'the next round'); }
+  yield* b.exit();
+};
 const scenes: CoopDef[] = [
   room('door', () => {}, [
     function* (b) { yield* b.shoot('a', [10, 3.2, 4]); ok(b, b.riftOpen('a') && !b.riftOpen('b', [10, 3, 4]), 'own colour'); yield* b.until(() => b.riftOpen('b'), 'coral'); yield* b.enter('a'); ok(b, b.feet.x > 20, 'came out on the other side'); yield* b.exit(); },
@@ -39,11 +66,34 @@ const scenes: CoopDef[] = [
   room('both guns', (b) => b.add({ type: 'cube', id: 'c', kind: 'weighted', pos: [11, 2.4, 12] }), [
     function* (b) { yield* b.shoot('a', [10, 3.2, 4]); ok(b, !b.riftOpen('b'), 'one only'); yield* b.shoot('b', [14, 3.2, 4]); yield* b.enter('a'); ok(b, b.feet.x > 12, 'passed alone'); },
     function* (b) { b.input.fireA = b.input.fireB = true; yield* b.wait(0.2); b.input.fireA = b.input.fireB = false; yield* b.until(() => b.riftOpen('a') && b.riftOpen('b'), 'theirs'); ok(b, b.world.stats.rifts === 0, 'no gun, no rift'); }], { guns: ['both', 'none'] }),
+  room('same spot', () => {}, [duel([22, 30, 26]), duel([22, 29.4, 26.9])], pair),
+  room('third shot', () => {}, [duel([26, 23]), duel([26, 23.5], [28.6, 21])], pair),
+  room('wild shots', () => {}, [wild(11), wild(77)], pair),
+  room('lens', (b) => b.add({ type: 'cube', id: 'c', kind: 'lens', pos: [24, 2.4, 10] }, { type: 'cube', id: 'd', kind: 'weighted', pos: [30, 2.4, 8] }), [
+    function* (b) {
+      for (const [i, [yaw, pitch]] of [[33, 0], [20, -12], [-58, 8], [101, 0]].entries()) {
+        yield* b.walk([24, 2, 12]); yield* b.grab('c'); yield* b.face(yaw, pitch); yield* b.wait(0.7); const held = heading(b.world, 'c'); yield* b.drop(); yield* b.wait(1); const p = b.ent('c').pos.clone(), off = turn(heading(b.world, 'c'), held);
+        ok(b, off < 0.1, `put down ${i}: ${off.toFixed(2)} degrees off`); yield* b.wait(3); const crept = b.ent('c').pos.distanceTo(p); ok(b, crept < 0.002 && turn(heading(b.world, 'c'), held) < 0.1, `put down ${i}: crept ${(crept * 1000).toFixed(1)} mm`);
+        ok(b, turn(heading(both[1], 'c'), held) < 0.3, `put down ${i}: the other one sees it the same way`); yield* b.walk([24, 2, 12]); yield* b.walk(p.clone().add(new Vector3(0, 0, 1.6)), { tol: 0.2 }); yield* b.look(p);
+      }
+      // it is still a cube: it gives way to whoever walks into it
+      const p = b.ent('c').pos.clone(); yield* b.walk(p.clone().add(new Vector3(0, 0, 1.6))); yield* b.face(0); yield* b.push(0, 1.2); ok(b, b.ent('c').pos.distanceTo(p) > 0.5, `pushed ${b.ent('c').pos.distanceTo(p).toFixed(2)} m`); yield* b.exit();
+    },
+    function* (b) { yield* b.exit(); }], pair),
+  // the sill: the first one stands with the feet on it, 5 cm inside the door's plane; before that in the doorway, where nobody is inside yet
+  room('sill', () => {}, [
+    function* (b) { yield* b.until(() => b.ent('exit').t > 0.75, 'open'); yield* b.walk([28, 2, 14.5]); yield* b.walk([28, 2, 15.8], { tol: 0.03 }); yield* b.until(() => b.world.inLift('mate'), 'the other one inside'); ok(b, !b.world.inLift('me'), 'a doorway is not a lift'); yield* b.wait(1); ok(b, !b.world.complete, 'not yet'); yield* b.walk([28, 2, 16.05], { tol: 0.02 }); ok(b, b.world.inLift('me'), 'on the sill counts'); yield* b.until(() => b.world.complete, 'the end', 2); },
+    function* (b) { yield* b.until(() => b.ent('exit').t > 0.75, 'open'); yield* b.walk([28.4, 2, 14.5]); yield* b.walk([28.4, 2, 17]); ok(b, b.world.inLift('me') && !b.world.inLift('mate'), 'waiting for the other one'); yield* b.until(() => b.world.complete, 'the end'); }], pair),
 ];
 const args = process.argv.slice(2), trace = args.includes('--trace'), want = args.filter((a) => !a.startsWith('-')); let bad = 0;
 for (const s of scenes) if (!want.length || want.includes(s.id)) for (const [lag, jitter, late] of [[0, 0, 0], [40, 20, 30], [120, 80, 200]]) {
-  let worst = 0, seen: World | null = null; const t0 = performance.now();
-  try { const r = await runPair(s, { lag, jitter, late, maxTime: 90, onTick: (w, _, i) => { if (i === 0) seen = w; else if (seen && w.coop!.mate.here && !seen.player.dead) { const m = w.coop!.mate, v = seen.player.vel.length(); worst = Math.max(worst, m.pos.distanceTo(seen.player.pos) - v * 0.45 - 0.5 > 8 ? 0 : m.pos.distanceTo(seen.player.pos)); } if (trace) for (const e of w.events) if (!['step', 'mate'].includes(e.t)) console.log(`   ${i} ${w.time.toFixed(2)} ${JSON.stringify(e, (_, v) => typeof v === 'number' ? +v.toFixed(2) : v)}`); } }); console.log(`ok   ${s.id} (${lag}+${jitter} ms) ${r.time.toFixed(1)} s, ${r.kbps.toFixed(0)} kbit/s, partner off by at most ${worst.toFixed(1)} m (${(performance.now() - t0).toFixed(0)} ms)`); }
+  let worst = 0, seen: World | null = null; const t0 = performance.now(); both = []; now = 0; fizz = [0, 0];
+  try { const r = await runPair(s, { lag, jitter, late, maxTime: 90, onTick: (w, _, i) => { both[i] = w; if (i === 0) now = w.time; for (const e of w.events) if (e.t === 'shoot' && !e.ok) fizz[i]++; if (i === 0) seen = w; else if (seen && w.coop!.mate.here && !seen.player.dead) { const m = w.coop!.mate, v = seen.player.vel.length(); worst = Math.max(worst, m.pos.distanceTo(seen.player.pos) - v * 0.45 - 0.5 > 8 ? 0 : m.pos.distanceTo(seen.player.pos)); } if (trace) for (const e of w.events) if (!['step', 'mate'].includes(e.t)) console.log(`   ${i} ${w.time.toFixed(2)} ${JSON.stringify(e, (_, v) => typeof v === 'number' ? +v.toFixed(2) : v)}`); } }); console.log(`ok   ${s.id} (${lag}+${jitter} ms) ${r.time.toFixed(1)} s, ${r.kbps.toFixed(0)} kbit/s, partner off by at most ${worst.toFixed(1)} m (${(performance.now() - t0).toFixed(0)} ms)`); }
   catch (e) { if (s.id === 'both guns' && /both solutions ended/.test((e as Error).message)) { console.log(`ok   ${s.id} (${lag}+${jitter} ms)`); continue; } bad++; console.log(`FAIL ${s.id} (${lag}+${jitter} ms): ${(e as Error).message}`); }
+}
+// the chamber is finished with one of them on the sill: the door does not close on anybody
+if (!want.length || want.includes('sill')) {
+  const p = new Pair(scenes.find((s) => s.id === 'sill')!, { lag: 60, jitter: 20 }), front = (w: World) => 17 - w.player.pos.z; for (let i = 0; i < 240; i++) p.step(); /* the door is open now */ for (const [i, w] of p.worlds.entries()) w.home = { pos: [28 + i * 0.45, 2, 16.05], yaw: 40 - i * 90 };
+  for (let i = 0; i < 240; i++) p.step(); const z = p.worlds.map(front), good = p.worlds.every((w) => w.complete) && z.every((x) => x < 0.66 && x > -0.7); if (!good) bad++; console.log(`${good ? 'ok  ' : 'FAIL'} sill, after the end: ${z.map((x) => x.toFixed(2))} m from the middle of the lift`); p.dispose();
 }
 console.log(bad ? `${bad} problems` : 'no problems'); process.exit(bad ? 1 : 0);

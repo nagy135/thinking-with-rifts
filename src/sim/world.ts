@@ -5,7 +5,7 @@ import { RIFTABLE, type Box, type CoopDef, type CubeDef, type DefOf, type Dir, t
 import { Brush, overlaps } from './geom';
 import { Coop } from './coop';
 import { compile, type Compiled } from './logic';
-import { holePlanes, local, makeRift, mapDir, mapPoint, mapQuat, other, rayRift, snapAxis } from './rift';
+import { holePlanes, local, makeRift, mapDir, mapPoint, mapQuat, other, overlap, rayRift, snapAxis } from './rift';
 import { boxBlocked, depenetrate, groups, G_CUBE, G_HELD, G_PLAYER, G_STATIC, Solids, traceBox, type RayHit, type Solid, type Trace } from './solids';
 import { CUBE, EYE, PLAYER_H, PLAYER_R, RIFT_H, RIFT_W, TICK, type Aim, type BeamSeg, type EntityState, type MateState, type PlayerInput, type PlayerState, type RiftState, type SimEvent, type WorldView } from './state';
 
@@ -34,6 +34,8 @@ export interface Ent extends EntityState {
   timer: number; s: number; dirSign: number; launched: boolean; lastImpact: number; stuckT: number; host: boolean;
   /** co-op: who answers for this cube; what slot 0 says this sensor reads; until when the own press counts more; correction of a mover */
   own: Slot; led: boolean; grace: number; nudge: number;
+  /** a lens: the way it was put down, which it keeps until something moves it; and where it has come to rest since */
+  aim: Quaternion | null; rest: Vector3 | null;
 }
 
 const t1: Trace = { t: 1, n: new Vector3(), solid: null }, t2: Trace = { t: 1, n: new Vector3(), solid: null };
@@ -124,7 +126,7 @@ export class World implements WorldView {
       const e: Ent = {
         def: d, id: d.id, type: d.type, pos, quat, prevPos: pos.clone(), prevQuat: quat.clone(), vel: new Vector3(), down: new Vector3(0, -1, 0),
         on: false, t: 0, alive: true, held: false, beams: [], value: 0, when: compile(w, ids), aux, prevWhen: false, solid: null, solids: [], body: null,
-        timer: 0, s: 0, dirSign: 1, launched: false, lastImpact: -1, stuckT: 0, host: false, own: 0, led: false, grace: 0, nudge: 0,
+        timer: 0, s: 0, dirSign: 1, launched: false, lastImpact: -1, stuckT: 0, host: false, own: 0, led: false, grace: 0, nudge: 0, aim: null, rest: null,
       };
       this.ents.push(e); this.entities.set(d.id, e);
       switch (d.type) {
@@ -166,7 +168,7 @@ export class World implements WorldView {
     e.alive = false; e.on = false; e.timer = 1; e.body!.setEnabled(false); e.solid!.enabled = false; if (!silent) this.emit({ t: 'dissolve', id: e.id, pos: e.pos.clone() });
   }
   spawnCube(e: Ent, pos: Vector3, vel: Vector3, down: Vector3, quat: Quaternion) {
-    e.alive = true; e.launched = false; e.pos.copy(pos); e.prevPos.copy(pos); e.quat.copy(quat); e.prevQuat.copy(quat); e.vel.copy(vel); e.down.copy(down);
+    e.alive = true; e.launched = false; e.aim = null; e.pos.copy(pos); e.prevPos.copy(pos); e.quat.copy(quat); e.prevQuat.copy(quat); e.vel.copy(vel); e.down.copy(down);
     const b = e.body!; b.setEnabled(true); b.setTranslation(pos, true); b.setRotation(quat, true); b.setLinvel(vel, true); b.setAngvel({ x: 0, y: 0, z: 0 }, true);
     this.setCubeBrush(e); this.emit({ t: 'spawn', id: e.id, pos: pos.clone() });
   }
@@ -243,8 +245,7 @@ export class World implements WorldView {
       e.t = clamp(e.t + (e.on ? 1 : -1) * rate * TICK, 0, 1);
       if (d.type === 'exit') this.solids.setEnabled(e.solid!, e.t < 0.7);
       if (d.type === 'exit' && e.on && !this.complete && !p.dead) {
-        const z = dirVec(d.dir), m = this.coop?.hull();
-        if (this.leads && this.inLift(e, z) && (!this.coop || m && this.inLift(e, z, m.pos))) this.finish();
+        if (this.leads && this.liftOf('me') === e && (!this.coop || this.liftOf('mate') === e)) this.finish();
       }
       if (d.type === 'field' && e.on) {
         if (d.rifts && !p.dead && this.hullIn(d.box)) for (const id of ['a', 'b'] as RiftId[]) if (!this.coop || this.can(id)) this.closeRift(id);
@@ -259,7 +260,23 @@ export class World implements WorldView {
   }
   /** both are in the lift (or the one who plays alone) */
   finish() { this.complete = true; if (this.coop) { this.coop.own = [this.stats.rifts, this.stats.deaths]; this.stats.rifts += this.coop.theirs[0] ?? 0; this.stats.deaths += this.coop.theirs[1] ?? 0; } this.emit({ t: 'complete' }); }
-  private inLift(e: Ent, z: Vector3, at = this.player.pos) { const y = Math.abs(z.y) > 0.5 ? X : Y; const x = B.crossVectors(y, z); const d = C.copy(at).sub(e.pos); return Math.abs(d.dot(x)) < 0.9 && d.dot(y) > 0 && d.dot(y) < 3 && d.dot(z) < 0.85 && d.dot(z) > -1.1; }
+  inLift(who: 'me' | 'mate') { return !!this.liftOf(who); }
+  /** the open lift one of the two stands in; of the other one the newest word counts. Two may stand with one of them on the sill (the door's plane is at 1 m): `stepIn` takes them in before it closes */
+  private liftOf(who: 'me' | 'mate'): Ent | null {
+    const at = who === 'me' ? this.player.dead ? null : this.player.pos : this.coop?.hull()?.pos; if (!at) return null; const front = this.coop ? 1 : 0.85;
+    for (const e of this.ents) if (e.def.type === 'exit' && e.on) { const d = this.inCabin(e, at); if (Math.abs(d.x) < 0.9 && d.y > 0 && d.y < 3 && d.z < front && d.z > -1.1) return e; }
+    return null;
+  }
+  /** a place as the lift sees it: across, above its floor, towards its door */
+  private inCabin(e: Ent, at: Vector3) { const z = dirVec((e.def as DefOf<'exit'>).dir), y = Math.abs(z.y) > 0.5 ? X : Y, d = C.copy(at).sub(e.pos); return new Vector3(d.dot(B.crossVectors(y, z)), d.dot(y), d.dot(z)); }
+  /** co-op: the chamber is finished and the lift's door closes. Whoever is still in the doorway takes half a step in, nobody else moves */
+  private stepIn(inp: PlayerInput): PlayerInput {
+    const p = this.player; if (p.dead) return inp; for (const e of this.ents) if (e.def.type === 'exit' && e.on) {
+      const d = this.inCabin(e, p.pos); if (Math.abs(d.x) > 1 || d.y < 0 || d.y > 3 || d.z < 0.6 || d.z > 2) continue;
+      const w = dirVec(e.def.dir).negate().applyQuaternion(this.gq.clone().invert()).applyAxisAngle(Y, -p.yaw); return { ...inp, forward: -w.z * 0.5, right: w.x * 0.5 };
+    }
+    return inp;
+  }
   /** the player or the other one */
   private anyIn(b: Box, grow = 0) { if (!this.player.dead && this.hullIn(b, grow)) return true; const m = this.coop?.hull(); return !!m && m.pos.x + m.half.x > b.min[0] - grow && m.pos.x - m.half.x < b.max[0] + grow && m.pos.y + m.half.y > b.min[1] - grow && m.pos.y - m.half.y < b.max[1] + grow && m.pos.z + m.half.z > b.min[2] - grow && m.pos.z - m.half.z < b.max[2] + grow; }
   private rushes(b: Box, v: number) { return !this.player.dead && this.player.vel.length() >= v && this.hullIn(b) || this.ents.some((c) => c.type === 'cube' && c.alive && !c.held && c.vel.length() >= v && inBox(b, c.pos, 0)); }
@@ -369,6 +386,11 @@ export class World implements WorldView {
     this.emit({ t: 'riftOpen', rift: id, pos: r.pos.clone(), normal: r.normal.clone() }); this.recarve();
   }
 
+  /** do the two rifts lie on each other? They cannot be shot like that, but two players can do it at the same moment */
+  get crowded() { return overlap(this.rifts.a, this.rifts.b); }
+  /** co-op: this player's shot came to nothing after all, the other one's rift is there. For this player's eyes and ears only */
+  fizzle(id: RiftId) { const r = this.rifts[id]; if (!this.complete) this.stats.rifts--; this.events.push({ t: 'shoot', rift: id, from: this.player.eye.clone(), to: r.pos.clone(), ok: false, why: 'room' }); }
+
   private matAt(s: Solid, p: Vector3, n: Vector3): Mat {
     if (s.kind !== 'grid') return s.mat;
     const x = Math.floor(p.x + n.x * 0.02), y = Math.floor(p.y + n.y * 0.02), z = Math.floor(p.z + n.z * 0.02);
@@ -457,6 +479,11 @@ export class World implements WorldView {
     const eye = this.player.eye; if (this.fit(id, h, eye, d) ?? this.nearMiss(id, h.t, eye, d)) return 'ok';
     const s = h.solid; if (!s) return h.t < 200 ? 'field' : 'wall'; if (s.kind === 'glass' || s.kind === 'field') return s.kind; if (!['grid', 'box', 'panel', 'mover'].includes(s.kind)) return 'wall';
     const m = this.matAt(s, eye.clone().addScaledVector(d, h.t), h.n.clone()); return RIFTABLE[m] ? 'room' : m === 'void' ? 'glass' : 'wall';
+  }
+  /** for the crosshair. Of two players each looks along their own barrel only: a miss costs seventeen rays */
+  private updateAim() {
+    const p = this.player; p.aim.a = p.aim.b = 'wall'; p.aimOk = false; if (this.gun === 'none') return; const h = this.aimRay(this.hitTmp), d = new Vector3(0, 0, -1).applyQuaternion(p.view);
+    for (const id of ['a', 'b'] as RiftId[]) if (!this.coop || this.can(id)) { p.aim[id] = this.aimFor(id, h, d); if (p.aim[id] === 'ok' && this.can(id)) p.aimOk = true; }
   }
   shoot(id: RiftId) {
     if (this.coop && (this.gun === 'a' || this.gun === 'b')) id = this.gun; // one colour in the hand: either button
@@ -636,7 +663,7 @@ export class World implements WorldView {
       }
       if (n.dot(up) < 0.72) {
         blocked = true;
-        if (s.kind === 'cube' && !quiet) { const c = this.entities.get(s.owner!) as Ent; if (into > 0.4 && !this.mine(c)) this.coop!.claim(c); const lv = c.body!.linvel(); B.set(lv.x, lv.y, lv.z); const cur = -B.dot(n), want = Math.min(2.2, into); if (cur < want) { B.addScaledVector(n, -(want - cur)); c.body!.setLinvel(B, true); } }
+        if (s.kind === 'cube' && !quiet) { const c = this.entities.get(s.owner!) as Ent; if (into > 0.4 && !this.mine(c)) this.coop!.claim(c); const lv = c.body!.linvel(); B.set(lv.x, lv.y, lv.z); const cur = -B.dot(n), want = Math.min(2.2, into); if (cur < want) { c.aim = null; B.addScaledVector(n, -(want - cur)); c.body!.setLinvel(B, true); } }
         else if (s.kind === 'sentry' && into > 7 && !this.dash) this.topple(this.entities.get(s.owner!) as Ent);
       }
       planes.push(n);
@@ -731,7 +758,7 @@ export class World implements WorldView {
     const e = this.entities.get(id) as Ent;
     if (e.type === 'pedestal') { this.coop?.tell(id); e.grace = 1; const hold = (e.def as DefOf<'pedestal'>).hold; if (hold) e.value = hold; if (e.on) this.emit({ t: 'signal', id, type: 'pedestal', on: true, pos: e.pos.clone() }); else this.setOn(e, true); }
     else if (e.type === 'sentry') this.topple(e);
-    else { this.coop?.claim(e); p.holding = id; e.held = true; this.dropT = 0; e.body!.collider(0).setCollisionGroups(groups(G_HELD, G_STATIC | G_CUBE)); this.emit({ t: 'grab', id }); }
+    else { this.coop?.claim(e); p.holding = id; e.held = true; e.aim = null; this.dropT = 0; e.body!.collider(0).setCollisionGroups(groups(G_HELD, G_STATIC | G_CUBE)); this.emit({ t: 'grab', id }); }
   }
   /** slot 1 pressed it */
   pressed(e: Ent) { const hold = (e.def as DefOf<'pedestal'>).hold; if (hold) e.value = hold; this.setOn(e, true); }
@@ -746,7 +773,7 @@ export class World implements WorldView {
     const p = this.player; if (!p.holding) return; const e = this.entities.get(p.holding) as Ent; p.holding = null; e.held = false; e.stuckT = 0.05;
     e.body!.collider(0).setCollisionGroups(groups(G_CUBE, G_STATIC | G_CUBE | G_PLAYER | G_HELD)); e.body!.setAngvel({ x: 0, y: 0, z: 0 }, true);
     const v = e.body!.linvel(); B.set(v.x, v.y, v.z).sub(p.vel); if (B.length() > 3) B.setLength(3); B.add(this.unhurried(new Vector3())); e.body!.setLinvel(B, true);
-    e.down.copy(this.holdDown.lengthSq() ? this.holdDown : p.down); this.emit({ t: 'drop', id: e.id });
+    e.down.copy(this.holdDown.lengthSq() ? this.holdDown : p.down); if ((e.def as CubeDef).kind === 'lens') this.keepAim(e, this.holdQuat); this.emit({ t: 'drop', id: e.id });
   }
   private carry() {
     const p = this.player; if (!p.holding) return; const e = this.entities.get(p.holding) as Ent; const up = B.copy(p.down).negate().clone();
@@ -786,13 +813,28 @@ export class World implements WorldView {
   }
 
   // ------------------------------------------------------------------ cubes
+  /** remember the way a lens looks, exactly level: `held` = where the hand was turning it, if it was nearly there */
+  private keepAim(e: Ent, held?: Quaternion) {
+    const q = (held && held.angleTo(e.quat) < 0.12 ? held : e.quat).clone(), d = new Vector3(); let best = 0.97, to: Vector3 | null = null;
+    for (const a of AXES) { d.copy(a).applyQuaternion(q); if (d.dot(e.down) > best) { best = d.dot(e.down); to = d.clone(); } }
+    e.rest = null; e.aim = to && q.premultiply(q1.setFromUnitVectors(to, e.down)).normalize();
+  }
+  /** a lens that was put down keeps its way, and one that rests does not creep: a beam is aimed for good. Whatever moves it makes a cube of it again. v: its speed, already with this tick's gravity */
+  private steady(e: Ent, v: Vector3, w: { x: number; y: number; z: number }) {
+    const vn = v.dot(e.down), side = B.copy(v).addScaledVector(e.down, -vn).length(), spin = Math.hypot(w.x, w.y, w.z), calm = Math.abs(vn - G * TICK) < 0.05 && side < 0.05 && spin < 0.15;
+    if (e.aim && (e.aim.angleTo(e.quat) > (e.rest ? 0.03 : 0.15) || spin > 0.8 || side > (e.rest ? 0.2 : 2) || vn > DROPPED)) e.aim = null;
+    if (!e.aim) { if (!calm) return; this.keepAim(e); if (!e.aim) return; }
+    // the solver lets a resting cube wander by some millimetres a second
+    if (calm) { v.copy(e.down).multiplyScalar(vn); if (!e.rest) e.rest = e.pos.clone(); B.copy(e.rest).sub(e.pos); B.addScaledVector(e.down, -B.dot(e.down)); if (B.lengthSq() > 4e-4) { e.aim = null; return; } e.body!.setTranslation(B.add(e.pos), true); }
+    if (e.aim.angleTo(e.quat) > 1e-5) e.body!.setRotation(q3.copy(e.quat).slerp(e.aim, 0.15), true); if (calm) e.body!.setAngvel({ x: 0, y: 0, z: 0 }, true);
+  }
   private preCubes() {
     for (const e of this.ents) {
       if (e.stuckT > 0) e.stuckT -= TICK; if (e.type !== 'cube' || !e.alive) continue; if (!this.mine(e)) { this.coop!.follow(e); continue; } const b = e.body!;
       if (e.held || this.adrift === 1) continue;
       const lv = b.linvel(); const v = A.set(lv.x, lv.y, lv.z).clone(); const f = this.funnelAt(e.pos);
       if (f) { v.lerp(f.flow.clone().multiplyScalar(4).addScaledVector(f.radial, -2.5), 1 - Math.exp(-9 * TICK)); const w = b.angvel(); b.setAngvel({ x: w.x * 0.98, y: w.y * 0.98, z: w.z * 0.98 }, true); }
-      else { v.addScaledVector(e.down, G * TICK); this.assist(B.copy(e.down).negate().clone(), { pos: e.pos, vel: v }, 0.4); this.seat(e, v); }
+      else { v.addScaledVector(e.down, G * TICK); this.assist(B.copy(e.down).negate().clone(), { pos: e.pos, vel: v }, 0.4); this.seat(e, v); if ((e.def as CubeDef).kind === 'lens') this.steady(e, v, b.angvel()); }
       if (v.length() > VMAX) v.setLength(VMAX);
       // springs
       if (v.length() > 3) {
@@ -804,7 +846,7 @@ export class World implements WorldView {
       // settle level when nearly flat and slow
       const w = b.angvel(); if (v.lengthSq() < 0.09 && w.x * w.x + w.y * w.y + w.z * w.z < 0.5) {
         let bx: Vector3 | null = null, bd = 0.97; for (const a of AXES) { const q = B.copy(a).applyQuaternion(e.quat).dot(e.down); if (q > bd) { bd = q; bx = a; } }
-        if (bx && bd < 0.99999) { const cur = B.copy(bx).applyQuaternion(e.quat); q1.setFromUnitVectors(cur, e.down); q2.identity().slerp(q1, 0.15); q3.copy(e.quat).premultiply(q2).normalize(); b.setRotation(q3, true); }
+        if (bx && bd < 0.99999 && !e.aim) { const cur = B.copy(bx).applyQuaternion(e.quat); q1.setFromUnitVectors(cur, e.down); q2.identity().slerp(q1, 0.15); q3.copy(e.quat).premultiply(q2).normalize(); b.setRotation(q3, true); }
       }
     }
   }
@@ -890,7 +932,7 @@ export class World implements WorldView {
     const p = this.player; this.tickNo++; this.time += TICK; if (!this.complete) this.stats.time += TICK;
     p.prevPos.copy(p.pos); this.prevEyeOff.copy(this.eyeOff); this.prevView.copy(p.view);
     for (const e of this.ents) { e.prevPos.copy(e.pos); e.prevQuat.copy(e.quat); if ((e.type === 'receiver' || e.type === 'relay')) { e.timer -= TICK; this.setOn(e, this.leads ? e.timer > 0 : e.led); } }
-    this.coop?.tick();
+    this.coop?.tick(); if (this.coop && this.complete) inp = this.stepIn(inp);
     if (inp.dyaw || inp.dpitch) this.look(inp.dyaw, inp.dpitch);
     if (this.levelT > 0) { if (p.onGround) this.levelT = 0; else { this.levelT -= TICK; p.pitch *= Math.exp(-6 * TICK); } }
     if (!this.adrift) this.logic();
@@ -913,13 +955,15 @@ export class World implements WorldView {
     this.pBody.setNextKinematicTranslation(p.pos); if (this.lastPassTick === this.tickNo) this.pBody.setTranslation(p.pos, true); this.pCol.setEnabled(!p.dead);
     this.phys.step(); this.postCubes();
     if (this.tickNo % 2 === 0) this.updateBeams();
-    if (this.tickNo % 6 === 0) { p.useTarget = p.holding || p.dead ? null : this.findUse(); const h = this.aimRay(this.hitTmp), d = new Vector3(0, 0, -1).applyQuaternion(p.view); const fire = this.gun !== 'none'; p.aim.a = fire ? this.aimFor('a', h, d) : 'wall'; p.aim.b = fire ? this.aimFor('b', h, d) : 'wall'; p.aimOk = p.aim.a === 'ok' && this.can('a') || p.aim.b === 'ok' && this.can('b'); }
+    if (this.tickNo % 6 === 0) { p.useTarget = p.holding || p.dead ? null : this.findUse(); this.updateAim(); }
   }
   private fa = false; private fb = false;
   drain(): SimEvent[] { const e = this.events; this.events = []; return e; }
   dispose() { this.phys.free(); }
 }
 
+/** a lens that comes down faster than this was dropped, not put down: 1.3 m, from the hands of somebody who looks ahead it is 0.9 */
+const DROPPED = 6.5;
 const HOLE = 1.2, q1 = new Quaternion(), q2 = new Quaternion(), q3 = new Quaternion();
 const AXES = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]].map((a) => v3(a));
 const OFFSETS: [number, number][] = []; for (let i = -12; i <= 12; i++) for (let j = -12; j <= 12; j++) OFFSETS.push([i / 10, j / 10]); OFFSETS.sort((a, b) => Math.hypot(...a) - Math.hypot(...b));

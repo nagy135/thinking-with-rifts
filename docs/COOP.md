@@ -22,7 +22,8 @@ do they make a door. A chamber may hand the guns out differently (`coop.guns`): 
 
 ## How it is kept in step
 Each player is simulated at home only, so walking and aiming never wait for the line. Slot 0 answers for what buttons, pedestals, receivers, latches and droppers say; doors, bridges, lasers and movers
-follow from that on both sides. A cube belongs to whoever touched it last. Rifts and cubes carry a running number: the later word wins, and on a tie slot 1. The relay (`server/`) only hands frames over.
+follow from that on both sides. A cube belongs to whoever touched it last. Rifts and cubes carry a running number: the later word wins, and on a tie slot 1. Two rifts
+shot onto one spot at the same moment: slot 0's stays, slot 1's fizzles. The relay (`server/`) only hands frames over.
 
 ## The line
 `src/net/session.ts` keeps one WebSocket to the relay and comes back by itself; `src/net/together.ts` decides who is where. After every (re)connection both say `hello`: which run of which chamber they are in,

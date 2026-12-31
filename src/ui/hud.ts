@@ -1,7 +1,7 @@
 import { Quaternion, Vector3 } from 'three';
 import type { Gun, RiftId } from '../level/types';
 import type { CoopState, Settings, StoryLine } from '../render/contracts';
-import type { Aim, PlayerState, SimEvent, WorldView } from '../sim/state';
+import type { Aim, SimEvent, WorldView } from '../sim/state';
 import { holds, SLOW } from './coop';
 import { clamp, h, reduced, svg, two } from './dom';
 import { keyName } from './settings';
@@ -84,18 +84,12 @@ export class Hud {
     for (const e of [this.mate, this.arrow]) { e.classList.toggle('c0', s.slot === 1); e.classList.toggle('c1', s.slot === 0); }
   }
   mateSpot(s: MateSpot | null): void { this.spot = s; }
-  private inLift(w: WorldView, p: PlayerState): boolean {
-    for (const e of w.entities.values()) if (e.type === 'exit' && e.on) {
-      const up = this.v.copy(p.pos).sub(e.pos).applyQuaternion(this.q.copy(e.quat).invert()); if (Math.hypot(up.x, up.z) < 1.3 && up.y > -0.3 && up.y < 3) return true;
-    }
-    return false;
-  }
   private duo(w: WorldView): void {
     const r = this.room; if (!r) return; const m = w.mate, lost = r.phase === 'lost', gone = !r.mate || r.holding === 'away', say = (e: Element, t: string) => { if (e.textContent !== t) e.textContent = t; };
     say(this.mateText, lost ? 'Reconnecting…' : r.left ? 'Nobody here' : gone ? 'Partner, no connection' : r.ping > SLOW ? `Partner, ${Math.round(r.ping / 10) * 10} ms` : 'Partner');
     this.mate.classList.toggle('gone', lost || gone); this.mate.classList.toggle('slow', !lost && !gone && r.ping > SLOW);
     const card = lost ? ['Reconnecting…', 'The chamber waits.'] : r.left ? ['Your partner has left.', 'The invite link in the menu still works.'] : r.holding === 'away' ? ['Your partner lost the connection.', 'The chamber waits.'] : r.holding === 'loading' ? ['Your partner is still loading', '']
-      : m?.here && !w.complete && !w.player.dead && this.inLift(w, w.player) && !this.inLift(w, m) ? ['Waiting for your partner', 'The lift takes both of you or nobody.'] : null;
+      : m?.here && !w.complete && w.inLift?.('me') && !w.inLift('mate') ? ['Waiting for your partner', 'The lift takes both of you or nobody.'] : null;
     if (this.hold.hidden === !!card) this.hold.hidden = !card; if (card) { say(this.cardB, card[0]); say(this.cardS, card[1]); this.cardS.hidden = !card[1]; }
     // a partner's rift that stands is worth knowing about; one that does not is none of this player's business
     const g = this.gun(w), fixed = w.def.fixedRifts ?? {};

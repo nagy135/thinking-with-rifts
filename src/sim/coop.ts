@@ -3,7 +3,7 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { Quaternion, Vector3 } from 'three';
 import type { Frame } from '../net/protocol';
-import type { RiftId, Slot, Vec3 } from '../level/types';
+import type { Gun, RiftId, Slot, Vec3 } from '../level/types';
 import { PLAYER_H, PLAYER_R, TICK, type MateState, type SimEvent } from './state';
 import type { Ent, World } from './world';
 
@@ -44,7 +44,7 @@ export class Coop {
   mine(e: Ent) { return e.own === this.slot; }
   private bind(e: Ent, own: Slot) { e.own = own; e.body!.setBodyType(own === this.slot ? RAPIER.RigidBodyType.Dynamic : RAPIER.RigidBodyType.KinematicPositionBased, true); }
   claim(e: Ent) {
-    const c = this.cubes.find((x) => x.e === e)!; if (!this.mine(e)) { this.bind(e, this.slot); c.k.poses.length = 0; e.held = false; e.body!.setLinvel(e.vel, true); }
+    const c = this.cubes.find((x) => x.e === e)!; if (!this.mine(e)) { this.bind(e, this.slot); c.k.poses.length = 0; e.held = false; e.aim = null; e.body!.setLinvel(e.vel, true); }
     c.k.seq++; c.k.sent = ''; this.urgent = true;
   }
   hopped(e: Ent | null) { if (e) { const c = this.cubes.find((x) => x.e === e); if (c) { c.k.hops++; c.k.sent = ''; } } else this.hops++; this.urgent = true; }
@@ -55,6 +55,9 @@ export class Coop {
   }
 
   // ---------------------------------------------------------------- rifts
+  /** Both shot at the same spot within the time a word takes, and each world let its own player. Slot 0's rift stays, slot 1's closes. Whoever sees it says so with the next number, like any other
+   *  closing: said by both it is the same word twice, and slot 1's next shot, fired before it heard, has the same number and wins the tie. So both worlds end with the same rifts at any lag */
+  private clash() { const { a, b } = this.rift, w = this.w; if (!w.linked || a.by === b.by || !w.crowded) return null; const id: RiftId = a.by === 1 ? 'a' : 'b'; w.closeRift(id); return id; }
   bump(id: RiftId) { const r = this.rift[id]; r.seq++; r.by = this.slot; r.told = -1; this.urgent = true; }
 
   // ---------------------------------------------------------------- the other player
@@ -131,9 +134,15 @@ export class Coop {
     const put = (k: Track, x: Pose) => { const P = k.poses; if (P.length && P[P.length - 1].t >= x.t) return; P.push(x); if (P.length > HISTORY) P.shift(); };
     put(this.track, { t: f.t, pos: v3(p), vel: v3(p.slice(3)), down: p[6], yaw: p[7], pitch: p[8], q: new Quaternion(p[9], p[10], p[11], p[12]).normalize(), flags: p[13], h: p[14], hops: p[15], on: typeof f.on === 'string' ? f.on : undefined, hold: typeof f.hold === 'string' && w.entities.has(f.hold) ? f.hold : null });
     if (Array.isArray(f.n) && fine(...f.n)) this.theirs = f.n;
-    if (Array.isArray(f.r)) for (const [id, seq, by, open, pos, n, up, host] of f.r) {
-      const s = this.rift[id]; if (!s || !fine(seq, ...pos, ...n, ...up) || seq < s.seq || seq === s.seq && by <= s.by) continue; s.seq = seq; s.by = by; s.told = seq;
-      w.setRift(id, open ? { pos: v3(pos), normal: v3(n), up: v3(up), host } : null);
+    if (Array.isArray(f.r)) {
+      let gone: RiftId | null = null, moved = false; const gun: Gun = w.def.coop!.guns[this.mate.slot];
+      for (const [id, seq, by, open, pos, n, up, host] of f.r) {
+        const s = this.rift[id]; if (!s || !fine(seq, ...pos, ...n, ...up) || seq < s.seq || seq === s.seq && by <= s.by) continue;
+        if (!open && s.by === this.slot && by !== s.by && w.rifts[id].open) { gone = id; moved = !!w.host[id]; }
+        s.seq = seq; s.by = by; s.told = seq; w.setRift(id, open ? { pos: v3(pos), normal: v3(n), up: v3(up), host } : null);
+      }
+      // or they saw it first: they closed a rift of ours that lies under theirs, or that neither their gun nor a moving surface can close
+      const id = this.clash() ?? (gone && (w.rifts[gone === 'a' ? 'b' : 'a'].open && w.crowded || !moved && gun !== 'both' && gun !== gone) ? gone : null); if (id && this.slot === 1) w.fizzle(id);
     }
     if (Array.isArray(f.c)) for (const a of f.c) {
       const c = this.cubes[a[0]]; if (!c || !fine(...a) || a.length < 16) continue; const { e, k } = c, other = this.mate.slot;

@@ -47,6 +47,12 @@ export function rayRift(r: RiftState, o: Vector3, d: Vector3, max: number): numb
   if (Math.abs(x * r.right.x + y * r.right.y + z * r.right.z) > RIFT_W / 2 || Math.abs(x * r.up.x + y * r.up.y + z * r.up.z) > RIFT_H / 2) return Infinity;
   return Math.max(0, t);
 }
+/** do two rifts lie on each other in the same surface, by more than `slack` metres both ways? */
+export function overlap(r: RiftState, o: RiftState, slack = 0.03): boolean {
+  if (r.normal.dot(o.normal) < 0.99) return false; const x = o.pos.x - r.pos.x, y = o.pos.y - r.pos.y, z = o.pos.z - r.pos.z, along = (v: Vector3) => Math.abs(x * v.x + y * v.y + z * v.z); if (along(r.normal) > 0.2) return false;
+  const half = (v: Vector3) => Math.abs(o.up.dot(v)) * RIFT_H / 2 + Math.abs(o.right.dot(v)) * RIFT_W / 2;
+  return along(r.right) < RIFT_W / 2 + half(r.right) - slack && along(r.up) < RIFT_H / 2 + half(r.up) - slack;
+}
 const AX = [[1, 0, 0], [-1, 0, 0], [0, -1, 0], [0, 1, 0], [0, 0, 1], [0, 0, -1]];
 /** nearest axis direction; ties prefer `prefer`, then -y */
 export function snapAxis(d: Vector3, prefer?: Vector3): Vector3 {
