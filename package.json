@@ -13,6 +13,7 @@
     "test": "tsx scripts/test-levels.ts",
     "test:coop": "tsx scripts/test-pair.ts && tsx scripts/test-together.ts && tsx scripts/test-coop.ts",
     "relay": "tsx server/relay.ts",
+    "test:drift": "tsx scripts/test-drift.ts",
     "build:relay": "esbuild server/relay.ts --bundle --platform=node --target=node24 --format=esm --external:bufferutil --external:utf-8-validate --outfile=dist-relay/server.mjs --banner:js=\"import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);\"",
     "test:relay": "tsx scripts/test-relay.ts",
     "deploy": "bash scripts/deploy.sh"

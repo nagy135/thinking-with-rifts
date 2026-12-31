@@ -18,6 +18,8 @@ export class Pair {
       if (w.tickNo % 2 === 0) { const f = w.coop!.send(); if (f) { const t = JSON.stringify(f); this.bytes += t.length; this.last[s] = Math.max(this.last[s], this.now + ((this.o.lag ?? 0) + this.rnd() * (this.o.jitter ?? 0)) / 1000); this.wire[1 - s].push({ at: this.last[s], f: t }); } }
     }
   }
+  /** whatever is on its way gets lost */
+  cut() { this.wire[0].length = this.wire[1].length = 0; }
   dispose() { for (const w of this.worlds) w.dispose(); }
 }
 /** both scripted playthroughs at once; throws with who and where when one fails */

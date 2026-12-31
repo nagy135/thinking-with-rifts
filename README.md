@@ -65,6 +65,7 @@ TypeScript, [three.js](https://threejs.org) and [Rapier](https://rapier.rs) (for
 npm run dev          # development server
 npm test             # solves every chamber with its scripted solution
 npm run test:coop    # the chambers for two, over a good, a usual and a bad line
+npm run test:drift   # random play over breaking lines: do the two worlds stay one?
 npm run relay        # local relay; npm run dev finds it at port 8790
 npm run typecheck
 ```

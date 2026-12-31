@@ -31,5 +31,5 @@ and which build of the game they run (two builds never play together, the page l
 The chamber runs only while both are in it and the line stands. A reloaded page, a relay that was restarted and a line that only fell silent all lead back to the same place. Leaving frees the place for the next visitor of the
 link; a place whose player merely vanished is kept for a minute (slot 0) or until somebody opens the link (slot 1).
 
-Tests: `scripts/test-relay.ts` (the relay alone), `scripts/test-together.ts` (both pages without a browser, over a real relay), `scripts/test-pair.ts` and `scripts/test-coop.ts` (two worlds over a slow line),
+Tests: `scripts/test-relay.ts` (the relay alone), `scripts/test-together.ts` (both pages without a browser, over a real relay), `scripts/test-pair.ts` and `scripts/test-coop.ts` (two worlds over a slow line), `scripts/test-drift.ts` (random play over breaking lines, then both worlds must tell the same story),
 `scripts/duo.ts` (two real browsers; `--url=https://portal.infiniter.tech/` for the real thing).
