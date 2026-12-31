@@ -119,6 +119,12 @@ const TESTS: Record<string, () => Promise<void>> = {
     await until('the notice', () => b.got.includes('{"t":"peer","on":false}')); if (b.got.length > 1200) throw new Error(`${b.got.length} frames came through`);
     const c = await pair(main); for (let i = 0; i < 80; i++) c.a.say('~' + 'x'.repeat(30_000)); await c.a.closed(1008);
   },
+  async 'a place that was left for good, and one that is kept for a while'() {
+    const { a, b, ra } = await pair(main), join = { t: 'join' as const, v, code: ra.code }; a.say({ t: 'leave' }); same('the guest hears it', await b.hear(), { t: 'peer', on: false, left: true });
+    const c = await page(main); await c.enter(join, 0, true); same('and of the next one', await b.hear(), { t: 'peer', on: true }); same('the old key opens nothing', await (await page(main)).ask(backTo(ra)), { t: 'no', why: 'full' });
+    const kept = await new Relay({ KEPT_MS: '400' }).start(), two = await pair(kept), again = { t: 'join' as const, v, code: two.ra.code }; two.a.ws.terminate(); same('gone, not left', await two.b.hear(), { t: 'peer', on: false });
+    same('the place is kept', await (await page(kept)).ask(again), { t: 'no', why: 'full' }); await sleep(450); await (await page(kept)).enter(again, 0, true); await kept.stop();
+  },
   async 'codes cannot be guessed'() {
     const { ra } = await pair(main), c = await page(main), d = await page(main, c.ip);
     for (let i = 0; i < 10; i++) same('wrong', await (i % 2 ? c : d).ask({ t: 'join', v, code: 'ZZZZZZ' }), { t: 'no', why: 'unknown' });

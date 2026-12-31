@@ -17,7 +17,7 @@ const num = (name: string, standard: number) => {
 const HOST = process.env.HOST || '127.0.0.1', PORT = num('PORT', 8790);
 const PRODUCTION = process.env.NODE_ENV === 'production';
 const ORIGINS = (process.env.ALLOWED_ORIGINS ?? '').split(',').map((s) => s.trim()).filter(Boolean);
-const PING_MS = num('PING_MS', 20_000), ROOM_IDLE_MS = num('ROOM_IDLE_MS', 15 * 60_000), LOBBY_MS = num('LOBBY_MS', 120_000);
+const PING_MS = num('PING_MS', 20_000), ROOM_IDLE_MS = num('ROOM_IDLE_MS', 15 * 60_000), LOBBY_MS = num('LOBBY_MS', 120_000), KEPT_MS = num('KEPT_MS', 60_000);
 const MAX_ROOMS = num('MAX_ROOMS', 2000), MAX_SOCKETS = num('MAX_SOCKETS', 2000), MAX_SOCKETS_PER_IP = num('MAX_SOCKETS_PER_IP', 16);
 const MAX_BACKLOG = num('MAX_BACKLOG', 1 << 20), MAX_FRAME = 32 * 1024, MAX_CONTROL = 512;
 /** sustained per second, and what may come at once: a line that stalled for some seconds delivers everything in one go */
@@ -28,7 +28,7 @@ const ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ', CODE = new RegExp(`^[${ALPHA
 /** close code for a socket whose place was taken over by a newer one: do not reconnect, or two tabs fight for ever */
 const REPLACED = 4000, POLICY = 1008, RESTART = 1012;
 
-interface Place { /** digest of the secret; null = nobody was here yet */ key: Buffer | null; /** after a restart: the first `back` sets the key */ claim: boolean; line: Line | null }
+interface Place { /** digest of the secret; null = nobody was here yet */ key: Buffer | null; /** after a restart: the first `back` sets the key */ claim: boolean; line: Line | null; /** without a player since */ since: number }
 interface Room { code: string; places: [Place, Place]; emptySince: number }
 interface Line { ws: WebSocket; ip: string; room: Room | null; slot: Slot; frames: number; bytes: number; filled: number; missed: number; /** without a room since */ idle: number; gone: boolean }
 
@@ -54,8 +54,14 @@ function refuse(line: Line, why: Extract<FromRelay, { t: 'no' }>['why']) { count
 
 function leave(line: Line) {
   const room = line.room, mate = mateOf(line); if (!room) return;
-  room.places[line.slot].line = null; line.room = null; line.idle = now();
+  room.places[line.slot].line = null; room.places[line.slot].since = now(); line.room = null; line.idle = now();
   if (mate) tell(mate, { t: 'peer', on: false }); else room.emptySince = now();
+}
+/** for good: nobody can come back to this place, the link gives it to the next one */
+function quit(line: Line) {
+  const room = line.room, mate = mateOf(line), place = room?.places[line.slot]; if (!room || !place) return;
+  place.key = null; place.claim = false; place.line = null; place.since = now(); line.room = null; line.idle = now(); count('left');
+  if (mate) tell(mate, { t: 'peer', on: false, left: true }); else room.emptySince = now();
 }
 /** ends a line from our side. With a close code it gets two seconds to say goodbye, without one it is cut */
 function drop(line: Line, code: number, why: string) {
@@ -80,7 +86,7 @@ function enter(line: Line, room: Room, slot: Slot, key: string) {
 function open(line: Line, code: string, claim: boolean): Room | null {
   if (rooms.size >= MAX_ROOMS || opens.full(line.ip)) return null;
   opens.hit(line.ip);
-  const place = (): Place => ({ key: null, claim, line: null }), room: Room = { code, places: [place(), place()], emptySince: now() };
+  const place = (): Place => ({ key: null, claim, line: null, since: now() }), room: Room = { code, places: [place(), place()], emptySince: now() };
   rooms.set(code, room); count('opened'); return room;
 }
 function freshCode() { for (;;) { let c = ''; while (c.length < 6) c += ALPHABET[randomInt(ALPHABET.length)]; if (!rooms.has(c)) return c; } }
@@ -95,9 +101,10 @@ function join(line: Line, given: unknown) {
   if (fails.full(line.ip)) return refuse(line, 'busy');
   const room = typeof given === 'string' ? rooms.get(given.trim().toUpperCase()) : undefined;
   if (!room) { fails.hit(line.ip); return refuse(line, 'unknown'); }
-  // A place whose player is away may be taken by the link again: somebody who lost their key is not locked out.
-  if (room.places[1].line) return refuse(line, 'full');
-  enter(line, room, 1, freshKey()); count('joined');
+  // A place whose player is away may be taken by the link again: somebody who lost their key is not locked out. The first place is kept for a while, its player holds the chamber together.
+  const [first, second] = room.places, left = !first.line && !first.key && !first.claim, slot = left ? 0 : !second.line ? 1 : !first.line && now() - first.since >= KEPT_MS ? 0 : null;
+  if (slot === null) return refuse(line, 'full');
+  enter(line, room, slot, freshKey()); count('joined');
 }
 function back(line: Line, given: unknown, slot: unknown, key: unknown) {
   if (fails.full(line.ip)) return refuse(line, 'busy');
@@ -121,6 +128,7 @@ function control(line: Line, data: Buffer) {
   if (data.length <= MAX_CONTROL) try { m = JSON.parse(data.toString()) as ToRelay | null; } catch { /* bad frame */ }
   switch (m?.t) {
     case 'ping': if (typeof m.n === 'number') tell(line, { t: 'pong', n: m.n }); return;
+    case 'leave': return quit(line);
     case 'create': case 'join': case 'back':
       if (m.v !== PROTOCOL) return refuse(line, 'version');
       return m.t === 'create' ? create(line) : m.t === 'join' ? join(line, m.code) : back(line, m.code, m.slot, m.key);

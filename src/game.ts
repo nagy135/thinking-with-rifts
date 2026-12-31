@@ -44,8 +44,8 @@ export class Game {
   constructor(readonly canvas: HTMLCanvasElement, uiRoot: HTMLElement) {
     this.view = new GameView(canvas);
     this.ui = createUi(uiRoot, {
-      onPlay: (i) => this.enter(i), onArrival: () => void this.arrive(), onResume: () => this.resume(), onRestart: () => this.again(), onQuitToMenu: () => { if (this.pair) this.pair.toLobby(true); else this.menu(); },
-      onCoopOpen: () => this.room(), onCoopJoin: (code) => this.room(code), onCoopPlay: (id) => { void this.audio.unlock(); this.lock(); this.pair?.play(id); }, onCoopLeave: () => this.alone(),
+      onPlay: (i) => this.enter(i), onArrival: () => void this.arrive(), onResume: () => this.resume(), onRestart: () => this.again(), onQuitToMenu: () => { if (this.pair) this.pair.toLobby(); else this.menu(); },
+      onCoopOpen: () => this.room(), onCoopJoin: (code) => this.room(code), onCoopPlay: (id) => { void this.audio.unlock(); this.lock(); this.pair?.play(id); }, onCoopLeave: () => this.alone(), onCoopEnter: () => this.pair?.come(),
       onNext: () => { if (this.pair) this.pair.next(); else if (this.index < LEVELS.length) this.enter(this.index + 1); else void this.ending(); }, onSettings: (s) => this.settings(s), onDemo: () => void this.demo(),
     });
     uiRoot.addEventListener('twr:sound', (e) => { const n = (e as CustomEvent).detail; if (n !== 'results') { void this.audio.unlock(); this.audio.ui(n); } });
@@ -65,11 +65,13 @@ export class Game {
   private get duo() { return this.pair?.inChamber ? this.pair : null; }
   private room(code?: string, back = false) {
     this.pair?.leave(); const p: { it?: Together } = {}, mine = () => !p.it || this.pair === p.it;
-    this.pair = p.it = new Together(COOP, { load: (def, slot) => { if (mine()) void this.play(def.index, undefined, { def, slot }); }, lobby: () => { if (mine()) this.menu(); }, show: (s) => { if (mine() || !s) this.ui.coop(s); if (s?.code) this.unlink(); } }, code, back);
+    this.pair = p.it = new Together(COOP, { load: (def, slot) => { if (mine()) void this.play(def.index, undefined, { def, slot }); }, lobby: () => { if (mine()) this.menu(); }, show: (s) => { if (s?.why === 'version' && this.renew()) return; if (mine() || !s) this.ui.coop(s); if (s?.code) this.unlink(); } }, code, back);
     this.pair.onBeat = () => this.unseen();
   }
   /** the invitation has been used: loading the page again must bring back this place, not take a new one */
   private unlink() { if (!location.search.includes('join=')) return; const u = new URL(location.href); u.searchParams.delete('join'); history.replaceState(null, '', u); }
+  /** the game was updated while this page was open: load it again, once, and come back to the same place */
+  private renew() { try { if (Date.now() - Number(sessionStorage.getItem('twr.renewed') ?? 0) < 60000) return false; sessionStorage.setItem('twr.renewed', String(Date.now())); } catch { return false; } location.reload(); return true; }
   private alone() { const p = this.pair; this.pair = null; p?.leave(); this.unlink(); if (this.mode !== 'menu') this.menu(); }
   private again() { if (this.duo) this.duo.again(); else void this.play(this.index); }
   /** no pictures are asked for: the tab is hidden. The other player goes on, so this one's world does too */

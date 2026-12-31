@@ -92,9 +92,9 @@ export class Hud {
   }
   private duo(w: WorldView): void {
     const r = this.room; if (!r) return; const m = w.mate, lost = r.phase === 'lost', gone = !r.mate || r.holding === 'away', say = (e: Element, t: string) => { if (e.textContent !== t) e.textContent = t; };
-    say(this.mateText, lost ? 'Reconnecting…' : gone ? 'Partner, no connection' : r.ping > SLOW ? `Partner, ${Math.round(r.ping / 10) * 10} ms` : 'Partner');
+    say(this.mateText, lost ? 'Reconnecting…' : r.left ? 'Nobody here' : gone ? 'Partner, no connection' : r.ping > SLOW ? `Partner, ${Math.round(r.ping / 10) * 10} ms` : 'Partner');
     this.mate.classList.toggle('gone', lost || gone); this.mate.classList.toggle('slow', !lost && !gone && r.ping > SLOW);
-    const card = lost ? ['Reconnecting…', 'The chamber waits.'] : r.holding === 'away' ? ['Your partner lost the connection.', 'The chamber waits.'] : r.holding === 'loading' ? ['Your partner is still loading', '']
+    const card = lost ? ['Reconnecting…', 'The chamber waits.'] : r.left ? ['Your partner has left.', 'The invite link in the menu still works.'] : r.holding === 'away' ? ['Your partner lost the connection.', 'The chamber waits.'] : r.holding === 'loading' ? ['Your partner is still loading', '']
       : m?.here && !w.complete && !w.player.dead && this.inLift(w, w.player) && !this.inLift(w, m) ? ['Waiting for your partner', 'The lift takes both of you or nobody.'] : null;
     if (this.hold.hidden === !!card) this.hold.hidden = !card; if (card) { say(this.cardB, card[0]); say(this.cardS, card[1]); this.cardS.hidden = !card[1]; }
     // a partner's rift that stands is worth knowing about; one that does not is none of this player's business

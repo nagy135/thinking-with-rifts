@@ -268,7 +268,7 @@ export function results(world: WorldView, hints: number, demo: boolean, best: Le
       hasNext ? { label: 'Next chamber', note: next ? `${two(next.index)}, ${next.title}` : undefined, act: act.next, major: true } : { label: 'Finish', act: act.next, major: true },
       { label: 'Run it again', act: act.again }, { label: 'Leave to menu', act: act.quit },
     ], 450));
-  return { el, room: s => { if (state) state.textContent = s.phase === 'lost' ? 'Reconnecting…' : s.mate ? '' : 'Your partner lost the connection.'; } };
+  return { el, room: s => { if (state) state.textContent = s.phase === 'lost' ? 'Reconnecting…' : s.mate ? '' : s.left ? 'Your partner has left.' : 'Your partner lost the connection.'; } };
 }
 
 export function ending(levels: LevelDef[], p: Progress, quit: () => void, open: () => void): Screen {

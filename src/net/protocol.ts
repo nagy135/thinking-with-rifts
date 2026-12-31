@@ -2,7 +2,7 @@
 import type { RiftId, Slot, Vec3 } from '../level/types';
 
 /** raise it when old and new pages cannot play together any more */
-export const PROTOCOL = 1;
+export const PROTOCOL = 2;
 
 /** Control frames are JSON text starting with "{". Client to relay: */
 export type ToRelay =
@@ -10,30 +10,32 @@ export type ToRelay =
   | { t: 'join'; v: number; code: string }
   /** after a broken line, or after the relay was restarted: the same place in the same room. An unknown room is opened again under its old code */
   | { t: 'back'; v: number; code: string; slot: Slot; key: string }
+  /** for good: the place is free for whoever opens the link next */
+  | { t: 'leave' }
   | { t: 'ping'; n: number };
 /** Relay to client: */
 export type FromRelay =
   | { t: 'room'; code: string; slot: Slot; /** secret of this place, for `back` */ key: string }
   | { t: 'no'; why: 'unknown' | 'full' | 'version' | 'busy' }
   /** the other place was taken or left; also sent right after `room` */
-  | { t: 'peer'; on: boolean }
+  | { t: 'peer'; on: boolean; /** it left for good */ left?: boolean }
   | { t: 'pong'; n: number };
 
 /** Frames that start with this character are handed to the other player as they are */
 export const RELAYED = '~';
 /** Player to player (JSON after RELAYED). `e` = number of the chamber's run: words from an older run are dropped */
 export type ToMate =
-  /** first word after every (re)connection: the run this page is in, 0 = none. `reply` = answers one */
-  | { k: 'hello'; e: number; level?: string; reply?: boolean }
+  /** first word after every (re)connection: the run this page is in, 0 = none. `build` = the code it runs, both must be the same. `door` = still reading the invitation. `reply` = answers one */
+  | { k: 'hello'; e: number; level?: string; build: string; door?: boolean; reply?: boolean }
   | { k: 'start'; level: string; e: number }
-  /** in the chamber. `fresh` = its world has just been built */
-  | { k: 'ready'; e: number; fresh?: boolean }
+  /** in the chamber. `w` tells one world from the next: after a reload it is another one that knows nothing */
+  | { k: 'ready'; e: number; w: string }
   /** slot 1 wants this chamber. `e` = the run it was in: slot 0 ignores a wish that a new run has overtaken */
   | { k: 'ask'; level: string; e: number }
-  /** slot 0 went back to the lobby, or slot 1 wants to */
+  /** from slot 0: both are in the lobby, and this is the number to go on from. From slot 1: a wish */
   | { k: 'lobby'; e: number }
   | { k: 'echo'; n: number; back?: boolean }
-  | { k: 'w'; e: number; f: Frame };
+  | { k: 'w'; e: number; w: string; f: Frame };
 
 /** One player's part of a chamber, about 30 times a second. Numbers are rounded, positions in metres. */
 export interface Frame {

@@ -93,7 +93,7 @@ export const createUi = ((root: HTMLElement, cb: UiCallbacks): UiApi & UiExtras 
   const toLobby = (enter = false) => {
     if (!room) return;
     lobby = C.lobby(room, {
-      play: id => cb.onCoopPlay(id), open: openRoom, join: code => { asked = code; cb.onCoopJoin(code); }, leave: () => cb.onCoopLeave(), guest: () => !!asked || room?.slot === 1, code: () => room?.code || asked,
+      play: id => cb.onCoopPlay(id), open: openRoom, join: code => { asked = code; cb.onCoopJoin(code); }, leave: () => cb.onCoopLeave(), enter: () => cb.onCoopEnter(), guest: () => !!asked || room?.slot === 1, code: () => room?.code || asked,
       sub: s => sub(s, () => { if (!lobby || !room) return; lobby.room(room); show(lobby); [...stage.querySelectorAll<HTMLElement>('.plain')].find(b => b.textContent === NAMES[s])?.focus(); }),
       took: f => { if (lobby && shown === lobby) nav.set(lobby.el, lobby.back ?? null, f); },
     });

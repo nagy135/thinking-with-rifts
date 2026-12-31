@@ -46,7 +46,7 @@ const ui = createUi(document.getElementById('ui')!, {
   onResume: () => { log('resume')(); ui.setLocked(true); ui.pause(false); }, onRestart: () => { log('restart')(); ui.startLevel(v()); },
   onQuitToMenu: () => { log('quit')(); ui.showMenu(levels, progress); }, onNext: () => { log('next')(); ui.ending(progress); }, onSettings: log('settings'), onDemo: log('demo'),
   onCoopOpen: () => { log('coopOpen')(); ui.coop(room({ phase: 'connecting', code: '', link: '', mate: false })); setTimeout(() => ui.coop(room({ phase: 'waiting', mate: false })), 700); }, onCoopJoin: code => { log('coopJoin')(code); ui.coop(room({ phase: 'connecting', code, slot: 1, mate: false })); setTimeout(() => ui.coop(room({ slot: 1, code })), 900); },
-  onCoopPlay: id => { log('coopPlay')(id); duo(+id.slice(1)); }, onCoopLeave: () => { log('coopLeave')(); ui.coop(null); ui.showMenu(levels, progress); },
+  onCoopPlay: id => { log('coopPlay')(id); duo(+id.slice(1)); }, onCoopEnter: log('coopEnter'), onCoopLeave: () => { log('coopLeave')(); ui.coop(null); ui.showMenu(levels, progress); },
 });
 if (q.has('acts')) ui.settings.style = 'acts';
 ui.setLocked(true);

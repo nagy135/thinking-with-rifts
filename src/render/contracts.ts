@@ -82,6 +82,8 @@ export interface UiCallbacks {
   onDemo(): void;
   /** co-op: open a room; join one by its code; play a chamber (both go there); leave the room */
   onCoopOpen(): void; onCoopJoin(code: string): void; onCoopPlay(id: string): void; onCoopLeave(): void;
+  /** co-op: the invited player has read the invitation and comes in. May be called again */
+  onCoopEnter(): void;
 }
 /** co-op: what the lobby and the HUD show. The glue hands over a new object whenever something changes */
 export interface CoopState {
@@ -91,6 +93,7 @@ export interface CoopState {
   /** round trip to the other one, ms; 0 = unknown */ ping: number;
   /** replaced = this place was opened in another tab */ why?: 'unknown' | 'full' | 'version' | 'busy' | 'offline' | 'replaced';
   levels: CoopDef[]; /** ids of chambers finished together, on this machine */ done: string[];
+  /** waiting: the other one has opened the link and is reading */ arriving?: boolean; /** the other one left for good */ left?: boolean;
   /** the other one is still loading, or has not come back: the chamber waits */ holding?: 'loading' | 'away';
 }
 export interface Settings {

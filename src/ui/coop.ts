@@ -35,7 +35,7 @@ const copyLine = (link: () => string, note: string, major = false) => {
 };
 
 /** what the line to the other one is like, in words and in bars */
-const line = (s: CoopState): [bars: number, text: string] => s.phase === 'lost' ? [0, 'Reconnecting…'] : !s.mate ? [0, s.phase === 'waiting' ? 'Waiting for the other player' : 'No connection. Their place is kept.']
+const line = (s: CoopState): [bars: number, text: string] => s.phase === 'lost' ? [0, 'Reconnecting…'] : s.arriving ? [0, 'Has opened the link and is reading it'] : !s.mate ? [0, s.phase === 'waiting' ? 'Waiting for the other player' : 'No connection. Their place is kept.']
   : !s.ping ? [3, 'Connected'] : s.ping < 90 ? [3, `Good connection, ${ms(s.ping)}`] : s.ping <= SLOW ? [2, `Fair connection, ${ms(s.ping)}`] : [1, `Slow connection, ${ms(s.ping)}`];
 
 /** the two places side by side */
@@ -87,6 +87,7 @@ export interface Lobby extends Screen { room(s: CoopState): void }
 export interface RoomActs {
   play(id: string): void; open(): void; join(code: string): void; leave(): void; sub(what: 'settings' | 'controls'): void;
   /** came by a link or a code */ guest(): boolean; /** of this room, or of the one that did not open */ code(): string;
+  /** the invited player is past the door */ enter(): void;
   /** the screen was built anew: hand the keyboard to it */ took(focus: HTMLElement | null): void;
 }
 type Face = 'door' | 'connecting' | 'failed' | 'waiting' | 'together';
@@ -154,7 +155,8 @@ export function lobby(first: CoopState, o: RoomActs): Lobby {
   };
   const took = () => { if (el.isConnected) o.took(focus); };
   const update = () => {
-    const f = pick(), id = [f, s.slot, s.levels.length, f === 'failed' && s.why].join(), fresh = id !== shown;
+    const f = pick(); if (f !== 'door' && o.guest()) o.enter();
+    const id = [f, s.slot, s.levels.length, f === 'failed' && s.why].join(), fresh = id !== shown;
     if (fresh) { const was = face; face = f; shown = id; held = null; const e = FACES[f](); body = e.querySelector('.body'); if (!was) e.classList.add('enter'); el.replaceChildren(e); calm(); }
     paint?.();
     const lost = s.phase === 'lost' && f !== 'door';
@@ -179,7 +181,7 @@ export function chambers(s: CoopState, play: (id: string) => void, back: () => v
 
 export function pause(world: WorldView | null, first: CoopState, act: { resume(): void; restart(): void; open(s: 'chambers' | 'settings' | 'controls'): void; leave(): void }): Screen {
   let s = first; const d = world?.def, state = h('p', { class: 'pstat', role: 'status' });
-  const set = (n: CoopState) => { s = n; const t = s.phase === 'lost' ? 'Reconnecting…' : s.holding === 'loading' ? 'Your partner is still loading.' : s.holding === 'away' || !s.mate ? 'Your partner lost the connection.' : s.ping > SLOW ? `Your partner is on a slow line, ${ms(s.ping)}.` : 'Your partner is here.'; if (state.textContent !== t) state.textContent = t; };
+  const set = (n: CoopState) => { s = n; const t = s.phase === 'lost' ? 'Reconnecting…' : s.holding === 'loading' ? 'Your partner is still loading.' : s.left ? 'Your partner has left. The invite link still works.' : s.holding === 'away' || !s.mate ? 'Your partner lost the connection.' : s.ping > SLOW ? `Your partner is on a slow line, ${ms(s.ping)}.` : 'Your partner is here.'; if (state.textContent !== t) state.textContent = t; };
   set(s);
   const m = menu([
     { label: 'Resume', act: act.resume, major: true }, { label: 'Chambers for two', note: 'both of you go', act: () => act.open('chambers') }, { label: 'Restart chamber', note: 'for both of you', act: act.restart },

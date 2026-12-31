@@ -23,3 +23,12 @@ do they make a door. A chamber may hand the guns out differently (`coop.guns`): 
 ## How it is kept in step
 Each player is simulated at home only, so walking and aiming never wait for the line. Slot 0 answers for what buttons, pedestals, receivers, latches and droppers say; doors, bridges, lasers and movers
 follow from that on both sides. A cube belongs to whoever touched it last. Rifts and cubes carry a running number: the later word wins, and on a tie slot 1. The relay (`server/`) only hands frames over.
+
+## The line
+`src/net/session.ts` keeps one WebSocket to the relay and comes back by itself; `src/net/together.ts` decides who is where. After every (re)connection both say `hello`: which run of which chamber they are in,
+and which build of the game they run (two builds never play together, the page loads itself again). Slot 0 decides what follows. A world that has been built anew has a new name (`w`), so the other side forgets the old one.
+The chamber runs only while both are in it and the line stands. A reloaded page, a relay that was restarted and a line that only fell silent all lead back to the same place. Leaving frees the place for the next visitor of the
+link; a place whose player merely vanished is kept for a minute (slot 0) or until somebody opens the link (slot 1).
+
+Tests: `scripts/test-relay.ts` (the relay alone), `scripts/test-together.ts` (both pages without a browser, over a real relay), `scripts/test-pair.ts` and `scripts/test-coop.ts` (two worlds over a slow line),
+`scripts/duo.ts` (two real browsers; `--url=https://portal.infiniter.tech/` for the real thing).
